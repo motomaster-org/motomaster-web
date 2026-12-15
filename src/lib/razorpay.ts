@@ -66,3 +66,25 @@ export function verifyRazorpayWebhookSignature(rawBody: string, signature: strin
   return crypto.timingSafeEqual(a, b)
 }
 
+export async function fetchRazorpayOrderPayments(razorpayOrderId: string): Promise<
+  Array<{
+    id: string
+    status: string
+    amount: number
+    method: string | null
+    email: string | null
+    errorDescription: string | null
+  }>
+> {
+  const client = getRazorpayClient()
+  const res = await client.orders.fetchPayments(razorpayOrderId)
+  return (res.items || []).map((p) => ({
+    id: String(p.id),
+    status: String(p.status),
+    amount: Number(p.amount) / 100,
+    method: p.method ? String(p.method) : null,
+    email: p.email ? String(p.email) : null,
+    errorDescription: p.error_description ? String(p.error_description) : null,
+  }))
+}
+
