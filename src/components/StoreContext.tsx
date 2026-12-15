@@ -61,8 +61,16 @@ export function StoreProvider({
   initialUser: User | null
   initialWishlistIds: number[]
 }) {
-  const [settings] = useState<StoreSettings>(initialSettings)
-  const [categories] = useState<Category[]>(initialCategories)
+  const [settings, setSettings] = useState<StoreSettings>(initialSettings)
+  const [categories, setCategories] = useState<Category[]>(initialCategories)
+
+  useEffect(() => {
+    setSettings(initialSettings)
+  }, [initialSettings])
+
+  useEffect(() => {
+    setCategories(initialCategories)
+  }, [initialCategories])
   const [user, setUser] = useState<User | null>(initialUser)
   const [bag, setBag] = useState<Record<number, number>>({})
   const [savedIds, setSavedIds] = useState<number[]>(initialWishlistIds)
