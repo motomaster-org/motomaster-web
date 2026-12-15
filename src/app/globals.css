@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: var(--font-barlow), Arial, sans-serif;
+  --font-display: var(--font-chakra), Arial, sans-serif;
+  --color-ink: #121212;
+  --color-brand: #254d79;
+  --color-navy: #101b2a;
+  --animate-brand-slide: brand-slide 30s linear infinite;
+
+  @keyframes brand-slide {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+    color-scheme: light;
+    background: #fff;
+  }
+
+  body {
+    color: var(--color-ink);
+    background: #fff;
+    font-family: var(--font-sans);
+  }
+
+  :where(button, input, select, textarea, dialog) {
+    border-radius: 0;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+

@@ -1,0 +1,131 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { Icon } from '@/components/Icons'
+import { Logo } from '@/components/ProductVisuals'
+import { DARK_BTN, SHELL } from '@/components/SiteHeaderFooter'
+import { useStore } from '@/components/StoreContext'
+import type { User } from '@/types/store'
+
+function LoginForm() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const redirect = searchParams.get('redirect') || '/account'
+  const { settings, setUser } = useStore()
+
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      const data = (await res.json()) as { user?: User; error?: string }
+      if (!res.ok || !data.user) {
+        throw new Error(data.error || 'Unable to sign in.')
+      }
+      setUser(data.user)
+      router.push(data.user.role === 'admin' && redirect === '/account' ? '/admin' : redirect)
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign in failed.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-dvh bg-[#f8fafc]">
+      <header className="border-b border-slate-200 bg-white">
+        <div className={`${SHELL} flex items-center justify-between py-3`}>
+          <Link href="/" aria-label="Moto Master home">
+            <Logo src={settings.logoUrl} />
+          </Link>
+          <Link href="/" className="text-sm font-semibold hover:text-brand">
+            Back to store
+          </Link>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
+        <div className="border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">Account</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Sign In</h1>
+          <p className="mt-2 text-sm text-neutral-600">
+            Access your saved addresses, wishlist, and order history.
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <label className="block text-sm">
+              <span className="mb-1 block font-semibold">Email</span>
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="min-h-11 w-full border border-neutral-300 px-3"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-semibold">Password</span>
+              <input
+                required
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="min-h-11 w-full border border-neutral-300 px-3"
+              />
+            </label>
+
+            {error && (
+              <p role="alert" className="border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" disabled={loading} className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}>
+              {loading ? 'Signing in...' : 'Sign In'} <Icon name="arrow" size={16} />
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-slate-200 pt-5 text-sm text-neutral-700">
+            New to Moto Master?{' '}
+            <Link
+              href={`/register?redirect=${encodeURIComponent(redirect)}`}
+              className="font-bold text-brand hover:underline"
+            >
+              Create an account
+            </Link>
+            <div className="mt-3">
+              Prefer not to create an account?{' '}
+              <Link href="/checkout" className="font-semibold underline hover:text-brand">
+                Continue as guest
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm">Loading...</div>}>
+      <LoginForm />
+    </Suspense>
+  )
+}
+

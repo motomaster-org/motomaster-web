@@ -1,0 +1,77 @@
+import type { ReactNode } from 'react'
+
+const paths: Record<string, ReactNode> = {
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 4.5 4.5" />
+    </>
+  ),
+  bag: (
+    <>
+      <rect x="4.5" y="7" width="15" height="14" rx="1.8" />
+      <path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2" />
+    </>
+  ),
+  heart: (
+    <path d="M20.2 5.8a4.6 4.6 0 0 0-6.5 0L12 7.5l-1.7-1.7a4.6 4.6 0 0 0-6.5 6.5l1.7 1.7 6.5 6.3 6.5-6.3 1.7-1.7a4.6 4.6 0 0 0 0-6.5Z" />
+  ),
+  arrow: <path d="M3 12h17m-6-6 6 6-6 6" />,
+  arrowLeft: <path d="M21 12H4m6-6-6 6 6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  filter: (
+    <>
+      <path d="M4 7h16M4 17h16" />
+      <path fill="white" d="M8 5h3v4H8zM14 15h3v4h-3z" />
+    </>
+  ),
+  chevron: <path d="m7 10 5 5 5-5" />,
+  box: (
+    <path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10M7.5 5l9 4" />
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8.5" r="4" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </>
+  ),
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  trash: (
+    <>
+      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />
+    </>
+  ),
+  shield: (
+    <path d="M12 3 4.5 6v6c0 4.8 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.7 7.5-9.5V6L12 3Z" />
+  ),
+  upload: (
+    <>
+      <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" />
+      <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+    </>
+  ),
+}
+
+export type IconName = keyof typeof paths
+
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.55"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[name]}
+    </svg>
+  )
+}
+

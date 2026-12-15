@@ -1,0 +1,111 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { requireAdminUser } from '@/lib/auth'
+import { deleteProduct, getProductById, updateProduct } from '@/lib/db/catalog-repo'
+import { cleanupUnusedCloudinaryAsset } from '@/lib/db/order-repo'
+
+const patchSchema = z.object({
+  name: z.string().trim().min(2).optional(),
+  slug: z.string().trim().min(2).optional(),
+  sku: z.string().trim().min(2).optional(),
+  subtitle: z.string().trim().min(2).optional(),
+  brandId: z.number().int().positive().optional(),
+  categoryId: z.number().int().positive().optional(),
+  price: z.number().positive().optional(),
+  compareAtPrice: z.number().positive().nullable().optional(),
+  packCount: z.number().int().min(1).max(12).nullable().optional(),
+  volumeLabel: z.string().trim().min(1).optional(),
+  cutLevel: z.number().int().min(0).max(10).nullable().optional(),
+  glossLevel: z.number().int().min(0).max(10).nullable().optional(),
+  description: z.string().trim().min(5).optional(),
+  howToUse: z.string().trim().min(5).optional(),
+  primaryImageUrl: z.string().trim().min(1).optional(),
+  galleryUrls: z.array(z.string().trim()).optional(),
+  stockQty: z.number().int().min(0).optional(),
+  isNewArrival: z.boolean().optional(),
+  isBestSeller: z.boolean().optional(),
+  bestSellerRank: z.number().int().min(1).max(99).nullable().optional(),
+  isFeatured: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+})
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireAdminUser()
+    const { id } = await params
+    const productId = Number(id)
+    if (!Number.isInteger(productId) || productId <= 0) {
+      return NextResponse.json({ error: 'Invalid product ID' }, { status: 400 })
+    }
+
+    const previous = await getProductById(productId)
+    if (!previous) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 })
+    }
+
+    const body = await req.json()
+    const parsed = patchSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid update payload.' },
+        { status: 400 }
+      )
+    }
+
+    const updated = await updateProduct(productId, parsed.data)
+    if (!updated) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 })
+    }
+
+    const oldUrls = new Set([previous.primaryImageUrl, ...previous.galleryUrls])
+    const nextUrls = new Set([updated.primaryImageUrl, ...updated.galleryUrls])
+    for (const oldUrl of oldUrls) {
+      if (!nextUrls.has(oldUrl)) {
+        await cleanupUnusedCloudinaryAsset(oldUrl)
+      }
+    }
+
+    return NextResponse.json({ product: updated })
+  } catch (err) {
+    if (err instanceof Error && err.message === 'FORBIDDEN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Failed to update product.' },
+      { status: 500 }
+    )
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireAdminUser()
+    const { id } = await params
+    const productId = Number(id)
+    if (!Number.isInteger(productId) || productId <= 0) {
+      return NextResponse.json({ error: 'Invalid product ID' }, { status: 400 })
+    }
+
+    const existing = await getProductById(productId)
+    const deleted = await deleteProduct(productId)
+    if (deleted && existing) {
+      const urls = new Set([existing.primaryImageUrl, ...existing.galleryUrls])
+      for (const url of urls) {
+        await cleanupUnusedCloudinaryAsset(url)
+      }
+    }
+
+    return NextResponse.json({ deleted })
+  } catch (err) {
+    if (err instanceof Error && err.message === 'FORBIDDEN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    return NextResponse.json({ error: 'Failed to delete product' }, { status: 500 })
+  }
+}

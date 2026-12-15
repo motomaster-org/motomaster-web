@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+.cache/
+.env*
+!.env.example
+.vite/
+vite.config.*.timestamp-*
+*.tsbuildinfo
+*-debug.log*
+logs/
+*.log
+.claude-replay.*
+.tmp-*
+/.figma/design-context/
+data/local-dev-store.json
+
+# Platform-managed agentplat state, not project source.
+/.plugins/
+/.opencode-skills/

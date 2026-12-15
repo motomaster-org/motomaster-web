@@ -1,0 +1,77 @@
+'use client'
+
+import { useState } from 'react'
+import type { Product } from '@/types/store'
+
+export function Photo({
+  src,
+  alt,
+  className,
+}: {
+  src: string
+  alt: string
+  className: string
+}) {
+  const [failed, setFailed] = useState(false)
+
+  if (failed || !src) {
+    return (
+      <span
+        role={alt ? 'img' : undefined}
+        aria-label={alt || undefined}
+        className={`${className} grid place-items-center bg-neutral-100 text-center text-xs text-neutral-600`}
+      >
+        {alt || 'Image unavailable'}
+      </span>
+    )
+  }
+
+  return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} />
+}
+
+export function ProductPhoto({
+  product,
+  className,
+}: {
+  product: Pick<Product, 'id' | 'name' | 'brandName' | 'packCount' | 'primaryImageUrl'>
+  className: string
+}) {
+  if (product.packCount && product.packCount > 1) {
+    return (
+      <div
+        className={`${className} flex items-stretch justify-center gap-1`}
+        role="img"
+        aria-label={`${product.packCount} bottles of ${product.brandName} ${product.name}`}
+      >
+        {Array.from({ length: product.packCount }, (_, index) => (
+          <Photo
+            key={index}
+            src={product.primaryImageUrl}
+            alt=""
+            className="h-full w-[24%] object-contain"
+          />
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <Photo
+      key={product.id}
+      src={product.primaryImageUrl}
+      alt={`${product.brandName} ${product.name}`}
+      className={`${className} object-contain`}
+    />
+  )
+}
+
+export function Logo({ src = '/assets/moto-master-logo.webp' }: { src?: string }) {
+  return (
+    <Photo
+      src={src}
+      alt="Moto Master Car Care"
+      className="h-[48px] w-[78px] object-contain sm:h-[58px] sm:w-[94px]"
+    />
+  )
+}
+
