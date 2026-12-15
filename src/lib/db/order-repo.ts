@@ -485,7 +485,11 @@ export async function findMediaReference(url: string): Promise<string | null> {
 export async function deleteMediaAssetById(id: number): Promise<boolean> {
   const asset = await getMediaAssetById(id)
   if (!asset) return false
-  await destroyFromCloudinary(asset.publicId)
+  try {
+    await destroyFromCloudinary(asset.publicId)
+  } catch (err) {
+    console.error('[cloudinary destroy warning]', err)
+  }
   const res = await dbExecute('DELETE FROM media_assets WHERE id = ?', [id])
   return res.affectedRows > 0
 }
@@ -501,7 +505,11 @@ export async function cleanupUnusedCloudinaryAsset(url: string): Promise<boolean
   )
   const publicId = rows[0] ? String(rows[0].public_id) : extractCloudinaryPublicId(url)
   if (publicId) {
-    await destroyFromCloudinary(publicId)
+    try {
+      await destroyFromCloudinary(publicId)
+    } catch (err) {
+      console.error('[cloudinary cleanup warning]', err)
+    }
   }
   await dbExecute('DELETE FROM media_assets WHERE url = ?', [url])
   return true

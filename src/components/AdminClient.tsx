@@ -20,7 +20,16 @@ import { Icon, type IconName } from './Icons'
 import { Logo, Photo } from './ProductVisuals'
 import { DARK_BTN } from './SiteHeaderFooter'
 
-type AdminTab = 'overview' | 'products' | 'brands' | 'media' | 'orders' | 'customers' | 'settings'
+type AdminTab =
+  | 'overview'
+  | 'products'
+  | 'categories'
+  | 'brands'
+  | 'media'
+  | 'orders'
+  | 'payments'
+  | 'customers'
+  | 'settings'
 
 interface IntegrationStatus {
   mysql: boolean
@@ -277,11 +286,27 @@ export function AdminClient({
   >({})
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null)
 
+  // Razorpay payment filters & reconciliation
+  const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentStatus>('all')
+  const [paymentQuery, setPaymentQuery] = useState('')
+  const [syncingPaymentId, setSyncingPaymentId] = useState<number | null>(null)
+
   // Quick add / edit brand & category
   const [newBrandName, setNewBrandName] = useState('')
   const [newBrandLogoUrl, setNewBrandLogoUrl] = useState('')
+  const [addingBrand, setAddingBrand] = useState(false)
+  const [deletingBrandId, setDeletingBrandId] = useState<number | null>(null)
+  const [deletingProductId, setDeletingProductId] = useState<number | null>(null)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryDesc, setNewCategoryDesc] = useState('')
+  const [newCategoryImageUrl, setNewCategoryImageUrl] = useState('')
+  const [addingCategory, setAddingCategory] = useState(false)
+  const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null)
+  const [categoryDeleteModal, setCategoryDeleteModal] = useState<{
+    category: Category
+    linkedCount: number
+    reassignToId: number | null
+  } | null>(null)
   const [newGalleryUrl, setNewGalleryUrl] = useState('')
   const [savingSettings, setSavingSettings] = useState(false)
 
@@ -304,7 +329,12 @@ export function AdminClient({
 
   const stats = useMemo(() => {
     const paidOrders = orders.filter((o) => o.paymentStatus === 'paid')
+    const pendingPayOrders = orders.filter((o) => o.paymentStatus === 'pending')
+    const failedOrRefundedOrders = orders.filter((o) =>
+      ['failed', 'refunded'].includes(o.paymentStatus)
+    )
     const revenue = paidOrders.reduce((s, o) => s + o.totalAmount, 0)
+    const pendingRevenue = pendingPayOrders.reduce((s, o) => s + o.totalAmount, 0)
     const aov = paidOrders.length > 0 ? revenue / paidOrders.length : 0
     const lowStock = products.filter((p) => p.stockQty <= 10)
     const openOrders = orders.filter((o) =>
@@ -312,9 +342,12 @@ export function AdminClient({
     ).length
     return {
       revenue,
+      pendingRevenue,
       aov,
       totalOrders: orders.length,
       paidCount: paidOrders.length,
+      pendingPaymentCount: pendingPayOrders.length,
+      failedOrRefundedCount: failedOrRefundedOrders.length,
       openOrders,
       activeProducts: products.filter((p) => p.isActive).length,
       customerCount: usersList.filter((u) => u.role === 'customer').length,
@@ -342,6 +375,17 @@ export function AdminClient({
         .includes(q)
     })
   }, [orders, orderQuery, orderStatusFilter])
+
+  const filteredPayments = useMemo(() => {
+    const q = paymentQuery.trim().toLowerCase()
+    return orders.filter((o) => {
+      if (paymentFilter !== 'all' && o.paymentStatus !== paymentFilter) return false
+      if (!q) return true
+      return `${o.orderNumber} ${o.customerName} ${o.customerEmail} ${o.razorpayOrderId || ''} ${o.razorpayPaymentId || ''}`
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [orders, paymentQuery, paymentFilter])
 
   function notify(msg: string) {
     setErrorMsg('')
@@ -490,6 +534,7 @@ export function AdminClient({
         notify(`Created "${data.product.name}".`)
       }
       setEditingProduct(null)
+      router.refresh()
     } catch (err) {
       fail(err instanceof Error ? err.message : 'Unable to save product.')
     } finally {
@@ -501,12 +546,26 @@ export function AdminClient({
     if (!window.confirm(`Delete "${product.name}" and clean up its unused Cloudinary images?`)) {
       return
     }
-    const res = await fetch(`/api/admin/products/${product.id}`, { method: 'DELETE' })
-    if (res.ok) {
+    setDeletingProductId(product.id)
+    try {
+      const res = await fetch(`/api/admin/products/${product.id}`, { method: 'DELETE' })
+      const data = (await res.json().catch(() => ({}))) as { deleted?: boolean; error?: string }
+      if (!res.ok || !data.deleted) {
+        fail(data.error || `Failed to delete "${product.name}".`)
+        return
+      }
       setProducts((prev) => prev.filter((p) => p.id !== product.id))
+      if (editingProduct?.id === product.id) {
+        setEditingProduct(null)
+      }
       const mediaRes = await fetch('/api/admin/upload')
       if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
       notify(`Deleted "${product.name}" and cleaned up unused Cloudinary images.`)
+      router.refresh()
+    } catch (err) {
+      fail(err instanceof Error ? err.message : `Failed to delete "${product.name}".`)
+    } finally {
+      setDeletingProductId(null)
     }
   }
 
@@ -582,21 +641,31 @@ export function AdminClient({
 
   async function handleAddBrand(e: React.FormEvent) {
     e.preventDefault()
-    if (!newBrandName.trim()) return
-    const res = await fetch('/api/admin/brands', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: newBrandName,
-        logoUrl: newBrandLogoUrl.trim() || null,
-      }),
-    })
-    const data = (await res.json()) as { brand?: Brand }
-    if (res.ok && data.brand) {
+    if (!newBrandName.trim() || addingBrand) return
+    setAddingBrand(true)
+    try {
+      const res = await fetch('/api/admin/brands', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newBrandName.trim(),
+          logoUrl: newBrandLogoUrl.trim() || null,
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { brand?: Brand; error?: string }
+      if (!res.ok || !data.brand) {
+        fail(data.error || 'Failed to create brand.')
+        return
+      }
       setBrands((prev) => [...prev, data.brand!])
       setNewBrandName('')
       setNewBrandLogoUrl('')
       notify(`Added brand "${data.brand.name}".`)
+      router.refresh()
+    } catch (err) {
+      fail(err instanceof Error ? err.message : 'Failed to create brand.')
+    } finally {
+      setAddingBrand(false)
     }
   }
 
@@ -631,31 +700,96 @@ export function AdminClient({
   }
 
   async function handleDeleteBrand(brand: Brand) {
-    if (!window.confirm(`Delete brand "${brand.name}"?`)) return
-    const res = await fetch(`/api/admin/brands/${brand.id}`, { method: 'DELETE' })
-    const data = (await res.json()) as { deleted?: boolean; error?: string }
-    if (res.ok && data.deleted) {
+    const linkedProducts = products.filter((p) => p.brandId === brand.id)
+    const prompt =
+      linkedProducts.length > 0
+        ? `Brand "${brand.name}" has ${linkedProducts.length} product(s). Delete "${brand.name}" AND its ${linkedProducts.length} product(s) (along with unused Cloudinary images)?`
+        : `Delete brand "${brand.name}" and any unused Cloudinary logo?`
+    if (!window.confirm(prompt)) return
+
+    setDeletingBrandId(brand.id)
+    try {
+      const url =
+        linkedProducts.length > 0
+          ? `/api/admin/brands/${brand.id}?cascade=true`
+          : `/api/admin/brands/${brand.id}`
+      const res = await fetch(url, { method: 'DELETE' })
+      const data = (await res.json().catch(() => ({}))) as {
+        deleted?: boolean
+        deletedProductIds?: number[]
+        error?: string
+      }
+      if (!res.ok || !data.deleted) {
+        fail(data.error || `Cannot delete brand "${brand.name}".`)
+        return
+      }
+      const deletedSet = new Set(data.deletedProductIds || [])
       setBrands((prev) => prev.filter((b) => b.id !== brand.id))
-      notify(`Deleted brand "${brand.name}".`)
-    } else {
-      fail(data.error || 'Cannot delete brand')
+      if (deletedSet.size > 0) {
+        setProducts((prev) => prev.filter((p) => !deletedSet.has(p.id)))
+      }
+      const mediaRes = await fetch('/api/admin/upload')
+      if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
+      notify(
+        deletedSet.size > 0
+          ? `Deleted brand "${brand.name}" and ${deletedSet.size} linked product(s).`
+          : `Deleted brand "${brand.name}".`
+      )
+      router.refresh()
+    } catch (err) {
+      fail(err instanceof Error ? err.message : `Cannot delete brand "${brand.name}".`)
+    } finally {
+      setDeletingBrandId(null)
     }
   }
 
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault()
-    if (!newCategoryName.trim()) return
-    const res = await fetch('/api/admin/categories', {
-      method: 'POST',
+    if (!newCategoryName.trim() || addingCategory) return
+    setAddingCategory(true)
+    try {
+      const res = await fetch('/api/admin/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newCategoryName.trim(),
+          description: newCategoryDesc.trim() || null,
+          imageUrl: newCategoryImageUrl.trim() || null,
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { category?: Category; error?: string }
+      if (res.ok && data.category) {
+        setCategories((prev) => [...prev, data.category!])
+        setNewCategoryName('')
+        setNewCategoryDesc('')
+        setNewCategoryImageUrl('')
+        notify(`Added category "${data.category.name}".`)
+        router.refresh()
+      } else {
+        fail(data.error || 'Failed to add category.')
+      }
+    } catch (err) {
+      fail(err instanceof Error ? err.message : 'Failed to add category.')
+    } finally {
+      setAddingCategory(false)
+    }
+  }
+
+  async function handleUpdateCategoryImage(cat: Category, imageUrl: string | null) {
+    const res = await fetch(`/api/admin/categories/${cat.id}`, {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newCategoryName, description: newCategoryDesc || null }),
+      body: JSON.stringify({ imageUrl }),
     })
-    const data = (await res.json()) as { category?: Category }
+    const data = (await res.json().catch(() => ({}))) as { category?: Category; error?: string }
     if (res.ok && data.category) {
-      setCategories((prev) => [...prev, data.category!])
-      setNewCategoryName('')
-      setNewCategoryDesc('')
-      notify(`Added category "${data.category.name}".`)
+      setCategories((prev) => prev.map((c) => (c.id === cat.id ? data.category! : c)))
+      const mediaRes = await fetch('/api/admin/upload')
+      if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
+      notify(`Updated image for "${data.category.name}".`)
+      router.refresh()
+    } else {
+      fail(data.error || 'Failed to update category image.')
     }
   }
 
@@ -674,15 +808,120 @@ export function AdminClient({
     }
   }
 
-  async function handleDeleteCategory(cat: Category) {
-    if (!window.confirm(`Delete category "${cat.name}"?`)) return
-    const res = await fetch(`/api/admin/categories/${cat.id}`, { method: 'DELETE' })
-    const data = (await res.json()) as { deleted?: boolean; error?: string }
-    if (res.ok && data.deleted) {
+  async function executeDeleteCategory(
+    cat: Category,
+    mode: { cascade?: boolean; reassignTo?: number | null }
+  ) {
+    setDeletingCategoryId(cat.id)
+    try {
+      const qs = mode.reassignTo
+        ? `?reassignTo=${mode.reassignTo}`
+        : mode.cascade
+          ? '?cascade=true'
+          : ''
+      const res = await fetch(`/api/admin/categories/${cat.id}${qs}`, { method: 'DELETE' })
+      const data = (await res.json().catch(() => ({}))) as {
+        deleted?: boolean
+        deletedProductIds?: number[]
+        reassignedTo?: number | null
+        movedCount?: number
+        error?: string
+      }
+      if (!res.ok || !data.deleted) {
+        fail(data.error || `Cannot delete category "${cat.name}".`)
+        return
+      }
       setCategories((prev) => prev.filter((c) => c.id !== cat.id))
-      notify(`Deleted category "${cat.name}".`)
-    } else {
-      fail(data.error || 'Cannot delete category')
+      if (data.reassignedTo) {
+        const target = categories.find((c) => c.id === data.reassignedTo)
+        if (target) {
+          setProducts((prev) =>
+            prev.map((p) =>
+              p.categoryId === cat.id
+                ? {
+                    ...p,
+                    categoryId: target.id,
+                    categoryName: target.name,
+                    categorySlug: target.slug,
+                  }
+                : p
+            )
+          )
+        }
+      } else if (data.deletedProductIds && data.deletedProductIds.length > 0) {
+        const deletedSet = new Set(data.deletedProductIds)
+        setProducts((prev) => prev.filter((p) => !deletedSet.has(p.id)))
+      }
+      const mediaRes = await fetch('/api/admin/upload')
+      if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
+      setCategoryDeleteModal(null)
+      notify(
+        data.reassignedTo && data.movedCount
+          ? `Moved ${data.movedCount} product(s) and deleted category "${cat.name}".`
+          : data.deletedProductIds && data.deletedProductIds.length > 0
+            ? `Deleted category "${cat.name}" and ${data.deletedProductIds.length} product(s).`
+            : `Deleted category "${cat.name}".`
+      )
+      router.refresh()
+    } catch (err) {
+      fail(err instanceof Error ? err.message : `Cannot delete category "${cat.name}".`)
+    } finally {
+      setDeletingCategoryId(null)
+    }
+  }
+
+  async function handleDeleteCategory(cat: Category) {
+    const linkedProducts = products.filter((p) => p.categoryId === cat.id)
+    if (linkedProducts.length === 0) {
+      if (!window.confirm(`Delete category "${cat.name}"?`)) return
+      await executeDeleteCategory(cat, {})
+      return
+    }
+    const otherCats = categories.filter((c) => c.id !== cat.id)
+    setCategoryDeleteModal({
+      category: cat,
+      linkedCount: linkedProducts.length,
+      reassignToId: otherCats[0]?.id ?? null,
+    })
+  }
+
+  async function handlePaymentAction(
+    order: Order,
+    action: 'verify_razorpay' | 'mark_paid' | 'mark_failed'
+  ) {
+    if (
+      action === 'mark_paid' &&
+      !window.confirm(
+        `Mark payment for ${order.orderNumber} (${order.customerName}) as Succeeded? This confirms the order and triggers confirmation email.`
+      )
+    ) {
+      return
+    }
+    setSyncingPaymentId(order.id)
+    try {
+      const res = await fetch('/api/admin/payments/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: order.id, action }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        order?: Order
+        message?: string
+        error?: string
+      }
+      if (!res.ok) {
+        fail(data.error || 'Failed to update Razorpay payment status.')
+        return
+      }
+      if (data.order) {
+        setOrders((prev) => prev.map((o) => (o.id === order.id ? data.order! : o)))
+      }
+      notify(data.message || `Updated payment status for ${order.orderNumber}.`)
+      router.refresh()
+    } catch (err) {
+      fail(err instanceof Error ? err.message : 'Unable to check Razorpay payment.')
+    } finally {
+      setSyncingPaymentId(null)
     }
   }
 
@@ -743,6 +982,7 @@ export function AdminClient({
   const navItems: Array<{ key: AdminTab; label: string; icon: IconName; badge?: number }> = [
     { key: 'overview', label: 'Overview', icon: 'shield' },
     { key: 'products', label: 'Catalog', icon: 'box', badge: products.length },
+    { key: 'categories', label: 'Categories', icon: 'filter', badge: categories.length },
     { key: 'brands', label: 'Shop by Brand', icon: 'heart', badge: brands.length },
     { key: 'media', label: 'Media Library', icon: 'upload', badge: mediaAssets.length },
     {
@@ -750,6 +990,12 @@ export function AdminClient({
       label: 'Orders',
       icon: 'bag',
       badge: stats.openOrders > 0 ? stats.openOrders : orders.length,
+    },
+    {
+      key: 'payments',
+      label: 'Razorpay Payments',
+      icon: 'shield',
+      badge: stats.pendingPaymentCount > 0 ? stats.pendingPaymentCount : undefined,
     },
     { key: 'customers', label: 'Customers & Email', icon: 'user', badge: usersList.length },
     { key: 'settings', label: 'Settings', icon: 'filter' },
@@ -1157,6 +1403,15 @@ export function AdminClient({
                         </span>
                       </div>
                       <p className="mt-2 text-xs leading-relaxed text-neutral-600">{item.note}</p>
+                      {item.name === 'Razorpay' && (
+                        <button
+                          type="button"
+                          onClick={() => setTab('payments')}
+                          className="mt-2.5 text-xs font-bold text-brand underline"
+                        >
+                          View succeeded &amp; pending ({stats.paidCount}/{stats.pendingPaymentCount})
+                        </button>
+                      )}
                       {item.name === 'Brevo Email' && (
                         <button
                           type="button"
@@ -1210,16 +1465,25 @@ export function AdminClient({
                     ))}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSkuManual(false)
-                    setEditingProduct(emptyProductForm(brands, categories))
-                  }}
-                  className="inline-flex min-h-10 items-center gap-2 bg-brand px-4 text-xs font-bold text-white hover:bg-navy lg:hidden"
-                >
-                  <Icon name="plus" size={16} /> Add Product
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab('categories')}
+                    className="inline-flex min-h-10 items-center gap-1.5 border border-slate-300 bg-white px-3.5 text-xs font-bold text-ink hover:border-brand"
+                  >
+                    + Categories ({categories.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSkuManual(false)
+                      setEditingProduct(emptyProductForm(brands, categories))
+                    }}
+                    className="inline-flex min-h-10 items-center gap-2 bg-brand px-4 text-xs font-bold text-white hover:bg-navy lg:hidden"
+                  >
+                    <Icon name="plus" size={16} /> Add Product
+                  </button>
+                </div>
               </div>
 
               {/* Mobile Card List */}
@@ -1268,10 +1532,11 @@ export function AdminClient({
                         </button>
                         <button
                           type="button"
+                          disabled={deletingProductId === p.id}
                           onClick={() => handleDeleteProduct(p)}
-                          className="border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700"
+                          className="border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-50"
                         >
-                          Delete
+                          {deletingProductId === p.id ? 'Deleting...' : 'Delete'}
                         </button>
                       </div>
                     </div>
@@ -1385,10 +1650,11 @@ export function AdminClient({
                             </button>
                             <button
                               type="button"
+                              disabled={deletingProductId === p.id}
                               onClick={() => handleDeleteProduct(p)}
-                              className="border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                              className="border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                             >
-                              Delete
+                              {deletingProductId === p.id ? 'Deleting...' : 'Delete'}
                             </button>
                           </div>
                         </td>
@@ -1400,7 +1666,180 @@ export function AdminClient({
             </div>
           )}
 
-          {/* TAB 2A: SHOP BY BRAND */}
+          {/* TAB 2A: CATEGORIES */}
+          {tab === 'categories' && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="border border-slate-200 bg-white p-5 lg:col-span-7">
+                <div className="border-b border-slate-200 pb-3">
+                  <h2 className="font-display text-xl font-bold">
+                    Categories ({categories.length})
+                  </h2>
+                  <p className="text-xs text-neutral-500">
+                    Manage navbar &amp; Shop by Category sections shown across the storefront.
+                  </p>
+                </div>
+                <ul className="mt-3 divide-y divide-slate-100 text-sm">
+                  {categories.map((c) => (
+                    <li key={c.id} className="py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          {c.imageUrl ? (
+                            <Photo
+                              src={c.imageUrl}
+                              alt={c.name}
+                              className="h-12 w-16 shrink-0 border border-slate-200 bg-[#fafafa] object-contain p-1"
+                            />
+                          ) : (
+                            <span className="grid h-12 w-16 shrink-0 place-items-center border border-slate-200 bg-[#fafafa] text-[10px] font-bold text-neutral-400">
+                              {c.name.slice(0, 4).toUpperCase()}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <span
+                              className={`block truncate font-display text-base font-bold ${
+                                !c.isActive ? 'text-neutral-400 line-through' : ''
+                              }`}
+                            >
+                              {c.name}
+                            </span>
+                            <span className="block truncate font-mono text-xs text-neutral-400">
+                              /category/{c.slug}
+                            </span>
+                            {c.description && (
+                              <span className="block truncate text-xs text-neutral-600">
+                                {c.description}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <label className="cursor-pointer border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold hover:border-brand">
+                            {c.imageUrl ? 'Change Image' : 'Add Image'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0]
+                                if (file) {
+                                  void handleCloudinaryUpload(file, 'motomaster/categories', (url) => {
+                                    void handleUpdateCategoryImage(c, url)
+                                  })
+                                }
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
+                          {c.imageUrl && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateCategoryImage(c, null)}
+                              className="border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-neutral-600 hover:border-ink"
+                            >
+                              Clear
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCategory(c)}
+                            className="border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:border-brand"
+                          >
+                            {c.isActive ? 'Hide' : 'Show'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingCategoryId === c.id}
+                            onClick={() => handleDeleteCategory(c)}
+                            className="border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            {deletingCategoryId === c.id ? 'Deleting...' : 'Delete'}
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <form
+                onSubmit={handleAddCategory}
+                className="h-fit space-y-4 border border-slate-200 bg-white p-5 lg:col-span-5"
+              >
+                <h2 className="font-display text-xl font-bold">Add New Category</h2>
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Category Name *</span>
+                  <input
+                    required
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Microfiber & Pads"
+                    className="min-h-10 w-full border border-slate-300 px-3"
+                  />
+                </label>
+
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Short Description (Optional)</span>
+                  <input
+                    value={newCategoryDesc}
+                    onChange={(e) => setNewCategoryDesc(e.target.value)}
+                    placeholder="e.g. Heavy-cut & finishing pads for DA polishers."
+                    className="min-h-10 w-full border border-slate-300 px-3"
+                  />
+                </label>
+
+                <div className="space-y-2">
+                  <span className="block text-sm font-semibold">Category Image (Optional)</span>
+                  <ImageDropzone
+                    label="Drag & drop Category Image here"
+                    hint="Displayed on Shop by Category cards when no product image is set"
+                    disabled={uploadingImage}
+                    onFiles={(files) => {
+                      if (files[0]) {
+                        void handleCloudinaryUpload(files[0], 'motomaster/categories', (url) => {
+                          setNewCategoryImageUrl(url)
+                        })
+                      }
+                    }}
+                  />
+                  {newCategoryImageUrl && (
+                    <div className="flex items-center justify-between gap-2 border border-slate-200 bg-[#f8fafc] p-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Photo
+                          src={newCategoryImageUrl}
+                          alt="New category preview"
+                          className="h-9 w-12 shrink-0 bg-white object-contain p-1"
+                        />
+                        <span className="truncate font-mono text-[11px] text-neutral-600">
+                          {newCategoryImageUrl}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setNewCategoryImageUrl('')}
+                        className="text-xs font-bold text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={addingCategory || uploadingImage}
+                  className={`${DARK_BTN} w-full bg-brand hover:bg-navy disabled:opacity-60`}
+                >
+                  {addingCategory
+                    ? 'Adding Category...'
+                    : uploadingImage
+                      ? 'Uploading Image...'
+                      : 'Add Category'}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 2B: SHOP BY BRAND */}
           {tab === 'brands' && (
             <div className="grid gap-6 lg:grid-cols-12">
               <div className="border border-slate-200 bg-white p-5 lg:col-span-7">
@@ -1478,10 +1917,11 @@ export function AdminClient({
                           </button>
                           <button
                             type="button"
+                            disabled={deletingBrandId === b.id}
                             onClick={() => handleDeleteBrand(b)}
-                            className="border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                            className="border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                           >
-                            Delete
+                            {deletingBrandId === b.id ? 'Deleting...' : 'Delete'}
                           </button>
                         </div>
                       </div>
@@ -1545,9 +1985,10 @@ export function AdminClient({
 
                 <button
                   type="submit"
-                  className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+                  disabled={addingBrand || uploadingImage}
+                  className={`${DARK_BTN} w-full bg-brand hover:bg-navy disabled:opacity-60`}
                 >
-                  Add Brand
+                  {addingBrand ? 'Adding Brand...' : uploadingImage ? 'Uploading Logo...' : 'Add Brand'}
                 </button>
               </form>
             </div>
@@ -1855,6 +2296,247 @@ export function AdminClient({
             </div>
           )}
 
+          {/* TAB 3B: RAZORPAY PAYMENTS */}
+          {tab === 'payments' && (
+            <div className="space-y-5">
+              {/* Payment KPI Summary Cards */}
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setPaymentFilter('paid')}
+                  className={`border border-slate-200 border-t-2 border-t-emerald-600 bg-white p-4 text-left transition-colors hover:bg-[#f8fafc] ${
+                    paymentFilter === 'paid' ? 'ring-2 ring-emerald-600' : ''
+                  }`}
+                >
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Payment Succeeded
+                  </p>
+                  <p className="mt-1.5 font-display text-2xl font-bold text-emerald-700 sm:text-3xl">
+                    {stats.paidCount}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-600">
+                    {money(stats.revenue)} captured
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentFilter('pending')}
+                  className={`border border-slate-200 border-t-2 border-t-amber-500 bg-white p-4 text-left transition-colors hover:bg-[#f8fafc] ${
+                    paymentFilter === 'pending' ? 'ring-2 ring-amber-500' : ''
+                  }`}
+                >
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Pending Payment
+                  </p>
+                  <p className="mt-1.5 font-display text-2xl font-bold text-amber-700 sm:text-3xl">
+                    {stats.pendingPaymentCount}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-600">
+                    {money(stats.pendingRevenue)} awaiting capture
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentFilter('failed')}
+                  className={`border border-slate-200 border-t-2 border-t-red-500 bg-white p-4 text-left transition-colors hover:bg-[#f8fafc] ${
+                    paymentFilter === 'failed' ? 'ring-2 ring-red-500' : ''
+                  }`}
+                >
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Failed / Refunded
+                  </p>
+                  <p className="mt-1.5 font-display text-2xl font-bold text-ink sm:text-3xl">
+                    {stats.failedOrRefundedCount}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-600">Review retries &amp; refunds</p>
+                </button>
+
+                <div className="border border-slate-200 border-t-2 border-t-brand bg-white p-4">
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Gateway Mode
+                  </p>
+                  <p className="mt-1.5 font-display text-xl font-bold text-ink sm:text-2xl">
+                    {integrations.razorpay ? 'Razorpay Live' : 'Sandbox Demo'}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-600">
+                    {integrations.razorpay
+                      ? 'API signature + live verify enabled'
+                      : 'Add RAZORPAY_KEY_ID & SECRET in .env'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Filters & Search */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white p-4">
+                <input
+                  type="search"
+                  value={paymentQuery}
+                  onChange={(e) => setPaymentQuery(e.target.value)}
+                  placeholder="Search order #, Razorpay order/payment ID, customer..."
+                  className="min-h-10 w-full border border-slate-300 bg-[#f8fafc] px-3 text-sm sm:max-w-sm"
+                />
+                <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+                  {(
+                    [
+                      ['all', `All (${orders.length})`],
+                      ['paid', `Succeeded (${stats.paidCount})`],
+                      ['pending', `Pending (${stats.pendingPaymentCount})`],
+                      ['failed', 'Failed'],
+                      ['refunded', 'Refunded'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setPaymentFilter(key)}
+                      className={`min-h-9 shrink-0 px-3 text-xs font-bold ${
+                        paymentFilter === key
+                          ? 'bg-ink text-white'
+                          : 'border border-slate-200 bg-white text-neutral-700 hover:border-ink'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Transactions List */}
+              {filteredPayments.length === 0 ? (
+                <p className="border border-slate-200 bg-white p-8 text-center text-sm text-neutral-600">
+                  No Razorpay transactions match the selected filter.
+                </p>
+              ) : (
+                <div className="overflow-x-auto border border-slate-200 bg-white">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead className="border-b border-slate-200 bg-[#f8fafc] text-[11px] font-bold tracking-wider text-neutral-600 uppercase">
+                      <tr>
+                        <th className="px-4 py-3">Order &amp; Date</th>
+                        <th className="px-4 py-3">Customer</th>
+                        <th className="px-4 py-3">Amount</th>
+                        <th className="px-4 py-3">Razorpay IDs</th>
+                        <th className="px-4 py-3">Payment Status</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {filteredPayments.map((order) => {
+                        const isLiveRp =
+                          Boolean(order.razorpayOrderId) &&
+                          !order.razorpayOrderId?.startsWith('order_demo_')
+                        return (
+                          <tr key={order.id} className="hover:bg-[#f8fafc]">
+                            <td className="px-4 py-3 align-top">
+                              <p className="font-display font-bold">{order.orderNumber}</p>
+                              <p className="text-[11px] text-neutral-500">
+                                {new Date(order.createdAt).toLocaleString()}
+                              </p>
+                              <span className="mt-1 inline-block bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                                {order.paymentProvider === 'razorpay' ? 'Razorpay' : 'Demo'} ·{' '}
+                                {order.checkoutType}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 align-top">
+                              <p className="font-semibold">{order.customerName}</p>
+                              <p className="text-xs text-neutral-500">{order.customerEmail}</p>
+                              <p className="text-xs text-neutral-500">{order.customerPhone}</p>
+                            </td>
+                            <td className="px-4 py-3 align-top font-bold">
+                              {formatMoney(
+                                order.totalAmount,
+                                order.currencyCode,
+                                order.currencyCode === 'USD' ? '$' : '₹'
+                              )}
+                            </td>
+                            <td className="px-4 py-3 align-top font-mono text-[11px] text-neutral-600">
+                              <p>
+                                Order: {order.razorpayOrderId || <span className="text-neutral-400">—</span>}
+                              </p>
+                              <p className="mt-0.5">
+                                Pay: {order.razorpayPaymentId || <span className="text-neutral-400">Pending</span>}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3 align-top">
+                              <span
+                                className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  order.paymentStatus === 'paid'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : order.paymentStatus === 'pending'
+                                      ? 'bg-amber-100 text-amber-900'
+                                      : order.paymentStatus === 'failed'
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-slate-200 text-slate-800'
+                                }`}
+                              >
+                                {order.paymentStatus === 'paid'
+                                  ? 'Succeeded'
+                                  : order.paymentStatus}
+                              </span>
+                              <p className="mt-1 text-[11px] text-neutral-500">
+                                Order: {order.orderStatus.replace('_', ' ')}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3 text-right align-top">
+                              <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                {order.paymentStatus !== 'paid' &&
+                                  integrations.razorpay &&
+                                  isLiveRp && (
+                                    <button
+                                      type="button"
+                                      disabled={syncingPaymentId === order.id}
+                                      onClick={() => handlePaymentAction(order, 'verify_razorpay')}
+                                      className="border border-brand px-2.5 py-1 text-[11px] font-bold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
+                                    >
+                                      {syncingPaymentId === order.id
+                                        ? 'Checking...'
+                                        : 'Check Razorpay'}
+                                    </button>
+                                  )}
+                                {order.paymentStatus !== 'paid' && (
+                                  <button
+                                    type="button"
+                                    disabled={syncingPaymentId === order.id}
+                                    onClick={() => handlePaymentAction(order, 'mark_paid')}
+                                    className="bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                                  >
+                                    Mark Succeeded
+                                  </button>
+                                )}
+                                {order.paymentStatus === 'pending' && (
+                                  <button
+                                    type="button"
+                                    disabled={syncingPaymentId === order.id}
+                                    onClick={() => handlePaymentAction(order, 'mark_failed')}
+                                    className="border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                  >
+                                    Mark Failed
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOrderQuery(order.orderNumber)
+                                    setOrderStatusFilter('all')
+                                    setTab('orders')
+                                  }}
+                                  className="border border-slate-300 px-2.5 py-1 text-[11px] font-semibold hover:border-ink"
+                                >
+                                  View Order
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* TAB 4: CUSTOMERS & EMAIL LOGS */}
           {tab === 'customers' && (
             <div className="grid gap-6 lg:grid-cols-2">
@@ -2013,10 +2695,10 @@ export function AdminClient({
 
           {/* TAB 5: SETTINGS & TAXONOMY */}
           {tab === 'settings' && (
-            <div className="grid gap-6 lg:grid-cols-12">
+            <div className="max-w-4xl">
               <form
                 onSubmit={handleSaveSettings}
-                className="space-y-5 border border-slate-200 bg-white p-6 lg:col-span-7"
+                className="space-y-5 border border-slate-200 bg-white p-6"
               >
                 <h2 className="font-display text-xl font-bold">Storefront &amp; Currency Settings</h2>
 
@@ -2274,68 +2956,101 @@ export function AdminClient({
                   {savingSettings ? 'Saving...' : 'Save Store Settings'}
                 </button>
               </form>
-
-              <div className="space-y-6 lg:col-span-5">
-                <div className="border border-slate-200 bg-white p-5">
-                  <h2 className="font-display text-lg font-bold">
-                    Categories ({categories.length})
-                  </h2>
-                  <ul className="mt-3 divide-y divide-slate-100 text-sm">
-                    {categories.map((c) => (
-                      <li key={c.id} className="flex items-center justify-between gap-2 py-2">
-                        <div className="min-w-0">
-                          <span className={`font-semibold ${!c.isActive ? 'text-neutral-400 line-through' : ''}`}>
-                            {c.name}
-                          </span>
-                          <span className="ml-2 font-mono text-xs text-neutral-400">{c.slug}</span>
-                        </div>
-                        <div className="flex shrink-0 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleCategory(c)}
-                            className="border border-slate-200 px-2 py-1 text-[11px] font-semibold hover:border-brand"
-                          >
-                            {c.isActive ? 'Hide' : 'Show'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCategory(c)}
-                            className="border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  <form onSubmit={handleAddCategory} className="mt-4 space-y-2">
-                    <input
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      placeholder="New category name (e.g. Pads)"
-                      className="min-h-10 w-full border border-slate-300 px-3 text-sm"
-                    />
-                    <div className="flex gap-2">
-                      <input
-                        value={newCategoryDesc}
-                        onChange={(e) => setNewCategoryDesc(e.target.value)}
-                        placeholder="Short description (optional)"
-                        className="min-h-10 flex-1 border border-slate-300 px-3 text-sm"
-                      />
-                      <button
-                        type="submit"
-                        className="bg-ink px-4 text-xs font-bold text-white hover:bg-brand"
-                      >
-                        Add
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>
             </div>
           )}
         </main>
       </div>
+
+      {/* Category Delete Options Modal (when products are assigned) */}
+      {categoryDeleteModal && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
+          <div className="w-full max-w-md border border-slate-300 bg-white p-6 shadow-2xl">
+            <p className="text-[11px] font-bold tracking-widest text-brand uppercase">
+              Remove Category
+            </p>
+            <h2 className="mt-1 font-display text-xl font-bold">
+              Delete &ldquo;{categoryDeleteModal.category.name}&rdquo;?
+            </h2>
+            <p className="mt-2 text-sm text-neutral-600">
+              There {categoryDeleteModal.linkedCount === 1 ? 'is' : 'are'}{' '}
+              <strong>{categoryDeleteModal.linkedCount}</strong>{' '}
+              {categoryDeleteModal.linkedCount === 1 ? 'product' : 'products'} currently assigned to
+              this category. Choose how you want to remove it:
+            </p>
+
+            {categories.filter((c) => c.id !== categoryDeleteModal.category.id).length > 0 && (
+              <div className="mt-4 space-y-2 border border-slate-200 bg-[#f8fafc] p-3.5">
+                <label className="block text-xs font-semibold text-neutral-700">
+                  Move {categoryDeleteModal.linkedCount} product(s) to another category &amp; delete:
+                </label>
+                <select
+                  value={categoryDeleteModal.reassignToId ?? ''}
+                  onChange={(e) =>
+                    setCategoryDeleteModal({
+                      ...categoryDeleteModal,
+                      reassignToId: Number(e.target.value),
+                    })
+                  }
+                  className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm"
+                >
+                  {categories
+                    .filter((c) => c.id !== categoryDeleteModal.category.id)
+                    .map((other) => (
+                      <option key={other.id} value={other.id}>
+                        {other.name}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={
+                    deletingCategoryId === categoryDeleteModal.category.id ||
+                    !categoryDeleteModal.reassignToId
+                  }
+                  onClick={() =>
+                    void executeDeleteCategory(categoryDeleteModal.category, {
+                      reassignTo: categoryDeleteModal.reassignToId,
+                    })
+                  }
+                  className="min-h-10 w-full bg-brand px-4 text-xs font-bold text-white hover:bg-navy disabled:opacity-50"
+                >
+                  {deletingCategoryId === categoryDeleteModal.category.id
+                    ? 'Moving & Deleting...'
+                    : 'Move Products & Delete Category'}
+                </button>
+              </div>
+            )}
+
+            <div className="mt-3 space-y-2 border border-red-200 bg-red-50/50 p-3.5">
+              <p className="text-xs text-red-900">
+                Or permanently delete this category along with its {categoryDeleteModal.linkedCount}{' '}
+                product(s) and unused images:
+              </p>
+              <button
+                type="button"
+                disabled={deletingCategoryId === categoryDeleteModal.category.id}
+                onClick={() =>
+                  void executeDeleteCategory(categoryDeleteModal.category, { cascade: true })
+                }
+                className="min-h-10 w-full bg-red-700 px-4 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-50"
+              >
+                {deletingCategoryId === categoryDeleteModal.category.id
+                  ? 'Deleting...'
+                  : `Delete Category & ${categoryDeleteModal.linkedCount} Product(s)`}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={deletingCategoryId === categoryDeleteModal.category.id}
+              onClick={() => setCategoryDeleteModal(null)}
+              className="mt-3 min-h-10 w-full border border-slate-300 text-xs font-semibold hover:border-ink"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Product Create / Edit Slide-Over Modal */}
       {editingProduct && (
@@ -2352,7 +3067,10 @@ export function AdminClient({
               </div>
               <button
                 type="button"
-                onClick={() => setEditingProduct(null)}
+                onClick={() => {
+                  setErrorMsg('')
+                  setEditingProduct(null)
+                }}
                 className="grid size-10 place-items-center hover:bg-neutral-100"
               >
                 <Icon name="close" />
@@ -2360,6 +3078,14 @@ export function AdminClient({
             </div>
 
             <form onSubmit={handleSaveProduct} className="mt-4 space-y-4 text-sm">
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800"
+                >
+                  {errorMsg}
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-1 block font-semibold">Product Name *</span>
@@ -2570,16 +3296,17 @@ export function AdminClient({
                   disabled={uploadingImage}
                   onFiles={(files) => {
                     void (async () => {
-                      for (const file of files) {
+                      for (let i = 0; i < files.length; i++) {
+                        const file = files[i]
                         await handleCloudinaryUpload(file, 'motomaster/products', (url) => {
                           setEditingProduct((prev) =>
                             prev
                               ? {
                                   ...prev,
-                                  primaryImageUrl: prev.primaryImageUrl || url,
+                                  primaryImageUrl: i === 0 ? url : prev.primaryImageUrl || url,
                                   galleryUrls: prev.galleryUrls.includes(url)
                                     ? prev.galleryUrls
-                                    : [...prev.galleryUrls, url],
+                                    : [url, ...prev.galleryUrls],
                                 }
                               : null
                           )
@@ -2642,26 +3369,53 @@ export function AdminClient({
                   </div>
                   {editingProduct.galleryUrls.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {editingProduct.galleryUrls.map((url) => (
-                        <div
-                          key={url}
-                          className="flex items-center gap-1.5 border border-slate-300 bg-white p-1 pr-2 text-[11px]"
-                        >
-                          <Photo src={url} alt="" className="size-7 object-contain" />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditingProduct({
-                                ...editingProduct,
-                                galleryUrls: editingProduct.galleryUrls.filter((u) => u !== url),
-                              })
-                            }
-                            className="font-bold text-red-600 hover:underline"
+                      {editingProduct.galleryUrls.map((url) => {
+                        const isPrimary = editingProduct.primaryImageUrl === url
+                        return (
+                          <div
+                            key={url}
+                            className={`flex items-center gap-1.5 border bg-white p-1 pr-2 text-[11px] ${
+                              isPrimary ? 'border-brand ring-1 ring-brand' : 'border-slate-300'
+                            }`}
                           >
-                            Remove
-                          </button>
-                        </div>
-                      ))}
+                            <Photo src={url} alt="" className="size-7 object-contain" />
+                            {isPrimary ? (
+                              <span className="bg-brand px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                Primary
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingProduct({
+                                    ...editingProduct,
+                                    primaryImageUrl: url,
+                                  })
+                                }
+                                className="font-semibold text-brand hover:underline"
+                              >
+                                Set Primary
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const remaining = editingProduct.galleryUrls.filter((u) => u !== url)
+                                setEditingProduct({
+                                  ...editingProduct,
+                                  primaryImageUrl: isPrimary
+                                    ? remaining[0] || ''
+                                    : editingProduct.primaryImageUrl,
+                                  galleryUrls: remaining,
+                                })
+                              }}
+                              className="font-bold text-red-600 hover:underline"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -2743,14 +3497,21 @@ export function AdminClient({
               <div className="flex gap-3 pt-2">
                 <button
                   type="submit"
-                  disabled={savingProduct}
-                  className={`${DARK_BTN} flex-1 bg-brand hover:bg-navy`}
+                  disabled={savingProduct || uploadingImage}
+                  className={`${DARK_BTN} flex-1 bg-brand hover:bg-navy disabled:opacity-60`}
                 >
-                  {savingProduct ? 'Saving...' : 'Save Product'}
+                  {savingProduct
+                    ? 'Saving...'
+                    : uploadingImage
+                      ? 'Uploading Image...'
+                      : 'Save Product'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setEditingProduct(null)}
+                  onClick={() => {
+                    setErrorMsg('')
+                    setEditingProduct(null)
+                  }}
                   className="min-h-12 border border-slate-300 px-5 font-semibold hover:border-ink"
                 >
                   Cancel

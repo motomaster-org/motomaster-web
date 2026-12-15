@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Product } from '@/types/store'
 
 export function Photo({
@@ -13,6 +13,10 @@ export function Photo({
   className: string
 }) {
   const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
 
   if (failed || !src) {
     return (

@@ -5,16 +5,16 @@ import { deleteProduct, getProductById, updateProduct } from '@/lib/db/catalog-r
 import { cleanupUnusedCloudinaryAsset } from '@/lib/db/order-repo'
 
 const patchSchema = z.object({
-  name: z.string().trim().min(2).optional(),
-  slug: z.string().trim().min(2).optional(),
-  sku: z.string().trim().min(2).optional(),
-  subtitle: z.string().trim().min(2).optional(),
+  name: z.string().trim().min(2).max(180).optional(),
+  slug: z.string().trim().min(2).max(160).optional(),
+  sku: z.string().trim().min(2).max(80).optional(),
+  subtitle: z.string().trim().min(2).max(255).optional(),
   brandId: z.number().int().positive().optional(),
   categoryId: z.number().int().positive().optional(),
-  price: z.number().positive().optional(),
-  compareAtPrice: z.number().positive().nullable().optional(),
+  price: z.number().positive().max(9999999).optional(),
+  compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
   packCount: z.number().int().min(1).max(12).nullable().optional(),
-  volumeLabel: z.string().trim().min(1).optional(),
+  volumeLabel: z.string().trim().min(1).max(60).optional(),
   cutLevel: z.number().int().min(0).max(10).nullable().optional(),
   glossLevel: z.number().int().min(0).max(10).nullable().optional(),
   description: z.string().trim().min(5).optional(),
@@ -73,6 +73,7 @@ export async function PATCH(
     if (err instanceof Error && err.message === 'FORBIDDEN') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+    console.error('[PATCH /api/admin/products]', err)
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed to update product.' },
       { status: 500 }

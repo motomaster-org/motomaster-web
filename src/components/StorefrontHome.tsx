@@ -78,11 +78,9 @@ function CardImage({
 function CategoryShelf({
   products,
   categories,
-  onShop,
 }: {
   products: Product[]
   categories: Category[]
-  onShop: (category: string) => void
 }) {
   const track = useRef<HTMLDivElement>(null)
   const [paused, setPaused] = useState(false)
@@ -107,10 +105,13 @@ function CategoryShelf({
   const shelfCards = useMemo(() => {
     return categories.map((cat) => {
       const matching = products.filter((p) => matchesFilterCategory(p, cat.name))
-      const rep = matching[0] || products[0]
+      const rep = matching[0] || null
       return {
+        id: cat.id,
         name: cat.name,
+        slug: cat.slug,
         description: cat.description || '',
+        imageUrl: cat.imageUrl?.trim() || null,
         quantity: matching.length,
         product: rep,
       }
@@ -159,18 +160,25 @@ function CategoryShelf({
         className="grid auto-cols-[58%] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain snap-x snap-mandatory pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[36%] md:auto-cols-[26%] lg:auto-cols-[22%]"
       >
         {shelfCards.map((item) => (
-          <button
-            key={item.name}
-            type="button"
-            onClick={() => onShop(item.name)}
+          <Link
+            key={item.id}
+            href={`/category/${item.slug}`}
             className="group flex min-w-0 snap-start flex-col border border-slate-200 bg-[#f4f6f9] text-left transition-colors hover:border-brand hover:bg-white"
           >
-            {item.product && (
+            {(item.imageUrl || item.product) && (
               <div className="aspect-[1.45] w-full overflow-hidden border-b border-slate-200 bg-white p-3 sm:p-4">
-                <ProductPhoto
-                  product={item.product}
-                  className="size-full transition-transform duration-300 group-hover:scale-105"
-                />
+                {item.imageUrl ? (
+                  <Photo
+                    src={item.imageUrl}
+                    alt={item.name}
+                    className="size-full object-contain transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <ProductPhoto
+                    product={item.product!}
+                    className="size-full transition-transform duration-300 group-hover:scale-105"
+                  />
+                )}
               </div>
             )}
             <div className="flex flex-1 items-center justify-between gap-2 p-3 sm:p-3.5">
@@ -189,7 +197,7 @@ function CategoryShelf({
                 <Icon name="arrow" size={16} />
               </span>
             </div>
-          </button>
+          </Link>
         ))}
       </div>
     </section>
@@ -211,7 +219,6 @@ export function StorefrontHome({
   const [category, setCategory] = useState<string>(initialCategory)
   const [brand, setBrand] = useState<string>('All brands')
   const [sort, setSort] = useState('featured')
-  const [brandsPaused, setBrandsPaused] = useState(false)
   const bestSellersTrack = useRef<HTMLOListElement>(null)
 
   function scrollBestSellers(direction: -1 | 1) {
@@ -408,39 +415,16 @@ export function StorefrontHome({
 
       {/* Shop by Brand */}
       <section aria-labelledby="brands-heading" className={`${SHELL} py-7 lg:py-9`}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-5">
+        <div className="mb-3">
           <h2 id="brands-heading" className="font-display text-2xl font-extrabold tracking-tight">
             Shop by Brand
           </h2>
-          <div className="flex flex-wrap items-center gap-x-4">
-            {brands.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => shop('All products', item.name)}
-                className="min-h-11 text-sm font-semibold text-brand hover:underline"
-              >
-                {item.name}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setBrandsPaused((v) => !v)}
-              className="min-h-11 px-1 text-sm text-neutral-700 hover:underline motion-reduce:hidden"
-            >
-              {brandsPaused ? 'Play' : 'Pause'}
-            </button>
-          </div>
         </div>
         <div
           aria-hidden="true"
           className="group overflow-hidden border-y border-slate-200 bg-[#fafafa]"
         >
-          <div
-            className={`flex w-max motion-safe:animate-brand-slide group-hover:[animation-play-state:paused] ${
-              brandsPaused ? '[animation-play-state:paused]' : ''
-            }`}
-          >
+          <div className="flex w-max motion-safe:animate-brand-slide group-hover:[animation-play-state:paused]">
             {Array.from({ length: 6 }, (_, index) =>
               brands.map((item) => (
                 <button
@@ -466,7 +450,7 @@ export function StorefrontHome({
       </section>
 
       {/* Shop by Category */}
-      <CategoryShelf products={products} categories={categories} onShop={(c) => shop(c)} />
+      <CategoryShelf products={products} categories={categories} />
 
       {/* 01 New Arrivals */}
       <section

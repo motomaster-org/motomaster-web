@@ -1,25 +1,25 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdminUser } from '@/lib/auth'
-import { createProduct, getProducts } from '@/lib/db/catalog-repo'
+import { createProduct, getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
 import { slugify } from '@/lib/format'
 
 const productSchema = z.object({
-  name: z.string().trim().min(2),
-  slug: z.string().trim().optional(),
-  sku: z.string().trim().optional(),
-  subtitle: z.string().trim().min(2),
-  brandId: z.number().int().positive(),
-  categoryId: z.number().int().positive(),
-  price: z.number().positive(),
-  compareAtPrice: z.number().positive().nullable().optional(),
+  name: z.string().trim().min(2, 'Product name must be at least 2 characters.').max(180, 'Product name must be 180 characters or fewer.'),
+  slug: z.string().trim().max(160).optional(),
+  sku: z.string().trim().max(80, 'SKU must be 80 characters or fewer.').optional(),
+  subtitle: z.string().trim().min(2, 'Subtitle must be at least 2 characters.').max(255, 'Subtitle must be 255 characters or fewer.'),
+  brandId: z.number().int().positive('Please select a valid brand.'),
+  categoryId: z.number().int().positive('Please select a valid category.'),
+  price: z.number().positive('Price must be greater than 0.').max(9999999, 'Price is too large.'),
+  compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
   packCount: z.number().int().min(1).max(12).nullable().optional(),
-  volumeLabel: z.string().trim().min(1).default('1000 ml'),
+  volumeLabel: z.string().trim().min(1, 'Volume / Pack label is required.').max(60, 'Volume / Pack label must be 60 characters or fewer.').default('1000 ml'),
   cutLevel: z.number().int().min(0).max(10).nullable().optional(),
   glossLevel: z.number().int().min(0).max(10).nullable().optional(),
-  description: z.string().trim().min(5),
-  howToUse: z.string().trim().min(5),
-  primaryImageUrl: z.string().trim().min(1),
+  description: z.string().trim().min(5, 'Description must be at least 5 characters.'),
+  howToUse: z.string().trim().min(5, 'How to Use must be at least 5 characters.'),
+  primaryImageUrl: z.string().trim().min(1, 'Primary product image is required.'),
   galleryUrls: z.array(z.string().trim()).optional(),
   stockQty: z.number().int().min(0).default(25),
   isNewArrival: z.boolean().default(false),
@@ -52,10 +52,56 @@ export async function POST(req: Request) {
     }
 
     const d = parsed.data
-    const generatedSku = `MM-${slugify(d.name).replace(/-/g, '').toUpperCase().slice(0, 8) || 'ITEM'}-${Math.floor(100 + Math.random() * 900)}`
+    const [existingProducts, brands, categories] = await Promise.all([
+      getProducts({ includeInactive: true }),
+      getBrands(true),
+      getCategories(true),
+    ])
+
+    if (!brands.some((b) => b.id === d.brandId)) {
+      return NextResponse.json(
+        { error: 'Selected brand no longer exists. Please refresh and choose another brand.' },
+        { status: 400 }
+      )
+    }
+    if (!categories.some((c) => c.id === d.categoryId)) {
+      return NextResponse.json(
+        { error: 'Selected category no longer exists. Please refresh and choose another category.' },
+        { status: 400 }
+      )
+    }
+
+    const existingSlugs = new Set(existingProducts.map((p) => p.slug.toLowerCase()))
+    const existingSkus = new Set(existingProducts.map((p) => p.sku.toLowerCase()))
+
+    const baseSlug =
+      (d.slug && d.slug.length > 0 ? slugify(d.slug) : slugify(d.name)).slice(0, 145) ||
+      `product-${Date.now()}`
+    let uniqueSlug = baseSlug
+    let slugCounter = 2
+    while (existingSlugs.has(uniqueSlug.toLowerCase())) {
+      uniqueSlug = `${baseSlug}-${slugCounter}`.slice(0, 160)
+      slugCounter += 1
+    }
+
+    const baseSku =
+      d.sku && d.sku.length > 0
+        ? d.sku.toUpperCase().slice(0, 72)
+        : `MM-${slugify(d.name).replace(/-/g, '').toUpperCase().slice(0, 8) || 'ITEM'}-${Math.floor(100 + Math.random() * 900)}`
+    let uniqueSku = baseSku
+    while (existingSkus.has(uniqueSku.toLowerCase())) {
+      uniqueSku = `${baseSku.slice(0, 72)}-${Math.floor(10 + Math.random() * 89)}`
+    }
+
+    const cleanGallery = Array.from(
+      new Set(
+        [d.primaryImageUrl, ...(d.galleryUrls ?? [])].map((u) => u.trim()).filter(Boolean)
+      )
+    )
+
     const product = await createProduct({
-      slug: d.slug && d.slug.length > 0 ? slugify(d.slug) : slugify(d.name),
-      sku: d.sku && d.sku.length > 0 ? d.sku.toUpperCase() : generatedSku,
+      slug: uniqueSlug,
+      sku: uniqueSku,
       name: d.name,
       subtitle: d.subtitle,
       brandId: d.brandId,
@@ -69,7 +115,7 @@ export async function POST(req: Request) {
       description: d.description,
       howToUse: d.howToUse,
       primaryImageUrl: d.primaryImageUrl,
-      galleryUrls: d.galleryUrls && d.galleryUrls.length > 0 ? d.galleryUrls : [d.primaryImageUrl],
+      galleryUrls: cleanGallery.length > 0 ? cleanGallery : [d.primaryImageUrl],
       stockQty: d.stockQty,
       isNewArrival: d.isNewArrival,
       isBestSeller: d.isBestSeller,
@@ -83,10 +129,29 @@ export async function POST(req: Request) {
     if (err instanceof Error && err.message === 'FORBIDDEN') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+    const mysqlCode = (err as { code?: string })?.code
+    console.error('[POST /api/admin/products]', err)
+    if (mysqlCode === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { error: 'A product with this slug or SKU already exists.' },
+        { status: 409 }
+      )
+    }
+    if (mysqlCode === 'ER_NO_REFERENCED_ROW_2' || mysqlCode === 'ER_NO_REFERENCED_ROW') {
+      return NextResponse.json(
+        { error: 'Invalid brand or category selected.' },
+        { status: 400 }
+      )
+    }
+    if (mysqlCode === 'ER_DATA_TOO_LONG' || mysqlCode === 'ER_WARN_DATA_OUT_OF_RANGE') {
+      return NextResponse.json(
+        { error: 'One of the product fields exceeds the maximum allowed length or value.' },
+        { status: 400 }
+      )
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed to create product.' },
       { status: 500 }
     )
   }
 }
-
