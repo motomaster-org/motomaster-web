@@ -26,6 +26,7 @@ export type StoreDrawerPanel =
 
 interface StoreContextValue {
   settings: StoreSettings
+  setSettings: (settings: StoreSettings) => void
   categories: Category[]
   user: User | null
   setUser: (user: User | null) => void
@@ -202,6 +203,7 @@ export function StoreProvider({
   const value = useMemo(
     () => ({
       settings,
+      setSettings,
       categories,
       user,
       setUser,

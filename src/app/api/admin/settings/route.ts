@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdminUser } from '@/lib/auth'
@@ -13,13 +14,13 @@ const settingsSchema = z.object({
   shippingFee: z.number().min(0).optional(),
   announcementText: z.string().trim().min(2).optional(),
   headerBadgeText: z.string().trim().optional(),
-  heroEyebrow: z.string().trim().min(2).optional(),
-  heroTitle: z.string().trim().min(2).optional(),
-  heroSubtitle: z.string().trim().min(2).optional(),
+  heroEyebrow: z.string().trim().optional(),
+  heroTitle: z.string().trim().min(1).optional(),
+  heroSubtitle: z.string().trim().optional(),
   heroImageUrl: z.string().trim().min(1).optional(),
-  offerEyebrow: z.string().trim().min(2).optional(),
-  offerTitle: z.string().trim().min(2).optional(),
-  offerSubtitle: z.string().trim().min(2).optional(),
+  offerEyebrow: z.string().trim().optional(),
+  offerTitle: z.string().trim().min(1).optional(),
+  offerSubtitle: z.string().trim().optional(),
   offerImageUrl: z.string().trim().min(1).optional(),
   logoUrl: z.string().trim().min(1).optional(),
   supportEmail: z.string().trim().optional(),
@@ -32,6 +33,10 @@ export async function GET() {
   try {
     await requireAdminUser()
     const settings = await getStoreSettings()
+    revalidatePath('/', 'layout')
+    revalidatePath('/')
+    revalidatePath('/admin')
+
     return NextResponse.json({ settings })
   } catch {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -59,6 +64,10 @@ export async function PATCH(req: Request) {
         await cleanupUnusedCloudinaryAsset(oldUrl)
       }
     }
+
+    revalidatePath('/', 'layout')
+    revalidatePath('/')
+    revalidatePath('/admin')
 
     return NextResponse.json({ settings })
   } catch (err) {

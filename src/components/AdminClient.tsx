@@ -19,6 +19,7 @@ import { formatMoney } from '@/lib/format'
 import { Icon, type IconName } from './Icons'
 import { Logo, Photo } from './ProductVisuals'
 import { DARK_BTN } from './SiteHeaderFooter'
+import { useStore } from './StoreContext'
 
 type AdminTab =
   | 'overview'
@@ -248,6 +249,7 @@ export function AdminClient({
   integrations: IntegrationStatus
 }) {
   const router = useRouter()
+  const { setSettings: setStoreSettings } = useStore()
   const [tab, setTab] = useState<AdminTab>('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [settings, setSettings] = useState<StoreSettings>(initialSettings)
@@ -654,6 +656,7 @@ export function AdminClient({
         return
       }
       setSettings(data.settings)
+      setStoreSettings(data.settings)
       const mediaRes = await fetch('/api/admin/upload')
       if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
       notify(successMsg)
@@ -678,6 +681,7 @@ export function AdminClient({
         return
       }
       setSettings(data.settings)
+      setStoreSettings(data.settings)
       notify('Store settings updated in database.')
       router.refresh()
     } finally {
@@ -2275,6 +2279,36 @@ export function AdminClient({
                   />
                 </label>
 
+                {mediaAssets.length > 0 && (
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Or pick from Media Library</span>
+                    <select
+                      value={
+                        mediaAssets.some((a) => a.url === settings.heroImageUrl)
+                          ? settings.heroImageUrl
+                          : ''
+                      }
+                      onChange={(e) => {
+                        const url = e.target.value
+                        if (!url) return
+                        setSettings((prev) => ({ ...prev, heroImageUrl: url }))
+                        void persistBannerPatch(
+                          { heroImageUrl: url },
+                          'Hero banner updated from Media Library.'
+                        )
+                      }}
+                      className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                    >
+                      <option value="">Select uploaded image...</option>
+                      {mediaAssets.map((a) => (
+                        <option key={a.id} value={a.url}>
+                          {a.folder} — {a.publicId.split('/').pop()}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
                 <button
                   type="submit"
                   disabled={savingSettings || uploadingImage}
@@ -2384,6 +2418,36 @@ export function AdminClient({
                     className="min-h-10 w-full border border-slate-300 px-3 font-mono text-xs"
                   />
                 </label>
+
+                {mediaAssets.length > 0 && (
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Or pick from Media Library</span>
+                    <select
+                      value={
+                        mediaAssets.some((a) => a.url === settings.offerImageUrl)
+                          ? settings.offerImageUrl
+                          : ''
+                      }
+                      onChange={(e) => {
+                        const url = e.target.value
+                        if (!url) return
+                        setSettings((prev) => ({ ...prev, offerImageUrl: url }))
+                        void persistBannerPatch(
+                          { offerImageUrl: url },
+                          'Offer banner updated from Media Library.'
+                        )
+                      }}
+                      className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                    >
+                      <option value="">Select uploaded image...</option>
+                      {mediaAssets.map((a) => (
+                        <option key={a.id} value={a.url}>
+                          {a.folder} — {a.publicId.split('/').pop()}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
                 <button
                   type="submit"
