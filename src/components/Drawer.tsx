@@ -46,10 +46,10 @@ export function Drawer({
       onClick={(event) => {
         if (event.target === event.currentTarget) close()
       }}
-      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-full max-w-[470px] overflow-y-auto bg-white text-ink shadow-2xl backdrop:bg-black/50 backdrop:animate-fade-in ${
+      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-[84vw] max-w-[340px] overflow-y-auto bg-white text-ink shadow-2xl backdrop:bg-black/50 backdrop:animate-fade-in sm:w-full sm:max-w-[440px] ${
         side === 'left'
-          ? 'right-auto left-0 animate-drawer-left'
-          : 'right-0 left-auto animate-drawer-right'
+          ? 'right-auto left-0 border-r border-slate-200 animate-drawer-left'
+          : 'right-0 left-auto border-l border-slate-200 animate-drawer-right'
       }`}
     >
       <div className="flex min-h-full flex-col">
