@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { MOTO_MASTER_LOGO } from '@/assets/motoMasterLogo'
 import type { Product } from '@/types/store'
 
 export function Photo({
@@ -71,11 +72,13 @@ export function ProductPhoto({
   )
 }
 
-export function Logo({ src = '/assets/moto-master-logo.webp' }: { src?: string }) {
+export function Logo(_props: { src?: string }) {
   return (
-    <Photo
-      src={src}
+    <img
+      src={MOTO_MASTER_LOGO.src}
       alt="Moto Master Car Care"
+      width={MOTO_MASTER_LOGO.width}
+      height={MOTO_MASTER_LOGO.height}
       className="h-[48px] w-[78px] object-contain sm:h-[58px] sm:w-[94px]"
     />
   )

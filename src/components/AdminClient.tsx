@@ -25,6 +25,7 @@ type AdminTab =
   | 'products'
   | 'categories'
   | 'brands'
+  | 'banners'
   | 'media'
   | 'orders'
   | 'payments'
@@ -248,6 +249,7 @@ export function AdminClient({
 }) {
   const router = useRouter()
   const [tab, setTab] = useState<AdminTab>('overview')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [settings, setSettings] = useState<StoreSettings>(initialSettings)
   const [products, setProducts] = useState<Product[]>(initialProducts)
   const [brands, setBrands] = useState<Brand[]>(initialBrands)
@@ -635,6 +637,32 @@ export function AdminClient({
     }
   }
 
+  async function persistBannerPatch(patch: Partial<StoreSettings>, successMsg: string) {
+    setSavingSettings(true)
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        settings?: StoreSettings
+        error?: string
+      }
+      if (!res.ok || !data.settings) {
+        fail(data.error || 'Failed to save banner.')
+        return
+      }
+      setSettings(data.settings)
+      const mediaRes = await fetch('/api/admin/upload')
+      if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
+      notify(successMsg)
+      router.refresh()
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
   async function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault()
     setSavingSettings(true)
@@ -651,6 +679,7 @@ export function AdminClient({
       }
       setSettings(data.settings)
       notify('Store settings updated in database.')
+      router.refresh()
     } finally {
       setSavingSettings(false)
     }
@@ -1027,6 +1056,7 @@ export function AdminClient({
     { key: 'products', label: 'Catalog', icon: 'box', badge: products.length },
     { key: 'categories', label: 'Categories', icon: 'filter', badge: categories.length },
     { key: 'brands', label: 'Shop by Brand', icon: 'heart', badge: brands.length },
+    { key: 'banners', label: 'Hero & Offer Banners', icon: 'upload' },
     { key: 'media', label: 'Media Library', icon: 'upload', badge: mediaAssets.length },
     {
       key: 'orders',
@@ -1118,16 +1148,35 @@ export function AdminClient({
       <div className="flex min-w-0 flex-col">
         {/* Mobile & Tablet Top Bar */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md lg:hidden">
-          <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-            <div className="flex items-center gap-2.5">
-              <Link href="/" aria-label="View storefront">
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label="Open admin menu"
+                onClick={() => setMobileNavOpen(true)}
+                className="inline-flex size-10 shrink-0 items-center justify-center border border-slate-200 bg-[#f8fafc] text-ink hover:border-brand"
+              >
+                <Icon name="menu" size={19} />
+              </button>
+              <Link href="/" aria-label="View storefront" className="shrink-0">
                 <Logo src={settings.logoUrl} />
               </Link>
-              <span className="bg-navy px-2 py-0.5 text-[10px] font-bold tracking-widest text-white uppercase">
+              <span className="hidden bg-navy px-2 py-0.5 text-[10px] font-bold tracking-widest text-white uppercase sm:inline-block">
                 Admin
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSkuManual(false)
+                  setEditingProduct(emptyProductForm(brands, categories))
+                }}
+                className="inline-flex min-h-9 items-center gap-1 bg-brand px-2.5 text-xs font-bold text-white hover:bg-navy sm:px-3"
+              >
+                <Icon name="plus" size={14} />
+                <span className="hidden xs:inline sm:inline">Add</span>
+              </button>
               <Link
                 href="/"
                 className="inline-flex min-h-9 items-center border border-slate-300 px-2.5 text-xs font-semibold"
@@ -1137,7 +1186,7 @@ export function AdminClient({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="min-h-9 bg-ink px-3 text-xs font-semibold text-white"
+                className="min-h-9 bg-ink px-2.5 text-xs font-semibold text-white sm:px-3"
               >
                 Sign out
               </button>
@@ -1150,18 +1199,103 @@ export function AdminClient({
                 key={item.key}
                 type="button"
                 onClick={() => setTab(item.key)}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-xs font-bold ${
+                className={`flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-xs font-bold ${
                   tab === item.key
                     ? 'border-brand text-brand'
                     : 'border-transparent text-neutral-600'
                 }`}
               >
-                <Icon name={item.icon} size={15} />
+                <Icon name={item.icon} size={14} />
                 {item.label}
               </button>
             ))}
           </nav>
         </header>
+
+        {/* Mobile Admin Slide-Over Drawer (compact ~80vw width, not full screen) */}
+        {mobileNavOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-black/50 animate-fade-in"
+              onClick={() => setMobileNavOpen(false)}
+              aria-hidden="true"
+            />
+            <aside className="relative z-10 flex h-dvh w-[80vw] max-w-[300px] flex-col justify-between overflow-y-auto border-r border-white/15 bg-navy text-white shadow-2xl animate-drawer-left">
+              <div>
+                <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+                  <div className="bg-white px-2 py-1">
+                    <Logo src={settings.logoUrl} />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close admin menu"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="inline-flex size-10 items-center justify-center text-white hover:bg-white/10"
+                  >
+                    <Icon name="close" size={19} />
+                  </button>
+                </div>
+                <nav aria-label="Mobile admin navigation" className="space-y-1 p-3">
+                  {navItems.map((item) => {
+                    const active = tab === item.key
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          setTab(item.key)
+                          setMobileNavOpen(false)
+                        }}
+                        className={`flex min-h-11 w-full items-center justify-between px-3 text-sm font-semibold transition-colors ${
+                          active
+                            ? 'bg-brand text-white'
+                            : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-3">
+                          <Icon name={item.icon} size={17} />
+                          {item.label}
+                        </span>
+                        {item.badge !== undefined && (
+                          <span
+                            className={`px-2 py-0.5 text-[11px] font-bold ${
+                              active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </nav>
+              </div>
+              <div className="space-y-2 border-t border-white/10 p-4 text-xs">
+                <p className="font-bold text-white">{currentUser.name}</p>
+                <p className="truncate text-slate-400">{currentUser.email}</p>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileNavOpen(false)
+                      void handleRefreshAll()
+                    }}
+                    className="min-h-9 border border-white/20 text-xs font-semibold text-white hover:bg-white/10"
+                  >
+                    Refresh DB
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="min-h-9 bg-white/10 text-xs font-semibold text-white hover:bg-white/20"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        )}
 
         {/* Desktop Sub-header Bar */}
         <div className="hidden border-b border-slate-200 bg-white px-8 py-4 lg:flex lg:items-center lg:justify-between">
@@ -1476,7 +1610,7 @@ export function AdminClient({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white p-4">
                 <div className="flex flex-1 flex-wrap items-center gap-2">
-                  <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+                  <div className="relative w-full min-w-0 sm:min-w-[220px] sm:max-w-xs sm:flex-1">
                     <input
                       type="search"
                       value={productQuery}
@@ -2037,7 +2171,232 @@ export function AdminClient({
             </div>
           )}
 
-          {/* TAB 2B: MEDIA LIBRARY */}
+          {/* TAB 2B: HERO & OFFER BANNERS */}
+          {tab === 'banners' && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* Hero Banner Card */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void persistBannerPatch(
+                    {
+                      heroEyebrow: settings.heroEyebrow,
+                      heroTitle: settings.heroTitle,
+                      heroSubtitle: settings.heroSubtitle,
+                      heroImageUrl: settings.heroImageUrl,
+                    },
+                    'Hero banner saved to database.'
+                  )
+                }}
+                className="space-y-4 border border-slate-200 bg-white p-5"
+              >
+                <div className="border-b border-slate-200 pb-3">
+                  <h2 className="font-display text-xl font-bold">Hero Banner</h2>
+                  <p className="text-xs text-neutral-500">
+                    Top homepage banner. Dropping an image uploads to Cloudinary and saves
+                    immediately.
+                  </p>
+                </div>
+
+                <div className="relative aspect-[16/9] w-full overflow-hidden border border-slate-200 bg-[#110708] text-white">
+                  {settings.heroImageUrl && (
+                    <Photo
+                      src={settings.heroImageUrl}
+                      alt="Hero banner preview"
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                  <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/45 to-transparent" />
+                  <div className="absolute inset-x-4 bottom-4 space-y-1">
+                    <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
+                      {settings.heroEyebrow}
+                    </p>
+                    <p className="font-display text-xl leading-tight font-bold sm:text-2xl">
+                      {settings.heroTitle}
+                    </p>
+                    <p className="line-clamp-2 max-w-[38ch] text-xs text-neutral-200">
+                      {settings.heroSubtitle}
+                    </p>
+                  </div>
+                </div>
+
+                <ImageDropzone
+                  label="Drag & drop Hero Banner image"
+                  hint="Uploads to Cloudinary (motomaster/banners) and updates live banner right away"
+                  disabled={uploadingImage || savingSettings}
+                  onFiles={(files) => {
+                    if (files[0]) {
+                      void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                        setSettings((prev) => ({ ...prev, heroImageUrl: url }))
+                        void persistBannerPatch(
+                          { heroImageUrl: url },
+                          'Hero banner image uploaded to Cloudinary and saved.'
+                        )
+                      })
+                    }
+                  }}
+                />
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Hero Eyebrow</span>
+                    <input
+                      value={settings.heroEyebrow}
+                      onChange={(e) => setSettings({ ...settings, heroEyebrow: e.target.value })}
+                      className="min-h-10 w-full border border-slate-300 px-3"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Hero Title</span>
+                    <input
+                      value={settings.heroTitle}
+                      onChange={(e) => setSettings({ ...settings, heroTitle: e.target.value })}
+                      className="min-h-10 w-full border border-slate-300 px-3"
+                    />
+                  </label>
+                </div>
+
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Hero Subtitle</span>
+                  <input
+                    value={settings.heroSubtitle}
+                    onChange={(e) => setSettings({ ...settings, heroSubtitle: e.target.value })}
+                    className="min-h-10 w-full border border-slate-300 px-3"
+                  />
+                </label>
+
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Hero Image URL</span>
+                  <input
+                    value={settings.heroImageUrl}
+                    onChange={(e) => setSettings({ ...settings, heroImageUrl: e.target.value })}
+                    placeholder="https://res.cloudinary.com/..."
+                    className="min-h-10 w-full border border-slate-300 px-3 font-mono text-xs"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={savingSettings || uploadingImage}
+                  className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+                >
+                  {savingSettings ? 'Saving Hero Banner...' : 'Save Hero Banner'}
+                </button>
+              </form>
+
+              {/* Offer Banner Card */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void persistBannerPatch(
+                    {
+                      offerEyebrow: settings.offerEyebrow,
+                      offerTitle: settings.offerTitle,
+                      offerSubtitle: settings.offerSubtitle,
+                      offerImageUrl: settings.offerImageUrl,
+                    },
+                    'Offer banner saved to database.'
+                  )
+                }}
+                className="space-y-4 border border-slate-200 bg-white p-5"
+              >
+                <div className="border-b border-slate-200 pb-3">
+                  <h2 className="font-display text-xl font-bold">Offer Banner</h2>
+                  <p className="text-xs text-neutral-500">
+                    Mid-page promotional offer banner. Dropping an image uploads to Cloudinary and
+                    saves immediately.
+                  </p>
+                </div>
+
+                <div className="relative aspect-[16/9] w-full overflow-hidden border border-slate-200 bg-navy text-white">
+                  {settings.offerImageUrl && (
+                    <Photo
+                      src={settings.offerImageUrl}
+                      alt="Offer banner preview"
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                  <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
+                  <div className="absolute inset-x-4 bottom-4 space-y-1">
+                    <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
+                      {settings.offerEyebrow}
+                    </p>
+                    <p className="font-display text-xl leading-tight font-bold sm:text-2xl">
+                      {settings.offerTitle}
+                    </p>
+                    <p className="line-clamp-2 max-w-[38ch] text-xs text-neutral-200">
+                      {settings.offerSubtitle}
+                    </p>
+                  </div>
+                </div>
+
+                <ImageDropzone
+                  label="Drag & drop Offer Banner image"
+                  hint="Uploads to Cloudinary (motomaster/banners) and updates live offer banner right away"
+                  disabled={uploadingImage || savingSettings}
+                  onFiles={(files) => {
+                    if (files[0]) {
+                      void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                        setSettings((prev) => ({ ...prev, offerImageUrl: url }))
+                        void persistBannerPatch(
+                          { offerImageUrl: url },
+                          'Offer banner image uploaded to Cloudinary and saved.'
+                        )
+                      })
+                    }
+                  }}
+                />
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Offer Eyebrow</span>
+                    <input
+                      value={settings.offerEyebrow}
+                      onChange={(e) => setSettings({ ...settings, offerEyebrow: e.target.value })}
+                      className="min-h-10 w-full border border-slate-300 px-3"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Offer Banner Title</span>
+                    <input
+                      value={settings.offerTitle}
+                      onChange={(e) => setSettings({ ...settings, offerTitle: e.target.value })}
+                      className="min-h-10 w-full border border-slate-300 px-3"
+                    />
+                  </label>
+                </div>
+
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Offer Subtitle</span>
+                  <input
+                    value={settings.offerSubtitle}
+                    onChange={(e) => setSettings({ ...settings, offerSubtitle: e.target.value })}
+                    className="min-h-10 w-full border border-slate-300 px-3"
+                  />
+                </label>
+
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Offer Image URL</span>
+                  <input
+                    value={settings.offerImageUrl}
+                    onChange={(e) => setSettings({ ...settings, offerImageUrl: e.target.value })}
+                    placeholder="https://res.cloudinary.com/..."
+                    className="min-h-10 w-full border border-slate-300 px-3 font-mono text-xs"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={savingSettings || uploadingImage}
+                  className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+                >
+                  {savingSettings ? 'Saving Offer Banner...' : 'Save Offer Banner'}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 2C: MEDIA LIBRARY */}
           {tab === 'media' && (
             <div className="space-y-5">
               <div className="border border-slate-200 bg-white p-5">
@@ -2452,8 +2811,115 @@ export function AdminClient({
                   No Razorpay transactions match the selected filter.
                 </p>
               ) : (
-                <div className="overflow-x-auto border border-slate-200 bg-white">
-                  <table className="w-full text-left text-xs sm:text-sm">
+                <>
+                  {/* Mobile Card View */}
+                  <div className="grid gap-3 md:hidden">
+                    {filteredPayments.map((order) => {
+                      const isLiveRp =
+                        Boolean(order.razorpayOrderId) &&
+                        !order.razorpayOrderId?.startsWith('order_demo_')
+                      return (
+                        <article
+                          key={order.id}
+                          className="space-y-3 border border-slate-200 bg-white p-4 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                            <div className="min-w-0">
+                              <p className="font-display text-base font-bold">{order.orderNumber}</p>
+                              <p className="text-[11px] text-neutral-500">
+                                {new Date(order.createdAt).toLocaleString()}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-display text-base font-bold">
+                                {formatMoney(
+                                  order.totalAmount,
+                                  order.currencyCode,
+                                  order.currencyCode === 'USD' ? '$' : '₹'
+                                )}
+                              </p>
+                              <span
+                                className={`mt-1 inline-block px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  order.paymentStatus === 'paid'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : order.paymentStatus === 'pending'
+                                      ? 'bg-amber-100 text-amber-900'
+                                      : order.paymentStatus === 'failed'
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-slate-200 text-slate-800'
+                                }`}
+                              >
+                                {order.paymentStatus === 'paid' ? 'Succeeded' : order.paymentStatus}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1 text-neutral-700">
+                            <p className="font-semibold text-ink">{order.customerName}</p>
+                            <p className="truncate text-neutral-500">{order.customerEmail}</p>
+                            <p className="truncate font-mono text-[11px] text-neutral-600">
+                              Order ID: {order.razorpayOrderId || '—'}
+                            </p>
+                            <p className="truncate font-mono text-[11px] text-neutral-600">
+                              Payment ID: {order.razorpayPaymentId || 'Pending'}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {order.paymentStatus !== 'paid' &&
+                              integrations.razorpay &&
+                              isLiveRp && (
+                                <button
+                                  type="button"
+                                  disabled={syncingPaymentId === order.id}
+                                  onClick={() => handlePaymentAction(order, 'verify_razorpay')}
+                                  className="min-h-9 flex-1 border border-brand px-2.5 text-[11px] font-bold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
+                                >
+                                  {syncingPaymentId === order.id
+                                    ? 'Checking...'
+                                    : 'Check Razorpay'}
+                                </button>
+                              )}
+                            {order.paymentStatus !== 'paid' && (
+                              <button
+                                type="button"
+                                disabled={syncingPaymentId === order.id}
+                                onClick={() => handlePaymentAction(order, 'mark_paid')}
+                                className="min-h-9 flex-1 bg-emerald-700 px-2.5 text-[11px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                              >
+                                Mark Succeeded
+                              </button>
+                            )}
+                            {order.paymentStatus === 'pending' && (
+                              <button
+                                type="button"
+                                disabled={syncingPaymentId === order.id}
+                                onClick={() => handlePaymentAction(order, 'mark_failed')}
+                                className="min-h-9 border border-red-200 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                              >
+                                Mark Failed
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOrderQuery(order.orderNumber)
+                                setOrderStatusFilter('all')
+                                setTab('orders')
+                              }}
+                              className="min-h-9 border border-slate-300 px-3 text-[11px] font-semibold hover:border-ink"
+                            >
+                              View Order
+                            </button>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+
+                  {/* Desktop Table View */}
+                  <div className="hidden overflow-x-auto border border-slate-200 bg-white md:block">
+                    <table className="w-full text-left text-xs sm:text-sm">
                     <thead className="border-b border-slate-200 bg-[#f8fafc] text-[11px] font-bold tracking-wider text-neutral-600 uppercase">
                       <tr>
                         <th className="px-4 py-3">Order &amp; Date</th>
@@ -2575,7 +3041,8 @@ export function AdminClient({
                       })}
                     </tbody>
                   </table>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -2611,7 +3078,54 @@ export function AdminClient({
                     ))}
                   </div>
                 </div>
-                <div className="overflow-x-auto">
+                {/* Mobile Users List */}
+                <div className="grid gap-3 md:hidden">
+                  {usersList
+                    .filter((u) => roleFilter === 'all' || u.role === roleFilter)
+                    .map((u) => (
+                      <div
+                        key={u.id}
+                        className="flex flex-col gap-2.5 border border-slate-200 bg-[#f8fafc] p-3.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-ink">{u.name}</p>
+                            <p className="truncate text-neutral-500">{u.email}</p>
+                          </div>
+                          <select
+                            aria-label={`Mobile role for ${u.email}`}
+                            disabled={u.id === currentUser.id || updatingRoleId === u.id}
+                            value={u.role}
+                            onChange={(e) =>
+                              void handleUpdateUserRole(
+                                u.id,
+                                e.target.value === 'admin' ? 'admin' : 'customer'
+                              )
+                            }
+                            className={`shrink-0 border px-2 py-1 text-[11px] font-bold uppercase disabled:opacity-75 ${
+                              u.role === 'admin'
+                                ? 'border-navy bg-navy text-white'
+                                : 'border-slate-300 bg-white text-neutral-800'
+                            }`}
+                          >
+                            <option value="customer" className="bg-white text-ink">
+                              customer
+                            </option>
+                            <option value="admin" className="bg-white text-ink">
+                              admin
+                            </option>
+                          </select>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-[11px] text-neutral-600">
+                          <span>Orders: <strong>{u.orderCount}</strong></span>
+                          <span>Spent: <strong className="text-ink">{money(u.totalSpent)}</strong></span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+
+                {/* Desktop Users Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-xs sm:text-sm">
                     <thead className="border-b border-slate-200 bg-[#f8fafc] text-[11px] uppercase">
                       <tr>
@@ -2725,7 +3239,7 @@ export function AdminClient({
                       onChange={(e) => setTestEmailTo(e.target.value)}
                       placeholder="recipient@example.com"
                       aria-label="Test email recipient"
-                      className="min-h-10 min-w-[210px] flex-1 border border-slate-300 bg-white px-3 text-xs"
+                      className="min-h-10 w-full min-w-0 border border-slate-300 bg-white px-3 text-xs sm:min-w-[210px] sm:flex-1"
                     />
                     <button
                       type="submit"
@@ -2850,71 +3364,14 @@ export function AdminClient({
                   />
                 </label>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Hero Eyebrow</span>
-                    <input
-                      value={settings.heroEyebrow}
-                      onChange={(e) => setSettings({ ...settings, heroEyebrow: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Hero Title</span>
-                    <input
-                      value={settings.heroTitle}
-                      onChange={(e) => setSettings({ ...settings, heroTitle: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                </div>
-
                 <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Hero Subtitle</span>
+                  <span className="mb-1 block font-semibold">Store Tagline</span>
                   <input
-                    value={settings.heroSubtitle}
-                    onChange={(e) => setSettings({ ...settings, heroSubtitle: e.target.value })}
+                    value={settings.tagline}
+                    onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
                     className="min-h-10 w-full border border-slate-300 px-3"
                   />
                 </label>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Offer Eyebrow</span>
-                    <input
-                      value={settings.offerEyebrow}
-                      onChange={(e) => setSettings({ ...settings, offerEyebrow: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Offer Banner Title</span>
-                    <input
-                      value={settings.offerTitle}
-                      onChange={(e) => setSettings({ ...settings, offerTitle: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Offer Subtitle</span>
-                    <input
-                      value={settings.offerSubtitle}
-                      onChange={(e) => setSettings({ ...settings, offerSubtitle: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Store Tagline</span>
-                    <input
-                      value={settings.tagline}
-                      onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-sm">
@@ -2969,66 +3426,23 @@ export function AdminClient({
                   />
                 </label>
 
-                <div className="space-y-4 border border-slate-200 bg-[#f8fafc] p-4 text-sm">
-                  <div className="space-y-2">
-                    <span className="block font-semibold">Hero Banner Image</span>
-                    <ImageDropzone
-                      label="Drop Hero Banner image"
-                      disabled={uploadingImage}
-                      onFiles={(files) => {
-                        if (files[0]) {
-                          void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
-                            setSettings((prev) => ({ ...prev, heroImageUrl: url }))
-                          })
-                        }
-                      }}
-                    />
-                    <input
-                      value={settings.heroImageUrl}
-                      onChange={(e) => setSettings({ ...settings, heroImageUrl: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 bg-white px-3 font-mono text-xs"
-                    />
+                <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-[#f8fafc] p-4 text-sm">
+                  <div>
+                    <p className="font-semibold text-ink">
+                      Hero &amp; Offer Banners + Website Logo
+                    </p>
+                    <p className="text-xs text-neutral-600">
+                      The Moto Master Car Care logo is bundled statically for Vercel reliability.
+                      Manage Hero &amp; Offer banner images in the dedicated Banners tab.
+                    </p>
                   </div>
-
-                  <div className="space-y-2 border-t border-slate-200 pt-3">
-                    <span className="block font-semibold">Offer Banner Image</span>
-                    <ImageDropzone
-                      label="Drop Offer Banner image"
-                      disabled={uploadingImage}
-                      onFiles={(files) => {
-                        if (files[0]) {
-                          void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
-                            setSettings((prev) => ({ ...prev, offerImageUrl: url }))
-                          })
-                        }
-                      }}
-                    />
-                    <input
-                      value={settings.offerImageUrl}
-                      onChange={(e) => setSettings({ ...settings, offerImageUrl: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 bg-white px-3 font-mono text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-2 border-t border-slate-200 pt-3">
-                    <span className="block font-semibold">Store Logo</span>
-                    <ImageDropzone
-                      label="Drop Store Logo image"
-                      disabled={uploadingImage}
-                      onFiles={(files) => {
-                        if (files[0]) {
-                          void handleCloudinaryUpload(files[0], 'motomaster/brand', (url) => {
-                            setSettings((prev) => ({ ...prev, logoUrl: url }))
-                          })
-                        }
-                      }}
-                    />
-                    <input
-                      value={settings.logoUrl}
-                      onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 bg-white px-3 font-mono text-xs"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('banners')}
+                    className="min-h-10 border border-brand bg-white px-4 text-xs font-bold text-brand hover:bg-brand hover:text-white"
+                  >
+                    Open Hero &amp; Offer Banners →
+                  </button>
                 </div>
 
                 <button

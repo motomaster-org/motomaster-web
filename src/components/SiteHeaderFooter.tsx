@@ -19,7 +19,7 @@ export const LIGHT_BTN =
   'inline-flex min-h-12 w-fit items-center gap-5 bg-white px-5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-neutral-200 active:translate-y-px'
 
 const MENU_LINK =
-  'flex min-h-14 w-full items-center justify-center py-3 text-center font-display text-2xl font-extrabold tracking-tight hover:text-brand sm:text-[28px]'
+  'flex min-h-12 w-full items-center justify-center py-2.5 text-center font-display text-xl font-extrabold tracking-tight hover:text-brand sm:min-h-14 sm:py-3 sm:text-[26px]'
 
 export function matchesFilterCategory(product: Product, category: string): boolean {
   if (category === 'All products') return true
