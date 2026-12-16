@@ -41,7 +41,12 @@ export async function generateMetadata(): Promise<Metadata> {
     description: localDescription,
     keywords: [settings.storeName, ...LOCAL_SEO_KEYWORDS],
     icons: {
-      icon: '/favicon.png',
+      icon: [
+        { url: '/favicon.ico', sizes: 'any' },
+        { url: '/favicon.png', type: 'image/png', sizes: '192x192' },
+      ],
+      apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+      shortcut: ['/favicon.ico'],
     },
     robots: {
       index: true,
