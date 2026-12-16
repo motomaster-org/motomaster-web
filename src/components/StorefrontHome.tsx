@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Brand, Category, Product } from '@/types/store'
+import type { Brand, Category, Product, StoreSettings } from '@/types/store'
 import { Icon } from './Icons'
 import { Photo, ProductPhoto } from './ProductVisuals'
 import { RevealOnScroll } from './RevealOnScroll'
@@ -206,14 +206,23 @@ export function StorefrontHome({
   products,
   brands,
   categories,
+  initialSettings,
   initialCategory = 'All products',
 }: {
   products: Product[]
   brands: Brand[]
   categories: Category[]
+  initialSettings?: StoreSettings
   initialCategory?: string
 }) {
-  const { settings, updateBag, savedIds, toggleSaved, setPanel, money, bagCount } = useStore()
+  const { settings, setSettings, updateBag, savedIds, toggleSaved, setPanel, money, bagCount } = useStore()
+  const activeSettings = initialSettings ?? settings
+
+  useEffect(() => {
+    if (initialSettings) {
+      setSettings(initialSettings)
+    }
+  }, [initialSettings, setSettings])
   const [category, setCategory] = useState<string>(initialCategory)
   const [brand, setBrand] = useState<string>('All brands')
   const [sort, setSort] = useState('featured')
@@ -359,29 +368,30 @@ export function StorefrontHome({
         className={`${SHELL} relative isolate mt-4 flex min-h-[460px] items-end overflow-hidden bg-[#110708] text-white sm:min-h-[420px] sm:items-center lg:mt-6 lg:min-h-[438px]`}
       >
         <Photo
-          src={settings.heroImageUrl}
+          key={activeSettings.heroImageUrl}
+          src={activeSettings.heroImageUrl}
           alt=""
           className="absolute inset-0 z-0 h-full w-full object-cover object-[65%_center] sm:object-[55%_center]"
         />
         <div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-t from-black via-black/50 to-transparent sm:bg-linear-to-r sm:from-black sm:via-black/45 sm:to-transparent" />
         <div className="relative z-20 w-full px-6 pt-20 pb-8 sm:px-10 sm:py-12 lg:px-[52px]">
           <p className="mb-4 flex animate-fade-up items-center gap-2.5 text-xs font-semibold tracking-[.19em] uppercase">
-            <span className="size-2 bg-[#d44150]" /> {settings.heroEyebrow}
+            <span className="size-2 bg-[#d44150]" /> {activeSettings.heroEyebrow}
           </p>
           <h1
             id="hero-heading"
             style={{ animationDelay: '70ms' }}
             className="animate-fade-up font-display text-[clamp(2.9rem,6.2vw,6.25rem)] leading-[.93] font-bold tracking-[-.05em]"
           >
-            {settings.heroTitle.split(' ').slice(0, 2).join(' ')}
+            {activeSettings.heroTitle.split(' ').slice(0, 2).join(' ')}
             <br />
-            {settings.heroTitle.split(' ').slice(2).join(' ') || ''}
+            {activeSettings.heroTitle.split(' ').slice(2).join(' ') || ''}
           </h1>
           <p
             style={{ animationDelay: '140ms' }}
             className="mt-5 max-w-[33ch] animate-fade-up text-sm leading-relaxed text-neutral-200 sm:text-base"
           >
-            {settings.heroSubtitle}
+            {activeSettings.heroSubtitle}
           </p>
           <button
             type="button"
@@ -596,20 +606,21 @@ export function StorefrontHome({
         className={`${SHELL} relative isolate my-10 flex min-h-[330px] scroll-mt-20 items-end overflow-hidden bg-navy text-white sm:min-h-[300px] sm:items-center lg:my-14`}
       >
         <Photo
-          src={settings.offerImageUrl}
+          key={activeSettings.offerImageUrl}
+          src={activeSettings.offerImageUrl}
           alt=""
           className="absolute inset-0 z-0 h-full w-full object-cover object-[66%_center]"
         />
         <div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-t from-black via-black/60 to-transparent sm:bg-linear-to-r sm:from-black sm:via-black/60 sm:to-transparent" />
         <div className="relative z-20 px-6 py-8 sm:px-10 lg:px-[52px]">
           <p className="mb-3 text-xs font-semibold tracking-[.17em] text-[#c6dfff] uppercase">
-            {settings.offerEyebrow}
+            {activeSettings.offerEyebrow}
           </p>
           <h2 id="offers-heading" tabIndex={-1} className={`${SECTION_TITLE} max-w-[16ch]`}>
-            {settings.offerTitle}
+            {activeSettings.offerTitle}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-neutral-200 sm:text-base">
-            {settings.offerSubtitle}
+            {activeSettings.offerSubtitle}
           </p>
           <button
             type="button"
