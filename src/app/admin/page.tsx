@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AdminClient } from '@/components/AdminClient'
@@ -14,8 +15,14 @@ import { listAllOrders, listEmailLogs, listMediaAssets } from '@/lib/db/order-re
 import { isMySqlConfigured } from '@/lib/db/pool'
 import { listUsers } from '@/lib/db/user-repo'
 import { isRazorpayConfigured } from '@/lib/razorpay'
+import { NOINDEX_METADATA } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'Admin Console',
+  ...NOINDEX_METADATA,
+}
 
 export default async function AdminPage() {
   const user = await getSessionUser()

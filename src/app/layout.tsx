@@ -3,6 +3,7 @@ import { Barlow, Chakra_Petch } from 'next/font/google'
 import './globals.css'
 import { StoreProvider } from '@/components/StoreContext'
 import { getCategories, getStoreSettings } from '@/lib/db/catalog-repo'
+import { absoluteUrl, getSiteOrigin, LOCAL_SEO_KEYWORDS } from '@/lib/seo'
 import { getSessionUser } from '@/lib/auth'
 import { getUserWishlistIds } from '@/lib/db/user-repo'
 
@@ -28,14 +29,42 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getStoreSettings()
+  const origin = getSiteOrigin()
+  const ogImage = absoluteUrl(settings.heroImageUrl || settings.logoUrl)
+  const localDescription = `${settings.heroSubtitle} Automotive care products retail store in Angamaly, Ernakulam, Kerala.`
   return {
+    metadataBase: new URL(origin),
     title: {
       default: `${settings.storeName} — Polishes & Compounds`,
       template: `%s | ${settings.storeName}`,
     },
-    description: settings.heroSubtitle,
+    description: localDescription,
+    keywords: [settings.storeName, ...LOCAL_SEO_KEYWORDS],
     icons: {
       icon: '/favicon.png',
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+    openGraph: {
+      type: 'website',
+      locale: 'en_IN',
+      siteName: settings.storeName,
+      title: `${settings.storeName} — Polishes & Compounds`,
+      description: localDescription,
+      images: [
+        {
+          url: ogImage,
+          alt: settings.storeName,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${settings.storeName} — Polishes & Compounds`,
+      description: localDescription,
+      images: [ogImage],
     },
   }
 }
