@@ -267,7 +267,10 @@ export async function sendOrderConfirmationEmail(order: Order, settings: StoreSe
   })
 }
 
-export async function sendOrderStatusEmail(order: Order, settings: StoreSettings): Promise<void> {
+export async function sendOrderStatusEmail(
+  order: Order,
+  settings: StoreSettings
+): Promise<BrevoSendResult> {
   const trackUrl = `${siteUrl()}/orders/track?token=${encodeURIComponent(order.trackingToken)}`
   const trackingDetails = order.trackingNumber
     ? `<p style="margin:12px 0;font-size:14px;">Carrier: <strong>${escapeHtml(order.trackingCarrier || 'Courier')}</strong> · Tracking ID: <strong>${escapeHtml(order.trackingNumber)}</strong></p>`
@@ -287,7 +290,7 @@ export async function sendOrderStatusEmail(order: Order, settings: StoreSettings
     </div>
   </div>`
 
-  await sendViaBrevo({
+  return sendViaBrevo({
     toEmail: order.customerEmail,
     toName: order.customerName,
     subject: `Order ${order.orderNumber} is now ${order.orderStatus.replace('_', ' ')}`,
@@ -372,6 +375,36 @@ export async function sendBrevoTestEmail(
     subject: `Brevo Connection Test — ${settings.storeName}`,
     htmlContent: html,
     templateType: 'admin_test',
+  })
+}
+
+export async function sendPasswordResetCodeEmail(
+  user: Pick<User, 'email' | 'name'>,
+  code: string,
+  settings: StoreSettings
+): Promise<BrevoSendResult> {
+  const html = `
+  <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#121212;background:#ffffff;border:1px solid #e5e7eb;">
+    <div style="background:#101b2a;color:#ffffff;padding:24px 28px;">
+      <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6dfff;">${escapeHtml(settings.storeName)}</p>
+      <h1 style="margin:0;font-size:22px;">Password Reset Verification Code</h1>
+    </div>
+    <div style="padding:28px;">
+      <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(user.name)},</p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.5;">Use the verification code below to reset your password and set a new one. This code expires in <strong>15 minutes</strong>.</p>
+      <div style="background:#f4f6f9;border:1px solid #cbd5e1;padding:18px;text-align:center;margin:0 0 20px;">
+        <span style="font-family:monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#101b2a;">${escapeHtml(code)}</span>
+      </div>
+      <p style="margin:0;font-size:13px;color:#525252;">If you did not request a password reset, you can safely ignore this email.</p>
+    </div>
+  </div>`
+
+  return sendViaBrevo({
+    toEmail: user.email,
+    toName: user.name,
+    subject: `${code} — Password Reset Code (${settings.storeName})`,
+    htmlContent: html,
+    templateType: 'password_reset',
   })
 }
 

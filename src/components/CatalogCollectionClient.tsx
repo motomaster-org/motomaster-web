@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { Brand, Category, Product } from '@/types/store'
 import { Icon } from './Icons'
-import { ProductPhoto } from './ProductVisuals'
+import { Photo, ProductPhoto } from './ProductVisuals'
 import {
   ICON_BTN,
   matchesFilterCategory,
@@ -24,6 +24,8 @@ export function CatalogCollectionClient({
   initialCategory = 'All products',
   initialBrand = 'All brands',
   showCategoryPills = true,
+  showBrandFilter = true,
+  brandLogoUrl = null,
   badgeMode = 'default',
 }: {
   eyebrow: string
@@ -36,6 +38,8 @@ export function CatalogCollectionClient({
   initialCategory?: string
   initialBrand?: string
   showCategoryPills?: boolean
+  showBrandFilter?: boolean
+  brandLogoUrl?: string | null
   badgeMode?: 'default' | 'new' | 'rank'
 }) {
   const { updateBag, savedIds, toggleSaved, setPanel, money } = useStore()
@@ -73,14 +77,23 @@ export function CatalogCollectionClient({
           <span className="font-semibold text-ink">{title}</span>
         </nav>
 
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
+        <div className="mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
           <div>
             <p className="mb-2 text-xs font-semibold tracking-[.17em] text-brand uppercase">
               {eyebrow}
             </p>
-            <h1 className="font-display text-[clamp(2.1rem,4vw,3.5rem)] leading-[1.05] font-bold tracking-[-.04em]">
-              {title}
-            </h1>
+            <div className="flex flex-wrap items-center gap-4">
+              {brandLogoUrl && (
+                <Photo
+                  src={brandLogoUrl}
+                  alt={title}
+                  className="h-12 w-28 border border-slate-200 bg-white object-contain p-1.5"
+                />
+              )}
+              <h1 className="font-display text-[clamp(2.1rem,4vw,3.5rem)] leading-[1.05] font-bold tracking-[-.04em]">
+                {title}
+              </h1>
+            </div>
             <p className="mt-2 max-w-[52ch] text-sm text-neutral-600 sm:text-base">
               {description}
             </p>
@@ -129,19 +142,21 @@ export function CatalogCollectionClient({
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-sm">
-              <span className="sr-only">Filter by brand</span>
-              <select
-                value={selectedBrand}
-                onChange={(event) => setSelectedBrand(event.target.value)}
-                className="min-h-10 cursor-pointer border border-slate-300 bg-white px-2.5 text-xs font-semibold sm:text-sm"
-              >
-                <option>All brands</option>
-                {brands.map((item) => (
-                  <option key={item.id}>{item.name}</option>
-                ))}
-              </select>
-            </label>
+            {showBrandFilter && (
+              <label className="text-sm">
+                <span className="sr-only">Filter by brand</span>
+                <select
+                  value={selectedBrand}
+                  onChange={(event) => setSelectedBrand(event.target.value)}
+                  className="min-h-10 cursor-pointer border border-slate-300 bg-white px-2.5 text-xs font-semibold sm:text-sm"
+                >
+                  <option>All brands</option>
+                  {brands.map((item) => (
+                    <option key={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="relative flex min-h-10 items-center gap-2 border border-slate-300 bg-white pl-2.5 text-sm">
               <Icon name="filter" size={16} />
               <span className="sr-only">Sort products</span>
@@ -192,16 +207,20 @@ export function CatalogCollectionClient({
                         : null
 
               return (
-                <article key={product.id} className="flex min-w-0 flex-col">
+                <article
+                  key={product.id}
+                  style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+                  className="flex min-w-0 animate-fade-up flex-col"
+                >
                   <div className="relative">
                     <Link
                       href={`/products/${product.slug}`}
                       aria-label={`View ${product.brandName} ${product.name} details`}
-                      className="group block overflow-hidden bg-[#f3f4f6]"
+                      className="block overflow-hidden border border-transparent bg-[#f3f4f6] transition-colors duration-200 hover:border-slate-300"
                     >
                       <ProductPhoto
                         product={product}
-                        className="aspect-[.95] w-full py-[15%] transition-transform duration-300 group-hover:scale-[1.04]"
+                        className="aspect-square w-full"
                       />
                     </Link>
                     {badge && (

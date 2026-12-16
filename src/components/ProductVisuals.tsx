@@ -43,7 +43,7 @@ export function ProductPhoto({
   if (product.packCount && product.packCount > 1) {
     return (
       <div
-        className={`${className} flex items-stretch justify-center gap-1`}
+        className={`${className} flex items-stretch justify-center gap-1 px-2 py-3`}
         role="img"
         aria-label={`${product.packCount} bottles of ${product.brandName} ${product.name}`}
       >
@@ -59,12 +59,14 @@ export function ProductPhoto({
     )
   }
 
+  const isCutoutAsset = product.primaryImageUrl.startsWith('/assets/')
+
   return (
     <Photo
-      key={product.id}
+      key={`${product.id}-${product.primaryImageUrl}`}
       src={product.primaryImageUrl}
       alt={`${product.brandName} ${product.name}`}
-      className={`${className} object-contain`}
+      className={`${className} ${isCutoutAsset ? 'object-contain px-2 py-3' : 'object-cover'}`}
     />
   )
 }

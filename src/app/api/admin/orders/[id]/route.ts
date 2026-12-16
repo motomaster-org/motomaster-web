@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { requireAdminUser } from '@/lib/auth'
 import { sendOrderStatusEmail } from '@/lib/brevo'
 import { getStoreSettings } from '@/lib/db/catalog-repo'
-import { updateOrderStatus } from '@/lib/db/order-repo'
+import { listEmailLogs, updateOrderStatus } from '@/lib/db/order-repo'
 
 const updateSchema = z.object({
   orderStatus: z.enum([
@@ -50,12 +50,14 @@ export async function PATCH(
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     }
 
+    let emailResult: Awaited<ReturnType<typeof sendOrderStatusEmail>> | null = null
     if (parsed.data.notifyCustomer) {
       const settings = await getStoreSettings()
-      await sendOrderStatusEmail(updated, settings)
+      emailResult = await sendOrderStatusEmail(updated, settings)
     }
 
-    return NextResponse.json({ order: updated })
+    const emailLogs = await listEmailLogs()
+    return NextResponse.json({ order: updated, emailResult, emailLogs })
   } catch (err) {
     if (err instanceof Error && err.message === 'FORBIDDEN') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

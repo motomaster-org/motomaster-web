@@ -2,6 +2,11 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { ProductDetailClient } from '@/components/ProductDetailClient'
 import { getCategories, getProductBySlug, getProducts, getStoreSettings } from '@/lib/db/catalog-repo'
+import {
+  absoluteUrl,
+  buildBreadcrumbJsonLd,
+  buildProductJsonLd,
+} from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,14 +18,30 @@ export async function generateMetadata({
   const { slug } = await params
   const [product, settings] = await Promise.all([getProductBySlug(slug), getStoreSettings()])
   if (!product) {
-    return { title: 'Product Not Found' }
+    return { title: 'Product Not Found', robots: { index: false, follow: false } }
   }
+  const description = `${product.subtitle} — ${product.description.slice(0, 145)}`
+  const imageUrl = absoluteUrl(product.primaryImageUrl)
+  const canonicalPath = `/products/${product.slug}`
+
   return {
     title: `${product.brandName} ${product.name}`,
-    description: `${product.subtitle} — ${product.description.slice(0, 145)}`,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
     openGraph: {
+      type: 'website',
+      url: absoluteUrl(canonicalPath),
       title: `${product.brandName} ${product.name} | ${settings.storeName}`,
       description: product.subtitle,
+      images: [{ url: imageUrl, alt: `${product.brandName} ${product.name}` }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${product.brandName} ${product.name} | ${settings.storeName}`,
+      description: product.subtitle,
+      images: [imageUrl],
     },
   }
 }
@@ -35,10 +56,11 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const [product, allProducts, categories] = await Promise.all([
+  const [product, allProducts, categories, settings] = await Promise.all([
     getProductBySlug(slug),
     getProducts(),
     getCategories(),
+    getStoreSettings(),
   ])
 
   if (!product || !product.isActive) {
@@ -58,13 +80,30 @@ export default async function ProductPage({
     .filter((p) => p.id !== product.id && getBaseFormulaName(p.name) !== baseName)
     .slice(0, 4)
 
+  const productJsonLd = buildProductJsonLd(product, settings)
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: 'Home', path: '/' },
+    { name: product.categoryName, path: `/category/${product.categorySlug}` },
+    { name: `${product.brandName} ${product.name}`, path: `/products/${product.slug}` },
+  ])
+
   return (
-    <ProductDetailClient
-      product={product}
-      variants={variants}
-      related={related}
-      allProducts={allProducts}
-      categories={categories}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <ProductDetailClient
+        product={product}
+        variants={variants}
+        related={related}
+        allProducts={allProducts}
+        categories={categories}
+      />
+    </>
   )
 }

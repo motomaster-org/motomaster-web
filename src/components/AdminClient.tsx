@@ -311,6 +311,8 @@ export function AdminClient({
   const [savingSettings, setSavingSettings] = useState(false)
 
   // Brevo test & live verification
+  const [roleFilter, setRoleFilter] = useState<'all' | 'customer' | 'admin'>('all')
+  const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null)
   const [testEmailTo, setTestEmailTo] = useState(currentUser.email || settings.supportEmail || '')
   const [testingBrevo, setTestingBrevo] = useState(false)
   const [brevoStatus, setBrevoStatus] = useState<{
@@ -602,17 +604,32 @@ export function AdminClient({
           notifyCustomer: draft.notify,
         }),
       })
-      const data = (await res.json()) as { order?: Order; error?: string }
+      const data = (await res.json()) as {
+        order?: Order
+        emailResult?: { status: string; messageId?: string | null; error?: string | null } | null
+        emailLogs?: EmailLog[]
+        error?: string
+      }
       if (!res.ok || !data.order) {
         fail(data.error || 'Failed to update order')
         return
       }
       setOrders((prev) => prev.map((o) => (o.id === order.id ? data.order! : o)))
-      notify(
-        `Updated ${order.orderNumber} to "${data.order.orderStatus.replace('_', ' ')}"${
-          draft.notify ? ' and queued Brevo notification.' : '.'
-        }`
-      )
+      if (data.emailLogs) {
+        setEmailLogs(data.emailLogs)
+      }
+      const statusLabel = data.order.orderStatus.replace('_', ' ')
+      if (!draft.notify || !data.emailResult) {
+        notify(`Updated ${order.orderNumber} to "${statusLabel}".`)
+      } else if (data.emailResult.status === 'sent') {
+        notify(
+          `Updated ${order.orderNumber} to "${statusLabel}" · Brevo sent email to ${data.order.customerEmail}.`
+        )
+      } else {
+        fail(
+          `Order ${order.orderNumber} updated to "${statusLabel}", but Brevo could not send email: ${data.emailResult.error || data.emailResult.status}`
+        )
+      }
     } finally {
       setUpdatingOrderId(null)
     }
@@ -922,6 +939,32 @@ export function AdminClient({
       fail(err instanceof Error ? err.message : 'Unable to check Razorpay payment.')
     } finally {
       setSyncingPaymentId(null)
+    }
+  }
+
+  async function handleUpdateUserRole(userId: number, role: 'customer' | 'admin') {
+    setUpdatingRoleId(userId)
+    try {
+      const res = await fetch('/api/admin/customers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, role }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        users?: Array<User & { orderCount: number; totalSpent: number }>
+        error?: string
+      }
+      if (!res.ok) {
+        fail(data.error || 'Failed to update user role.')
+        return
+      }
+      if (data.users) {
+        setUsersList(data.users)
+      }
+      notify(`Updated MySQL user role to "${role}".`)
+      router.refresh()
+    } finally {
+      setUpdatingRoleId(null)
     }
   }
 
@@ -2541,41 +2584,81 @@ export function AdminClient({
           {tab === 'customers' && (
             <div className="grid gap-6 lg:grid-cols-2">
               <section className="border border-slate-200 bg-white p-5">
-                <h2 className="mb-3 font-display text-xl font-bold">
-                  Registered Users ({usersList.length})
-                </h2>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-xl font-bold">
+                    Registered Users ({usersList.length})
+                  </h2>
+                  <div className="flex gap-1">
+                    {(
+                      [
+                        ['all', 'All'],
+                        ['customer', 'Customers'],
+                        ['admin', 'Admins'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setRoleFilter(key)}
+                        className={`px-2.5 py-1 text-[11px] font-bold ${
+                          roleFilter === key
+                            ? 'bg-ink text-white'
+                            : 'border border-slate-200 bg-[#f8fafc] text-neutral-700'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs sm:text-sm">
                     <thead className="border-b border-slate-200 bg-[#f8fafc] text-[11px] uppercase">
                       <tr>
                         <th className="px-3 py-2.5">User</th>
-                        <th className="px-3 py-2.5">Role</th>
+                        <th className="px-3 py-2.5">MySQL Role</th>
                         <th className="px-3 py-2.5">Orders</th>
                         <th className="px-3 py-2.5">Spent</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {usersList.map((u) => (
-                        <tr key={u.id}>
-                          <td className="px-3 py-2.5">
-                            <p className="font-bold">{u.name}</p>
-                            <p className="text-xs text-neutral-500">{u.email}</p>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <span
-                              className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                u.role === 'admin'
-                                  ? 'bg-navy text-white'
-                                  : 'bg-slate-100 text-neutral-700'
-                              }`}
-                            >
-                              {u.role}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5">{u.orderCount}</td>
-                          <td className="px-3 py-2.5 font-bold">{money(u.totalSpent)}</td>
-                        </tr>
-                      ))}
+                      {usersList
+                        .filter((u) => roleFilter === 'all' || u.role === roleFilter)
+                        .map((u) => (
+                          <tr key={u.id}>
+                            <td className="px-3 py-2.5">
+                              <p className="font-bold">{u.name}</p>
+                              <p className="text-xs text-neutral-500">{u.email}</p>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <select
+                                aria-label={`Role for ${u.email}`}
+                                disabled={u.id === currentUser.id || updatingRoleId === u.id}
+                                value={u.role}
+                                onChange={(e) =>
+                                  void handleUpdateUserRole(
+                                    u.id,
+                                    e.target.value === 'admin' ? 'admin' : 'customer'
+                                  )
+                                }
+                                className={`border px-2 py-1 text-[11px] font-bold uppercase disabled:opacity-75 ${
+                                  u.role === 'admin'
+                                    ? 'border-navy bg-navy text-white'
+                                    : 'border-slate-300 bg-slate-100 text-neutral-800'
+                                }`}
+                              >
+                                <option value="customer" className="bg-white text-ink">
+                                  customer
+                                </option>
+                                <option value="admin" className="bg-white text-ink">
+                                  admin
+                                </option>
+                              </select>
+                            </td>
+                            <td className="px-3 py-2.5">{u.orderCount}</td>
+                            <td className="px-3 py-2.5 font-bold">{money(u.totalSpent)}</td>
+                          </tr>
+                        ))}
                     </tbody>
                   </table>
                 </div>

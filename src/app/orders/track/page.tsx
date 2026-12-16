@@ -1,8 +1,15 @@
+import type { Metadata } from 'next'
 import { TrackOrderClient } from '@/components/TrackOrderClient'
 import { getCategories, getProducts } from '@/lib/db/catalog-repo'
 import { getOrderByToken } from '@/lib/db/order-repo'
+import { NOINDEX_METADATA } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'Track Order',
+  ...NOINDEX_METADATA,
+}
 
 export default async function TrackOrderPage({
   searchParams,

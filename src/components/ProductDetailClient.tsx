@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { Category, Product } from '@/types/store'
 import { Icon } from './Icons'
 import { Photo, ProductPhoto } from './ProductVisuals'
+import { RevealOnScroll } from './RevealOnScroll'
 import { DARK_BTN, ICON_BTN, SHELL, SiteShell } from './SiteHeaderFooter'
 import { useStore } from './StoreContext'
 
@@ -97,15 +98,23 @@ export function ProductDetailClient({
 
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Left: Product Gallery */}
-          <div className="space-y-3 lg:col-span-6 xl:col-span-7">
-            <div className="relative overflow-hidden border border-slate-200 bg-[#f3f4f6] p-8 sm:p-12 lg:p-16">
+          <div className="animate-fade-up space-y-3 lg:col-span-6 xl:col-span-7">
+            <div
+              className={`relative overflow-hidden border border-slate-200 bg-[#f3f4f6] ${
+                activeImage.startsWith('/assets/') || (product.packCount && product.packCount > 1)
+                  ? 'p-8 sm:p-12 lg:p-16'
+                  : ''
+              }`}
+            >
               {product.packCount && product.packCount > 1 ? (
-                <ProductPhoto product={product} className="aspect-[1.1] w-full" />
+                <ProductPhoto product={product} className="aspect-square w-full" />
               ) : (
                 <Photo
                   src={activeImage}
                   alt={`${product.brandName} ${product.name}`}
-                  className="aspect-[1.1] w-full object-contain"
+                  className={`aspect-square w-full ${
+                    activeImage.startsWith('/assets/') ? 'object-contain' : 'object-cover'
+                  }`}
                 />
               )}
 
@@ -175,7 +184,10 @@ export function ProductDetailClient({
           </div>
 
           {/* Right: Purchase & Spec Column */}
-          <div className="flex flex-col lg:col-span-6 xl:col-span-5">
+          <div
+            style={{ animationDelay: '80ms' }}
+            className="animate-fade-up flex flex-col lg:col-span-6 xl:col-span-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
                 {product.brandName} · {product.categoryName}
@@ -405,7 +417,7 @@ export function ProductDetailClient({
               </div>
 
               {activeTab === 'specs' && (
-                <dl className="grid grid-cols-1 gap-3 pt-4 text-sm sm:grid-cols-2">
+                <dl key="specs" className="grid animate-fade-in grid-cols-1 gap-3 pt-4 text-sm sm:grid-cols-2">
                   <div className="border border-slate-200 bg-[#f8fafc] p-3">
                     <dt className="text-xs text-neutral-500 uppercase">Brand</dt>
                     <dd className="font-semibold">{product.brandName}</dd>
@@ -430,7 +442,7 @@ export function ProductDetailClient({
               )}
 
               {activeTab === 'usage' && (
-                <div className="space-y-3 pt-4 text-sm leading-relaxed text-neutral-700">
+                <div key="usage" className="animate-fade-in space-y-3 pt-4 text-sm leading-relaxed text-neutral-700">
                   <p>{product.howToUse}</p>
                   <p className="border-l-2 border-brand bg-[#f8fafc] p-3 text-xs text-neutral-700">
                     <strong>Studio tip:</strong> Always work on a cool, decontaminated panel away
@@ -441,7 +453,7 @@ export function ProductDetailClient({
               )}
 
               {activeTab === 'shipping' && (
-                <div className="space-y-2.5 pt-4 text-sm leading-relaxed text-neutral-700">
+                <div key="shipping" className="animate-fade-in space-y-2.5 pt-4 text-sm leading-relaxed text-neutral-700">
                   <p>
                     Orders are packed securely to prevent leakage and dispatched within 24–48
                     business hours.
@@ -463,6 +475,7 @@ export function ProductDetailClient({
 
         {/* Related Products */}
         {related.length > 0 && (
+          <RevealOnScroll>
           <section className="mt-14 border-t border-slate-200 pt-10">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -485,11 +498,11 @@ export function ProductDetailClient({
                     <div className="relative">
                       <Link
                         href={`/products/${item.slug}`}
-                        className="group block overflow-hidden bg-[#f3f4f6]"
+                        className="block overflow-hidden border border-transparent bg-[#f3f4f6] transition-colors duration-200 hover:border-slate-300"
                       >
                         <ProductPhoto
                           product={item}
-                          className="aspect-[.95] w-full py-[15%] transition-transform duration-300 group-hover:scale-[1.04]"
+                          className="aspect-square w-full"
                         />
                       </Link>
                       <button
@@ -536,6 +549,7 @@ export function ProductDetailClient({
               })}
             </div>
           </section>
+          </RevealOnScroll>
         )}
       </div>
 

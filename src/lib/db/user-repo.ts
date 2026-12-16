@@ -1,6 +1,28 @@
+import crypto from 'node:crypto'
 import type { RowDataPacket } from 'mysql2/promise'
 import type { CustomerAddress, User } from '@/types/store'
 import { dbExecute, dbQuery } from './pool'
+
+let passwordResetsTableReady = false
+
+async function ensurePasswordResetsTable(): Promise<void> {
+  if (passwordResetsTableReady) return
+  await dbExecute(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      user_id BIGINT UNSIGNED NOT NULL,
+      email VARCHAR(190) NOT NULL,
+      code_hash VARCHAR(128) NOT NULL,
+      expires_at TIMESTAMP NOT NULL,
+      used_at TIMESTAMP NULL,
+      attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_password_resets_email (email),
+      CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+  passwordResetsTableReady = true
+}
 
 export interface UserWithPassword extends User {
   passwordHash: string
@@ -66,13 +88,96 @@ export async function createUser(input: {
   const normalizedEmail = input.email.trim().toLowerCase()
   const role = input.role ?? 'customer'
 
-  const res = await dbExecute(
+  await dbExecute(
     'INSERT INTO users (name, email, phone, password_hash, role, email_verified) VALUES (?, ?, ?, ?, ?, 1)',
     [input.name.trim(), normalizedEmail, input.phone?.trim() || null, input.passwordHash, role]
   )
-  const created = await getUserById(res.insertId)
-  if (!created) throw new Error('Failed to create user')
-  return created
+  const res = await dbQuery<RowDataPacket[]>('SELECT * FROM users WHERE email = ? LIMIT 1', [
+    normalizedEmail,
+  ])
+  if (!res[0]) throw new Error('Failed to create user')
+  return stripPassword(mapUserRow(res[0]))
+}
+
+export async function updateUserRole(
+  userId: number,
+  role: 'customer' | 'admin'
+): Promise<User | null> {
+  await dbExecute('UPDATE users SET role = ? WHERE id = ?', [role, userId])
+  return getUserById(userId)
+}
+
+export async function createPasswordResetCode(params: {
+  userId: number
+  email: string
+  codeHash: string
+  ttlMinutes?: number
+}): Promise<void> {
+  await ensurePasswordResetsTable()
+  const normalizedEmail = params.email.trim().toLowerCase()
+  const ttl = params.ttlMinutes ?? 15
+  await dbExecute(
+    'UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE email = ? AND used_at IS NULL',
+    [normalizedEmail]
+  )
+  await dbExecute(
+    `INSERT INTO password_resets (user_id, email, code_hash, expires_at)
+     VALUES (?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE))`,
+    [params.userId, normalizedEmail, params.codeHash, ttl]
+  )
+}
+
+export async function verifyAndConsumePasswordResetCode(params: {
+  email: string
+  codeHash: string
+  newPasswordHash: string
+}): Promise<{ ok: true; user: User } | { ok: false; error: string }> {
+  await ensurePasswordResetsTable()
+  const normalizedEmail = params.email.trim().toLowerCase()
+  const rows = await dbQuery<RowDataPacket[]>(
+    `SELECT * FROM password_resets
+     WHERE email = ? AND used_at IS NULL
+     ORDER BY id DESC LIMIT 1`,
+    [normalizedEmail]
+  )
+  const row = rows[0]
+  if (!row) {
+    return { ok: false, error: 'No active reset code found. Please request a new code.' }
+  }
+
+  const expiresAt = new Date(row.expires_at).getTime()
+  if (Date.now() > expiresAt) {
+    return { ok: false, error: 'This reset code has expired. Please request a new one.' }
+  }
+
+  const attempts = Number(row.attempts || 0)
+  if (attempts >= 5) {
+    return { ok: false, error: 'Too many invalid attempts. Please request a new reset code.' }
+  }
+
+  const expected = Buffer.from(String(row.code_hash), 'utf8')
+  const actual = Buffer.from(params.codeHash, 'utf8')
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+    await dbExecute('UPDATE password_resets SET attempts = attempts + 1 WHERE id = ?', [
+      Number(row.id),
+    ])
+    return { ok: false, error: 'Invalid verification code. Please check your email and try again.' }
+  }
+
+  const userId = Number(row.user_id)
+  await dbExecute('UPDATE users SET password_hash = ? WHERE id = ?', [
+    params.newPasswordHash,
+    userId,
+  ])
+  await dbExecute('UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE id = ?', [
+    Number(row.id),
+  ])
+
+  const user = await getUserById(userId)
+  if (!user) {
+    return { ok: false, error: 'User account no longer exists.' }
+  }
+  return { ok: true, user }
 }
 
 export async function listUsers(): Promise<

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Brand, Category, Product } from '@/types/store'
 import { Icon } from './Icons'
 import { Photo, ProductPhoto } from './ProductVisuals'
+import { RevealOnScroll } from './RevealOnScroll'
 import {
   ICON_BTN,
   LIGHT_BTN,
@@ -46,7 +47,6 @@ function CardImage({
   label,
   onClick,
   href,
-  compact = false,
 }: {
   product: Product
   label: string
@@ -54,11 +54,9 @@ function CardImage({
   href?: string
   compact?: boolean
 }) {
-  const imageClass = `w-full transition-transform duration-300 group-hover:scale-[1.04] ${
-    compact ? 'aspect-[1.22] py-2.5 md:aspect-[.95] md:py-[15%]' : 'aspect-[.95] py-[15%]'
-  }`
+  const imageClass = 'aspect-square w-full'
   const wrapperClass =
-    'group block w-full overflow-hidden bg-[#f3f4f6] focus-visible:-outline-offset-2'
+    'group block w-full overflow-hidden border border-transparent bg-[#f3f4f6] transition-colors duration-200 hover:border-slate-300 focus-visible:-outline-offset-2'
 
   if (href) {
     return (
@@ -171,12 +169,12 @@ function CategoryShelf({
                   <Photo
                     src={item.imageUrl}
                     alt={item.name}
-                    className="size-full object-contain transition-transform duration-300 group-hover:scale-105"
+                    className="size-full object-contain"
                   />
                 ) : (
                   <ProductPhoto
                     product={item.product!}
-                    className="size-full transition-transform duration-300 group-hover:scale-105"
+                    className="size-full"
                   />
                 )}
               </div>
@@ -367,24 +365,29 @@ export function StorefrontHome({
         />
         <div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-t from-black via-black/50 to-transparent sm:bg-linear-to-r sm:from-black sm:via-black/45 sm:to-transparent" />
         <div className="relative z-20 w-full px-6 pt-20 pb-8 sm:px-10 sm:py-12 lg:px-[52px]">
-          <p className="mb-4 flex items-center gap-2.5 text-xs font-semibold tracking-[.19em] uppercase">
+          <p className="mb-4 flex animate-fade-up items-center gap-2.5 text-xs font-semibold tracking-[.19em] uppercase">
             <span className="size-2 bg-[#d44150]" /> {settings.heroEyebrow}
           </p>
           <h1
             id="hero-heading"
-            className="font-display text-[clamp(2.9rem,6.2vw,6.25rem)] leading-[.93] font-bold tracking-[-.05em]"
+            style={{ animationDelay: '70ms' }}
+            className="animate-fade-up font-display text-[clamp(2.9rem,6.2vw,6.25rem)] leading-[.93] font-bold tracking-[-.05em]"
           >
             {settings.heroTitle.split(' ').slice(0, 2).join(' ')}
             <br />
             {settings.heroTitle.split(' ').slice(2).join(' ') || ''}
           </h1>
-          <p className="mt-5 max-w-[33ch] text-sm leading-relaxed text-neutral-200 sm:text-base">
+          <p
+            style={{ animationDelay: '140ms' }}
+            className="mt-5 max-w-[33ch] animate-fade-up text-sm leading-relaxed text-neutral-200 sm:text-base"
+          >
             {settings.heroSubtitle}
           </p>
           <button
             type="button"
+            style={{ animationDelay: '200ms' }}
             onClick={() => shop()}
-            className={`${LIGHT_BTN} mt-6`}
+            className={`${LIGHT_BTN} mt-6 animate-fade-up`}
           >
             Shop the collection <Icon name="arrow" size={17} />
           </button>
@@ -393,8 +396,9 @@ export function StorefrontHome({
         {featuredProduct && (
           <button
             type="button"
+            style={{ animationDelay: '240ms' }}
             onClick={() => setPanel(featuredProduct)}
-            className="absolute right-5 bottom-5 z-30 hidden min-h-[64px] items-center gap-3 bg-white p-1.5 pr-4 text-left text-ink transition-colors hover:bg-neutral-100 lg:flex"
+            className="animate-fade-up absolute right-5 bottom-5 z-30 hidden min-h-[64px] items-center gap-3 bg-white p-1.5 pr-4 text-left text-ink transition-colors hover:bg-neutral-100 lg:flex"
           >
             <ProductPhoto
               product={featuredProduct}
@@ -414,7 +418,8 @@ export function StorefrontHome({
       </section>
 
       {/* Shop by Brand */}
-      <section aria-labelledby="brands-heading" className={`${SHELL} py-7 lg:py-9`}>
+      <RevealOnScroll>
+        <section aria-labelledby="brands-heading" className={`${SHELL} py-7 lg:py-9`}>
         <div className="mb-3">
           <h2 id="brands-heading" className="font-display text-2xl font-extrabold tracking-tight">
             Shop by Brand
@@ -427,10 +432,9 @@ export function StorefrontHome({
           <div className="flex w-max motion-safe:animate-brand-slide group-hover:[animation-play-state:paused]">
             {Array.from({ length: 6 }, (_, index) =>
               brands.map((item) => (
-                <button
+                <Link
                   key={`${index}-${item.id}`}
-                  type="button"
-                  onClick={() => shop('All products', item.name)}
+                  href={`/brand/${item.slug}`}
                   className="grid min-h-20 w-40 shrink-0 place-items-center border-r border-slate-200 px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:bg-white hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl"
                 >
                   {item.logoUrl ? (
@@ -442,17 +446,21 @@ export function StorefrontHome({
                   ) : (
                     item.name.toUpperCase()
                   )}
-                </button>
+                </Link>
               ))
             )}
           </div>
         </div>
       </section>
+      </RevealOnScroll>
 
       {/* Shop by Category */}
-      <CategoryShelf products={products} categories={categories} />
+      <RevealOnScroll>
+        <CategoryShelf products={products} categories={categories} />
+      </RevealOnScroll>
 
       {/* 01 New Arrivals */}
+      <RevealOnScroll>
       <section
         id="new-arrivals"
         aria-labelledby="new-arrivals-heading"
@@ -467,8 +475,10 @@ export function StorefrontHome({
           {arrivals.map((product) => renderProductCard(product, true))}
         </div>
       </section>
+      </RevealOnScroll>
 
       {/* 02 Best Sellers */}
+      <RevealOnScroll>
       <section
         id="best-sellers"
         aria-labelledby="best-sellers-heading"
@@ -521,7 +531,7 @@ export function StorefrontHome({
                     </span>
                     <ProductPhoto
                       product={product}
-                      className="aspect-[.95] w-full py-[15%] transition-transform duration-300 group-hover:scale-[1.04] md:absolute md:inset-0 md:aspect-auto md:h-full md:p-5"
+                      className="aspect-square w-full md:absolute md:inset-0 md:aspect-auto md:h-full"
                     />
                   </Link>
                   <div className="absolute top-1 right-1 z-10 sm:top-2 sm:right-2 md:hidden">
@@ -576,8 +586,10 @@ export function StorefrontHome({
           })}
         </ol>
       </section>
+      </RevealOnScroll>
 
       {/* 03 Offers */}
+      <RevealOnScroll>
       <section
         id="offers"
         aria-labelledby="offers-heading"
@@ -608,8 +620,10 @@ export function StorefrontHome({
           </button>
         </div>
       </section>
+      </RevealOnScroll>
 
       {/* 04 Full Range Catalog */}
+      <RevealOnScroll>
       <section
         id="catalog"
         aria-labelledby="catalog-heading"
@@ -695,6 +709,7 @@ export function StorefrontHome({
           </div>
         )}
       </section>
+      </RevealOnScroll>
 
       {/* Mobile Sticky Bag Bar */}
       {bagCount > 0 && (
