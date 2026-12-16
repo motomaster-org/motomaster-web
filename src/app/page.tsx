@@ -68,6 +68,7 @@ export default async function HomePage({
         products={products}
         brands={brands}
         categories={categories}
+        initialSettings={settings}
         initialCategory={params.category || 'All products'}
       />
     </>
