@@ -1,13 +1,31 @@
 import type { Metadata } from 'next'
 import { CatalogCollectionClient } from '@/components/CatalogCollectionClient'
 import { getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
+import { absoluteUrl } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
+const arrivalsTitle = 'New Arrivals | Moto Master Car Care'
+const arrivalsDescription =
+  'Discover the latest car wash, detailing compounds, and automotive care products at Moto Master Car Care in Angamaly, Ernakulam, Kerala.'
+
 export const metadata: Metadata = {
-  title: 'New Arrivals | Moto Master Car Care',
-  description:
-    'Discover the latest detailing compounds, polishes, and kits added to Moto Master Car Care.',
+  title: arrivalsTitle,
+  description: arrivalsDescription,
+  alternates: {
+    canonical: '/new-arrivals',
+  },
+  openGraph: {
+    type: 'website',
+    url: absoluteUrl('/new-arrivals'),
+    title: arrivalsTitle,
+    description: arrivalsDescription,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: arrivalsTitle,
+    description: arrivalsDescription,
+  },
 }
 
 export default async function NewArrivalsPage() {

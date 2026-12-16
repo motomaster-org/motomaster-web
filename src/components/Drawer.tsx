@@ -46,8 +46,10 @@ export function Drawer({
       onClick={(event) => {
         if (event.target === event.currentTarget) close()
       }}
-      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-full max-w-[470px] overflow-y-auto bg-white text-ink shadow-2xl backdrop:bg-black/50 ${
-        side === 'left' ? 'right-auto left-0' : 'right-0 left-auto'
+      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-full max-w-[470px] overflow-y-auto bg-white text-ink shadow-2xl backdrop:bg-black/50 backdrop:animate-fade-in ${
+        side === 'left'
+          ? 'right-auto left-0 animate-drawer-left'
+          : 'right-0 left-auto animate-drawer-right'
       }`}
     >
       <div className="flex min-h-full flex-col">

@@ -128,9 +128,18 @@ export function AccountClient({
       <div className={`${SHELL} py-8 lg:py-12`}>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-5">
           <div>
-            <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
-              Customer Account
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
+                {user.role === 'admin' ? 'Admin Account' : 'Customer Account'}
+              </p>
+              <span
+                className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  user.role === 'admin' ? 'bg-navy text-white' : 'bg-slate-100 text-neutral-700'
+                }`}
+              >
+                Role: {user.role}
+              </span>
+            </div>
             <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
               Welcome, {user.name}
             </h1>

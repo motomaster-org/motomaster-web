@@ -1,13 +1,32 @@
 import type { Metadata } from 'next'
 import { CatalogCollectionClient } from '@/components/CatalogCollectionClient'
 import { getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
+import { absoluteUrl, LOCAL_SEO_KEYWORDS } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
+const shopTitle = 'Shop All | Moto Master Car Care'
+const shopDescription =
+  'Browse the complete Moto Master Car Care catalog in Angamaly, Ernakulam, Kerala across car wash, detailing, polishes, and compounds.'
+
 export const metadata: Metadata = {
-  title: 'Shop All | Moto Master Car Care',
-  description:
-    'Browse the complete Moto Master Car Care catalog across compounds, polishes, duos, and trios.',
+  title: shopTitle,
+  description: shopDescription,
+  keywords: LOCAL_SEO_KEYWORDS,
+  alternates: {
+    canonical: '/shop',
+  },
+  openGraph: {
+    type: 'website',
+    url: absoluteUrl('/shop'),
+    title: shopTitle,
+    description: shopDescription,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: shopTitle,
+    description: shopDescription,
+  },
 }
 
 export default async function ShopAllPage({

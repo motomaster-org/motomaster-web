@@ -25,6 +25,11 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(derived, expected)
 }
 
+export function hashResetCode(email: string, code: string): string {
+  const normalized = `${email.trim().toLowerCase()}:${code.trim()}`
+  return crypto.createHmac('sha256', getAuthSecret()).update(normalized).digest('hex')
+}
+
 interface SessionPayload {
   uid: number
   role: 'customer' | 'admin'

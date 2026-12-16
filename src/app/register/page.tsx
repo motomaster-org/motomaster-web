@@ -60,7 +60,7 @@ function RegisterForm() {
       </header>
 
       <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
-        <div className="border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="animate-fade-up border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">Join Moto Master</p>
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Create Account</h1>
           <p className="mt-2 text-sm text-neutral-600">
