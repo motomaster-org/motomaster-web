@@ -8,7 +8,7 @@ import { searchProducts } from '@/lib/search'
 import { Drawer } from './Drawer'
 import { Icon } from './Icons'
 import { Logo, ProductPhoto } from './ProductVisuals'
-import { useStore } from './StoreContext'
+import { resolveBagLines, useStore } from './StoreContext'
 
 export const SHELL =
   'mx-auto w-[calc(100%-32px)] max-w-[1512px] sm:w-[calc(100%-64px)] lg:w-[calc(100%-112px)]'
@@ -101,14 +101,11 @@ export function SiteShell({
     [categories, storeCategories]
   )
 
-  const bagProducts = useMemo(
-    () => products.filter((product) => (bag[product.id] || 0) > 0),
-    [products, bag]
-  )
+  const bagLines = useMemo(() => resolveBagLines(bag, products), [products, bag])
 
   const subtotal = useMemo(
-    () => bagProducts.reduce((total, p) => total + p.price * (bag[p.id] || 0), 0),
-    [bagProducts, bag]
+    () => bagLines.reduce((total, line) => total + line.unitPrice * line.quantity, 0),
+    [bagLines]
   )
 
   const searchResults = useMemo(() => searchProducts(products, query), [products, query])
@@ -819,39 +816,41 @@ export function SiteShell({
                   </div>
 
                   <ul className="divide-y divide-neutral-200 border-b border-neutral-200">
-                    {bagProducts.map((product) => (
-                      <li key={product.id} className="flex gap-3 py-4 first:pt-0">
+                    {bagLines.map((line) => (
+                      <li key={line.key} className="flex gap-3 py-4 first:pt-0">
                         <ProductPhoto
-                          product={product}
+                          product={line.product}
                           className="size-[62px] shrink-0 bg-neutral-100 p-2 sm:size-[76px]"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold">{product.name}</p>
-                          <p className="text-sm text-neutral-600">{product.brandName}</p>
+                          <p className="font-semibold">{line.product.name}</p>
+                          <p className="text-sm text-neutral-600">
+                            {line.product.brandName} · {line.sizeLabel}
+                          </p>
                           <div className="mt-2 inline-flex items-center border border-neutral-300">
                             <button
                               type="button"
                               className={ICON_BTN}
-                              aria-label={`Remove one ${product.name}`}
-                              onClick={() => updateBag(product, -1)}
+                              aria-label={`Remove one ${line.product.name}`}
+                              onClick={() => updateBag(line.product, -1, line.variant)}
                             >
                               <Icon name="minus" size={16} />
                             </button>
                             <span className="min-w-6 text-center text-sm font-semibold">
-                              {bag[product.id]}
+                              {line.quantity}
                             </span>
                             <button
                               type="button"
                               className={ICON_BTN}
-                              aria-label={`Add one ${product.name}`}
-                              onClick={() => updateBag(product, 1)}
+                              aria-label={`Add one ${line.product.name}`}
+                              onClick={() => updateBag(line.product, 1, line.variant)}
                             >
                               <Icon name="plus" size={16} />
                             </button>
                           </div>
                         </div>
                         <span className="text-sm font-bold">
-                          {money(product.price * (bag[product.id] || 0))}
+                          {money(line.unitPrice * line.quantity)}
                         </span>
                       </li>
                     ))}

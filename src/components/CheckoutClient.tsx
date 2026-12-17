@@ -7,7 +7,7 @@ import type { Category, CustomerAddress, Product } from '@/types/store'
 import { Icon } from './Icons'
 import { ProductPhoto } from './ProductVisuals'
 import { DARK_BTN, SHELL, SiteShell } from './SiteHeaderFooter'
-import { useStore } from './StoreContext'
+import { resolveBagLines, useStore } from './StoreContext'
 
 declare global {
   interface Window {
@@ -50,11 +50,22 @@ export function CheckoutClient({
   const [selectedAddressId, setSelectedAddressId] = useState<number | 'new'>(
     initialAddresses[0]?.id ?? 'new'
   )
-  const [saveAddress, setSaveAddress] = useState(Boolean(user))
+  const [saveAddress, setSaveAddress] = useState(true)
+  const [addressLabel, setAddressLabel] = useState('Home')
 
   const [customerName, setCustomerName] = useState(user?.name || '')
   const [customerEmail, setCustomerEmail] = useState(user?.email || '')
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '')
+
+  useEffect(() => {
+    if (user) {
+      setCheckoutMode('account')
+      setSaveAddress(true)
+      setCustomerName((prev) => prev || user.name)
+      setCustomerEmail((prev) => prev || user.email)
+      setCustomerPhone((prev) => prev || user.phone || '')
+    }
+  }, [user])
   const [line1, setLine1] = useState('')
   const [line2, setLine2] = useState('')
   const [city, setCity] = useState('')
@@ -86,16 +97,10 @@ export function CheckoutClient({
     setCountry(addr.country)
   }, [selectedAddressId, initialAddresses])
 
-  const bagItems = useMemo(
-    () =>
-      products
-        .filter((p) => (bag[p.id] || 0) > 0)
-        .map((p) => ({ product: p, quantity: bag[p.id] })),
-    [products, bag]
-  )
+  const bagItems = useMemo(() => resolveBagLines(bag, products), [products, bag])
 
   const subtotal = useMemo(
-    () => bagItems.reduce((sum, i) => sum + i.product.price * i.quantity, 0),
+    () => bagItems.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
     [bagItems]
   )
   const shippingFee = subtotal >= settings.freeShippingThreshold || subtotal === 0 ? 0 : settings.shippingFee
@@ -135,7 +140,8 @@ export function CheckoutClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           checkoutMode: user && checkoutMode === 'account' ? 'account' : 'guest',
-          saveAddress: Boolean(user && checkoutMode === 'account' && saveAddress && selectedAddressId === 'new'),
+          saveAddress: Boolean(user && saveAddress && selectedAddressId === 'new'),
+          addressLabel: addressLabel.trim() || 'Home',
           customerName,
           customerEmail,
           customerPhone,
@@ -149,6 +155,7 @@ export function CheckoutClient({
           items: bagItems.map((i) => ({
             productId: i.product.id,
             quantity: i.quantity,
+            variantId: i.variant?.id ?? null,
           })),
         }),
       })
@@ -475,16 +482,31 @@ export function CheckoutClient({
                     </label>
                   </div>
 
-                  {user && checkoutMode === 'account' && selectedAddressId === 'new' && (
-                    <label className="flex items-center gap-2 text-sm font-medium">
-                      <input
-                        type="checkbox"
-                        checked={saveAddress}
-                        onChange={(e) => setSaveAddress(e.target.checked)}
-                        className="size-4 accent-brand"
-                      />
-                      Save this address to my Moto Master account
-                    </label>
+                  {user && selectedAddressId === 'new' && (
+                    <div className="space-y-2 border-t border-slate-100 pt-3">
+                      <label className="flex items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={saveAddress}
+                          onChange={(e) => setSaveAddress(e.target.checked)}
+                          className="size-4 accent-brand"
+                        />
+                        Save this address for my next order
+                      </label>
+                      {saveAddress && (
+                        <label className="block text-xs">
+                          <span className="mb-1 block font-semibold text-neutral-600">
+                            Address Label (Home, Workshop, Office)
+                          </span>
+                          <input
+                            value={addressLabel}
+                            onChange={(e) => setAddressLabel(e.target.value)}
+                            placeholder="Home"
+                            className="min-h-9 w-full max-w-xs border border-neutral-300 px-2.5 text-sm"
+                          />
+                        </label>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -512,20 +534,22 @@ export function CheckoutClient({
               <div className="sticky top-24 border border-slate-200 bg-[#f8fafc] p-5 sm:p-6">
                 <h2 className="font-display text-xl font-bold">Order Summary</h2>
                 <ul className="mt-4 divide-y divide-slate-200 border-b border-slate-200">
-                  {bagItems.map(({ product, quantity }) => (
-                    <li key={product.id} className="flex items-center gap-3 py-3">
+                  {bagItems.map(({ key, product, variant, quantity, unitPrice, sizeLabel }) => (
+                    <li key={key} className="flex items-center gap-3 py-3">
                       <ProductPhoto
                         product={product}
                         className="size-16 shrink-0 bg-white p-1.5"
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold">{product.name}</p>
-                        <p className="text-xs text-neutral-600">{product.brandName}</p>
+                        <p className="text-xs text-neutral-600">
+                          {product.brandName} · {sizeLabel}
+                        </p>
                         <div className="mt-1.5 inline-flex items-center border border-slate-300 bg-white">
                           <button
                             type="button"
                             aria-label={`Remove one ${product.name}`}
-                            onClick={() => updateBag(product, -1)}
+                            onClick={() => updateBag(product, -1, variant)}
                             className="grid size-7 place-items-center hover:bg-slate-100"
                           >
                             <Icon name="minus" size={12} />
@@ -534,7 +558,7 @@ export function CheckoutClient({
                           <button
                             type="button"
                             aria-label={`Add one ${product.name}`}
-                            onClick={() => updateBag(product, 1)}
+                            onClick={() => updateBag(product, 1, variant)}
                             className="grid size-7 place-items-center hover:bg-slate-100"
                           >
                             <Icon name="plus" size={12} />
@@ -542,7 +566,7 @@ export function CheckoutClient({
                         </div>
                       </div>
                       <span className="text-sm font-bold">
-                        {money(product.price * quantity)}
+                        {money(unitPrice * quantity)}
                       </span>
                     </li>
                   ))}

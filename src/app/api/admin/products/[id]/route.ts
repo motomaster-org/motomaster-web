@@ -4,6 +4,15 @@ import { requireAdminUser } from '@/lib/auth'
 import { deleteProduct, getProductById, updateProduct } from '@/lib/db/catalog-repo'
 import { cleanupUnusedCloudinaryAsset } from '@/lib/db/order-repo'
 
+const sizeVariantSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  sizeLabel: z.string().trim().min(1).max(60),
+  price: z.number().positive().max(9999999),
+  compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
+  sku: z.string().trim().max(80).default(''),
+  stockQty: z.number().int().min(0).default(25),
+})
+
 const patchSchema = z.object({
   name: z.string().trim().min(2).max(180).optional(),
   slug: z.string().trim().min(2).max(160).optional(),
@@ -15,6 +24,7 @@ const patchSchema = z.object({
   compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
   packCount: z.number().int().min(1).max(12).nullable().optional(),
   volumeLabel: z.string().trim().min(1).max(60).optional(),
+  sizeVariants: z.array(sizeVariantSchema).max(12).optional(),
   cutLevel: z.number().int().min(0).max(10).nullable().optional(),
   glossLevel: z.number().int().min(0).max(10).nullable().optional(),
   description: z.string().trim().min(5).optional(),
@@ -62,15 +72,31 @@ export async function PATCH(
         : parsed.data.primaryImageUrl !== undefined
           ? [nextPrimary, ...previous.galleryUrls]
           : undefined
-    const patchPayload =
-      rawGallery !== undefined
+    const { sizeVariants: rawSizeVariants, ...restParsed } = parsed.data
+    const normalizedVariants =
+      rawSizeVariants !== undefined
+        ? rawSizeVariants.map((v, idx) => ({
+            ...v,
+            compareAtPrice: v.compareAtPrice ?? null,
+            sku:
+              v.sku.trim() ||
+              `${previous.sku}-${v.sizeLabel.replace(/[^a-zA-Z0-9]+/g, '').toUpperCase() || idx + 1}`.slice(
+                0,
+                80
+              ),
+          }))
+        : undefined
+    const patchPayload = {
+      ...restParsed,
+      ...(normalizedVariants !== undefined ? { sizeVariants: normalizedVariants } : {}),
+      ...(rawGallery !== undefined
         ? {
-            ...parsed.data,
             galleryUrls: Array.from(
               new Set(rawGallery.map((u) => u.trim()).filter(Boolean))
             ).slice(0, 4),
           }
-        : parsed.data
+        : {}),
+    }
 
     const updated = await updateProduct(productId, patchPayload)
     if (!updated) {
