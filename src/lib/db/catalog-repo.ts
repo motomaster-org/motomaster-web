@@ -1,6 +1,62 @@
 import type { RowDataPacket } from 'mysql2/promise'
-import type { Brand, Category, CurrencyCode, Product, StoreSettings } from '@/types/store'
+import type {
+  Brand,
+  Category,
+  CurrencyCode,
+  Product,
+  ProductSizeVariant,
+  StoreSettings,
+} from '@/types/store'
 import { dbExecute, dbQuery } from './pool'
+
+let ensuredSizeVariantsCol = false
+
+async function ensureProductSizeVariantsColumn(): Promise<void> {
+  if (ensuredSizeVariantsCol) return
+  try {
+    const cols = await dbQuery<RowDataPacket[]>("SHOW COLUMNS FROM products LIKE 'size_variants'")
+    if (cols.length === 0) {
+      await dbExecute('ALTER TABLE products ADD COLUMN size_variants JSON NULL AFTER gallery_urls')
+    }
+    ensuredSizeVariantsCol = true
+  } catch (err) {
+    console.warn('[ensureProductSizeVariantsColumn warning]', err)
+  }
+}
+
+export function parseSizeVariants(raw: unknown): ProductSizeVariant[] {
+  let list: unknown[] = []
+  if (Array.isArray(raw)) {
+    list = raw
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) list = parsed
+    } catch {
+      return []
+    }
+  }
+  const clean: ProductSizeVariant[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const obj = item as Record<string, unknown>
+    const sizeLabel = String(obj.sizeLabel || '').trim()
+    const price = Number(obj.price)
+    if (!sizeLabel || !Number.isFinite(price) || price <= 0) continue
+    clean.push({
+      id: String(obj.id || sizeLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+      sizeLabel,
+      price,
+      compareAtPrice:
+        obj.compareAtPrice != null && Number(obj.compareAtPrice) > 0
+          ? Number(obj.compareAtPrice)
+          : null,
+      sku: String(obj.sku || '').trim(),
+      stockQty: Number.isFinite(Number(obj.stockQty)) ? Math.max(0, Number(obj.stockQty)) : 25,
+    })
+  }
+  return clean
+}
 
 function parseGallery(raw: unknown, primary: string): string[] {
   if (Array.isArray(raw)) {
@@ -37,6 +93,7 @@ function mapProductRow(row: RowDataPacket): Product {
     compareAtPrice: row.compare_at_price != null ? Number(row.compare_at_price) : null,
     packCount: row.pack_count != null ? Number(row.pack_count) : null,
     volumeLabel: String(row.volume_label || '1000 ml'),
+    sizeVariants: parseSizeVariants(row.size_variants),
     cutLevel: row.cut_level != null ? Number(row.cut_level) : null,
     glossLevel: row.gloss_level != null ? Number(row.gloss_level) : null,
     description: String(row.description),
@@ -234,6 +291,7 @@ const PRODUCT_SELECT = `
 `
 
 export async function getProducts(options?: { includeInactive?: boolean }): Promise<Product[]> {
+  await ensureProductSizeVariantsColumn()
   const includeInactive = options?.includeInactive ?? false
   const sql = includeInactive
     ? `${PRODUCT_SELECT} ORDER BY p.id ASC`
@@ -243,11 +301,13 @@ export async function getProducts(options?: { includeInactive?: boolean }): Prom
 }
 
 export async function getProductById(id: number): Promise<Product | null> {
+  await ensureProductSizeVariantsColumn()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.id = ? LIMIT 1`, [id])
   return rows[0] ? mapProductRow(rows[0]) : null
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
+  await ensureProductSizeVariantsColumn()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.slug = ? LIMIT 1`, [slug])
   return rows[0] ? mapProductRow(rows[0]) : null
 }
@@ -263,6 +323,7 @@ export interface ProductWriteInput {
   compareAtPrice: number | null
   packCount: number | null
   volumeLabel: string
+  sizeVariants?: ProductSizeVariant[]
   cutLevel: number | null
   glossLevel: number | null
   description: string
@@ -278,13 +339,14 @@ export interface ProductWriteInput {
 }
 
 export async function createProduct(input: ProductWriteInput): Promise<Product> {
+  await ensureProductSizeVariantsColumn()
   const res = await dbExecute(
     `INSERT INTO products (
       slug, sku, name, subtitle, brand_id, category_id, price, compare_at_price,
-      pack_count, volume_label, cut_level, gloss_level, description, how_to_use,
+      pack_count, volume_label, size_variants, cut_level, gloss_level, description, how_to_use,
       primary_image_url, gallery_urls, stock_qty, is_new_arrival, is_best_seller,
       best_seller_rank, is_featured, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.slug,
       input.sku,
@@ -296,6 +358,7 @@ export async function createProduct(input: ProductWriteInput): Promise<Product> 
       input.compareAtPrice,
       input.packCount,
       input.volumeLabel,
+      JSON.stringify(input.sizeVariants ?? []),
       input.cutLevel,
       input.glossLevel,
       input.description,
@@ -319,6 +382,7 @@ export async function updateProduct(
   id: number,
   input: Partial<ProductWriteInput>
 ): Promise<Product | null> {
+  await ensureProductSizeVariantsColumn()
   const current = await getProductById(id)
   if (!current) return null
   const merged: ProductWriteInput = {
@@ -333,6 +397,7 @@ export async function updateProduct(
       input.compareAtPrice !== undefined ? input.compareAtPrice : current.compareAtPrice,
     packCount: input.packCount !== undefined ? input.packCount : current.packCount,
     volumeLabel: input.volumeLabel ?? current.volumeLabel,
+    sizeVariants: input.sizeVariants !== undefined ? input.sizeVariants : current.sizeVariants ?? [],
     cutLevel: input.cutLevel !== undefined ? input.cutLevel : current.cutLevel,
     glossLevel: input.glossLevel !== undefined ? input.glossLevel : current.glossLevel,
     description: input.description ?? current.description,
@@ -351,7 +416,7 @@ export async function updateProduct(
   await dbExecute(
     `UPDATE products SET
       slug = ?, sku = ?, name = ?, subtitle = ?, brand_id = ?, category_id = ?,
-      price = ?, compare_at_price = ?, pack_count = ?, volume_label = ?,
+      price = ?, compare_at_price = ?, pack_count = ?, volume_label = ?, size_variants = ?,
       cut_level = ?, gloss_level = ?, description = ?, how_to_use = ?,
       primary_image_url = ?, gallery_urls = ?, stock_qty = ?,
       is_new_arrival = ?, is_best_seller = ?, best_seller_rank = ?,
@@ -368,6 +433,7 @@ export async function updateProduct(
       merged.compareAtPrice,
       merged.packCount,
       merged.volumeLabel,
+      JSON.stringify(merged.sizeVariants ?? []),
       merged.cutLevel,
       merged.glossLevel,
       merged.description,

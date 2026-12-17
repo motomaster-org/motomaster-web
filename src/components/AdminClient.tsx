@@ -12,6 +12,7 @@ import type {
   OrderStatus,
   PaymentStatus,
   Product,
+  ProductSizeVariant,
   StoreSettings,
   User,
 } from '@/types/store'
@@ -51,6 +52,14 @@ interface ProductFormState {
   compareAtPrice: string
   packCount: string
   volumeLabel: string
+  sizeVariants: Array<{
+    id: string
+    sizeLabel: string
+    price: string
+    compareAtPrice: string
+    sku: string
+    stockQty: string
+  }>
   cutLevel: string
   glossLevel: string
   description: string
@@ -107,6 +116,7 @@ function emptyProductForm(brands: Brand[], categories: Category[]): ProductFormS
     compareAtPrice: '',
     packCount: '',
     volumeLabel: '1000 ml',
+    sizeVariants: [],
     cutLevel: '5',
     glossLevel: '8',
     description: '',
@@ -149,6 +159,14 @@ function toProductForm(p: Product): ProductFormState {
     compareAtPrice: p.compareAtPrice ? String(p.compareAtPrice) : '',
     packCount: p.packCount ? String(p.packCount) : '',
     volumeLabel: p.volumeLabel,
+    sizeVariants: (p.sizeVariants ?? []).map((v) => ({
+      id: v.id,
+      sizeLabel: v.sizeLabel,
+      price: String(v.price),
+      compareAtPrice: v.compareAtPrice ? String(v.compareAtPrice) : '',
+      sku: v.sku,
+      stockQty: String(v.stockQty),
+    })),
     cutLevel: p.cutLevel != null ? String(p.cutLevel) : '',
     glossLevel: p.glossLevel != null ? String(p.glossLevel) : '',
     description: p.description,
@@ -593,6 +611,16 @@ export function AdminClient({
         : null,
       packCount: editingProduct.packCount ? Number(editingProduct.packCount) : null,
       volumeLabel: editingProduct.volumeLabel,
+      sizeVariants: editingProduct.sizeVariants
+        .filter((v) => v.sizeLabel.trim() && Number(v.price) > 0)
+        .map((v): ProductSizeVariant => ({
+          id: v.id,
+          sizeLabel: v.sizeLabel.trim(),
+          price: Number(v.price),
+          compareAtPrice: v.compareAtPrice ? Number(v.compareAtPrice) : null,
+          sku: v.sku.trim(),
+          stockQty: v.stockQty !== '' ? Math.max(0, Number(v.stockQty)) : 25,
+        })),
       cutLevel: editingProduct.cutLevel !== '' ? Number(editingProduct.cutLevel) : null,
       glossLevel: editingProduct.glossLevel !== '' ? Number(editingProduct.glossLevel) : null,
       description: editingProduct.description,
@@ -3952,6 +3980,152 @@ export function AdminClient({
                     className="min-h-10 w-full border border-slate-300 px-3"
                   />
                 </label>
+              </div>
+
+              {/* Sub-Variants for different ml / Litre sizes */}
+              <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                      Size Sub-Variants ({editingProduct.sizeVariants.length}) — ml / Litre
+                    </p>
+                    <p className="text-[11px] text-neutral-500">
+                      Optional: add bottle sizes (250 ml, 500 ml, 1 Litre, 5 Litre) with separate
+                      prices &amp; stock.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['250 ml', '500 ml', '1 Litre', '5 Litre', ''].map((preset) => (
+                      <button
+                        key={preset || 'custom'}
+                        type="button"
+                        onClick={() => {
+                          const label = preset || ''
+                          const code = label.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'SIZE'
+                          const id = `sv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`
+                          setEditingProduct({
+                            ...editingProduct,
+                            sizeVariants: [
+                              ...editingProduct.sizeVariants,
+                              {
+                                id,
+                                sizeLabel: label,
+                                price: editingProduct.price || '',
+                                compareAtPrice: editingProduct.compareAtPrice || '',
+                                sku: editingProduct.sku ? `${editingProduct.sku}-${code}` : '',
+                                stockQty: editingProduct.stockQty || '25',
+                              },
+                            ],
+                          })
+                        }}
+                        className="border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-ink transition-colors hover:border-brand hover:text-brand"
+                      >
+                        + {preset || 'Custom Size'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {editingProduct.sizeVariants.length > 0 && (
+                  <div className="space-y-2.5">
+                    {editingProduct.sizeVariants.map((sv, idx) => (
+                      <div
+                        key={sv.id}
+                        className="grid grid-cols-2 gap-2 border border-slate-200 bg-white p-3 sm:grid-cols-6 sm:items-end"
+                      >
+                        <label className="col-span-2 block text-xs sm:col-span-1">
+                          <span className="mb-1 block font-semibold">Size *</span>
+                          <input
+                            required
+                            value={sv.sizeLabel}
+                            onChange={(e) => {
+                              const next = [...editingProduct.sizeVariants]
+                              next[idx] = { ...sv, sizeLabel: e.target.value }
+                              setEditingProduct({ ...editingProduct, sizeVariants: next })
+                            }}
+                            placeholder="500 ml / 1 Ltr"
+                            className="min-h-9 w-full border border-slate-300 px-2.5 text-xs"
+                          />
+                        </label>
+                        <label className="block text-xs">
+                          <span className="mb-1 block font-semibold">
+                            Price ({settings.currencySymbol}) *
+                          </span>
+                          <input
+                            required
+                            type="number"
+                            step="0.01"
+                            value={sv.price}
+                            onChange={(e) => {
+                              const next = [...editingProduct.sizeVariants]
+                              next[idx] = { ...sv, price: e.target.value }
+                              setEditingProduct({ ...editingProduct, sizeVariants: next })
+                            }}
+                            className="min-h-9 w-full border border-slate-300 px-2.5 text-xs"
+                          />
+                        </label>
+                        <label className="block text-xs">
+                          <span className="mb-1 block font-semibold">MRP</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={sv.compareAtPrice}
+                            onChange={(e) => {
+                              const next = [...editingProduct.sizeVariants]
+                              next[idx] = { ...sv, compareAtPrice: e.target.value }
+                              setEditingProduct({ ...editingProduct, sizeVariants: next })
+                            }}
+                            className="min-h-9 w-full border border-slate-300 px-2.5 text-xs"
+                          />
+                        </label>
+                        <label className="block text-xs">
+                          <span className="mb-1 block font-semibold">Stock *</span>
+                          <input
+                            required
+                            type="number"
+                            min={0}
+                            value={sv.stockQty}
+                            onChange={(e) => {
+                              const next = [...editingProduct.sizeVariants]
+                              next[idx] = { ...sv, stockQty: e.target.value }
+                              setEditingProduct({ ...editingProduct, sizeVariants: next })
+                            }}
+                            className="min-h-9 w-full border border-slate-300 px-2.5 text-xs"
+                          />
+                        </label>
+                        <label className="block text-xs">
+                          <span className="mb-1 block font-semibold">Variant SKU</span>
+                          <input
+                            value={sv.sku}
+                            onChange={(e) => {
+                              const next = [...editingProduct.sizeVariants]
+                              next[idx] = { ...sv, sku: e.target.value }
+                              setEditingProduct({ ...editingProduct, sizeVariants: next })
+                            }}
+                            placeholder="Auto"
+                            className="min-h-9 w-full border border-slate-300 px-2.5 font-mono text-[11px]"
+                          />
+                        </label>
+                        <div className="flex items-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingProduct({
+                                ...editingProduct,
+                                sizeVariants: editingProduct.sizeVariants.filter(
+                                  (item) => item.id !== sv.id
+                                ),
+                              })
+                            }}
+                            className="min-h-9 w-full border border-red-200 px-2 text-xs font-bold text-red-600 hover:bg-red-50"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Cloudinary Drag & Drop Upload + 4-Slot Gallery + Live Preview */}

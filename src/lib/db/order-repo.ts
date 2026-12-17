@@ -11,7 +11,7 @@ import type {
 } from '@/types/store'
 import { destroyFromCloudinary, extractCloudinaryPublicId } from '@/lib/cloudinary'
 import { dbExecute, dbQuery, withTransaction } from './pool'
-import { getStoreSettings } from './catalog-repo'
+import { getStoreSettings, parseSizeVariants } from './catalog-repo'
 
 function mapOrderItemRow(r: RowDataPacket): OrderItem {
   return {
@@ -83,7 +83,7 @@ export interface CreateOrderInput {
   shippingPostalCode: string
   shippingCountry: string
   orderNotes?: string | null
-  items: Array<{ productId: number; quantity: number }>
+  items: Array<{ productId: number; quantity: number; variantId?: string | null }>
   paymentProvider: 'razorpay' | 'razorpay_demo'
 }
 
@@ -107,18 +107,25 @@ export async function createOrderDraft(input: CreateOrderInput): Promise<Order> 
       )
       const p = rows[0]
       if (!p) throw new Error(`Product #${reqItem.productId} is unavailable.`)
-      const stock = Number(p.stock_qty)
+      const variants = parseSizeVariants(p.size_variants)
+      const matchedVariant = reqItem.variantId
+        ? variants.find((v) => v.id === reqItem.variantId) || null
+        : null
+      const stock = matchedVariant ? matchedVariant.stockQty : Number(p.stock_qty)
+      const displayName = matchedVariant
+        ? `${String(p.name)} (${matchedVariant.sizeLabel})`
+        : String(p.name)
       if (stock < reqItem.quantity) {
-        throw new Error(`Insufficient stock for ${p.name}. Only ${stock} left.`)
+        throw new Error(`Insufficient stock for ${displayName}. Only ${stock} left.`)
       }
-      const unitPrice = Number(p.price)
+      const unitPrice = matchedVariant ? matchedVariant.price : Number(p.price)
       const lineTotal = Number((unitPrice * reqItem.quantity).toFixed(2))
       subtotal += lineTotal
       resolvedItems.push({
         productId: Number(p.id),
-        productName: String(p.name),
+        productName: displayName,
         brandName: String(p.brand_name),
-        sku: String(p.sku),
+        sku: matchedVariant?.sku || String(p.sku),
         packCount: p.pack_count != null ? Number(p.pack_count) : null,
         imageUrl: String(p.primary_image_url),
         unitPrice,

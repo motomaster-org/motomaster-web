@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import type { Category, Product } from '@/types/store'
+import type { Category, Product, ProductSizeVariant } from '@/types/store'
 import { toOptimizedProductWebpUrl } from '@/lib/media-url'
 import { Icon } from './Icons'
 import { Photo, ProductPhoto } from './ProductVisuals'
@@ -12,30 +12,6 @@ import { DARK_BTN, ICON_BTN, SHELL, SiteShell } from './SiteHeaderFooter'
 import { useStore } from './StoreContext'
 
 type DetailTab = 'specs' | 'usage' | 'shipping'
-
-function getCorrectionStage(cutLevel: number | null, categoryName: string): string {
-  if (cutLevel != null) {
-    if (cutLevel >= 8) return 'Stage 1 — Heavy Cut Correction'
-    if (cutLevel >= 4) return 'Stage 2 — Defect Refinement'
-    return 'Stage 3 — Ultra-Finishing & Gloss'
-  }
-  return categoryName === 'Compounds'
-    ? 'Paint Correction Compound'
-    : 'Surface Finishing Polish'
-}
-
-function getPadGuidance(cutLevel: number | null, categoryName: string): string {
-  if (cutLevel != null && cutLevel >= 8) {
-    return 'Coarse Blue Foam, Wool, or Microfiber Cutting Pad (Dual-Action or Rotary)'
-  }
-  if (cutLevel != null && cutLevel >= 4) {
-    return 'Fine Yellow Foam or Medium Polishing Pad (Dual-Action)'
-  }
-  if (categoryName === 'Polishes' || (cutLevel != null && cutLevel <= 3)) {
-    return 'Ultra-Soft White or Black Finishing Foam Pad'
-  }
-  return 'Compatible Dual-Action Foam or Microfiber Pad'
-}
 
 export function ProductDetailClient({
   product,
@@ -55,23 +31,30 @@ export function ProductDetailClient({
   const [qty, setQty] = useState(1)
   const [activeImage, setActiveImage] = useState(product.primaryImageUrl)
   const [activeTab, setActiveTab] = useState<DetailTab>('specs')
+  const sizeVariants = product.sizeVariants ?? []
+  const [selectedVariantId, setSelectedVariantId] = useState<string>(sizeVariants[0]?.id ?? '')
+  const activeVariant: ProductSizeVariant | null =
+    sizeVariants.find((v) => v.id === selectedVariantId) ?? sizeVariants[0] ?? null
+
+  const activePrice = activeVariant ? activeVariant.price : product.price
+  const activeCompareAtPrice = activeVariant ? activeVariant.compareAtPrice : product.compareAtPrice
+  const activeSku = activeVariant?.sku || product.sku
+  const activeStockQty = activeVariant ? activeVariant.stockQty : product.stockQty
+  const activeVolumeLabel = activeVariant?.sizeLabel || product.volumeLabel
 
   const isSaved = savedIds.includes(product.id)
   const gallery =
     product.galleryUrls.length > 0 ? product.galleryUrls : [product.primaryImageUrl]
 
-  const lineTotal = product.price * qty
+  const lineTotal = activePrice * qty
   const qualifiesFreeShipping = lineTotal >= settings.freeShippingThreshold
   const savingsPercent =
-    product.compareAtPrice && product.compareAtPrice > product.price
-      ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+    activeCompareAtPrice && activeCompareAtPrice > activePrice
+      ? Math.round(((activeCompareAtPrice - activePrice) / activeCompareAtPrice) * 100)
       : 0
 
-  const stageLabel = getCorrectionStage(product.cutLevel, product.categoryName)
-  const padGuidance = getPadGuidance(product.cutLevel, product.categoryName)
-
   function handleBuyNow() {
-    updateBag(product, qty)
+    updateBag(product, qty, activeVariant)
     router.push('/checkout')
   }
 
@@ -97,25 +80,17 @@ export function ProductDetailClient({
           <span className="font-semibold text-ink">{product.name}</span>
         </nav>
 
-        <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
-          {/* Left: Product Gallery */}
-          <div className="animate-fade-up space-y-3 lg:col-span-6 xl:col-span-7">
-            <div
-              className={`relative overflow-hidden border border-slate-200 bg-[#f3f4f6] ${
-                activeImage.startsWith('/assets/') || (product.packCount && product.packCount > 1)
-                  ? 'p-8 sm:p-12 lg:p-16'
-                  : ''
-              }`}
-            >
+        <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Left: Compact Portrait Product Gallery */}
+          <div className="animate-fade-up mx-auto w-full max-w-[300px] space-y-3 sm:max-w-[340px] lg:col-span-5 lg:max-w-[380px]">
+            <div className="relative aspect-[4/5] w-full overflow-hidden border border-slate-200 bg-white p-2">
               {product.packCount && product.packCount > 1 ? (
-                <ProductPhoto product={product} className="aspect-square w-full" />
+                <ProductPhoto product={product} className="size-full" />
               ) : (
                 <Photo
-                  src={toOptimizedProductWebpUrl(activeImage, 1200)}
+                  src={toOptimizedProductWebpUrl(activeImage, 1000)}
                   alt={`${product.brandName} ${product.name}`}
-                  className={`aspect-square w-full ${
-                    activeImage.startsWith('/assets/') ? 'object-contain' : 'object-cover'
-                  }`}
+                  className="size-full object-contain"
                 />
               )}
 
@@ -151,14 +126,14 @@ export function ProductDetailClient({
             </div>
 
             {gallery.length > 1 && !product.packCount && (
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+              <div className="grid grid-cols-4 gap-2">
                 {gallery.map((url, idx) => (
                   <button
                     key={`${url}-${idx}`}
                     type="button"
                     onClick={() => setActiveImage(url)}
-                    className={`border bg-[#f3f4f6] p-2 transition-colors ${
-                      activeImage === url ? 'border-brand' : 'border-slate-200 hover:border-slate-400'
+                    className={`border bg-white p-1 transition-colors ${
+                      activeImage === url ? 'border-brand ring-1 ring-brand' : 'border-slate-200 hover:border-slate-400'
                     }`}
                   >
                     <Photo
@@ -172,14 +147,10 @@ export function ProductDetailClient({
             )}
 
             {/* Quick Value Bar below image on Desktop */}
-            <div className="hidden grid-cols-3 gap-2 border border-slate-200 bg-[#f8fafc] p-4 text-xs sm:grid">
+            <div className="hidden grid-cols-2 gap-2 border border-slate-200 bg-[#f8fafc] p-3.5 text-xs sm:grid">
               <div>
-                <p className="font-bold text-ink uppercase">Stage</p>
-                <p className="mt-0.5 text-neutral-600">{stageLabel}</p>
-              </div>
-              <div>
-                <p className="font-bold text-ink uppercase">Volume</p>
-                <p className="mt-0.5 text-neutral-600">{product.volumeLabel}</p>
+                <p className="font-bold text-ink uppercase">Size / Pack</p>
+                <p className="mt-0.5 text-neutral-600">{activeVolumeLabel}</p>
               </div>
               <div>
                 <p className="font-bold text-ink uppercase">Dispatch</p>
@@ -191,40 +162,40 @@ export function ProductDetailClient({
           {/* Right: Purchase & Spec Column */}
           <div
             style={{ animationDelay: '80ms' }}
-            className="animate-fade-up flex flex-col lg:col-span-6 xl:col-span-5"
+            className="animate-fade-up flex flex-col lg:col-span-7"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
                 {product.brandName} · {product.categoryName}
               </p>
-              <span className="font-mono text-xs text-neutral-500">SKU: {product.sku}</span>
+              <span className="font-mono text-xs text-neutral-500">SKU: {activeSku}</span>
             </div>
 
-            <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
               {product.name}
             </h1>
             <p className="mt-1 text-base text-neutral-600">{product.subtitle}</p>
 
             {/* Price & Stock */}
-            <div className="mt-5 flex flex-wrap items-baseline gap-3 border-y border-slate-200 py-4">
-              <span className="font-display text-3xl font-bold">{money(product.price)}</span>
-              {product.compareAtPrice && product.compareAtPrice > product.price && (
+            <div className="mt-4 flex flex-wrap items-baseline gap-3 border-y border-slate-200 py-3.5">
+              <span className="font-display text-3xl font-bold">{money(activePrice)}</span>
+              {activeCompareAtPrice && activeCompareAtPrice > activePrice && (
                 <span className="text-base text-neutral-500 line-through">
-                  {money(product.compareAtPrice)}
+                  {money(activeCompareAtPrice)}
                 </span>
               )}
               <span
                 className={`ml-auto px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${
-                  product.stockQty > 0
-                    ? product.stockQty <= 5
+                  activeStockQty > 0
+                    ? activeStockQty <= 5
                       ? 'bg-amber-100 text-amber-900'
                       : 'bg-emerald-50 text-emerald-800'
                     : 'bg-red-100 text-red-800'
                 }`}
               >
-                {product.stockQty > 0
-                  ? product.stockQty <= 5
-                    ? `Only ${product.stockQty} left`
+                {activeStockQty > 0
+                  ? activeStockQty <= 5
+                    ? `Only ${activeStockQty} left`
                     : 'In stock · Ready to ship'
                   : 'Out of stock'}
               </span>
@@ -234,9 +205,52 @@ export function ProductDetailClient({
               {product.description}
             </p>
 
+            {/* ml / Litre Sub-Variants */}
+            {sizeVariants.length > 0 && (
+              <div className="mt-5">
+                <p className="mb-2 text-xs font-bold tracking-widest text-neutral-600 uppercase">
+                  Select Size (ml / Litre)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {sizeVariants.map((sv) => {
+                    const isSelected = activeVariant?.id === sv.id
+                    function handleBuyNow() {
+    updateBag(product, qty, activeVariant)
+    router.push('/checkout')
+  }
+
+  return (
+                      <button
+                        key={sv.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedVariantId(sv.id)
+                          setQty(1)
+                        }}
+                        className={`min-w-[104px] border px-3.5 py-2 text-left transition-colors ${
+                          isSelected
+                            ? 'border-brand bg-brand text-white'
+                            : 'border-slate-300 bg-white text-ink hover:border-brand'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold">{sv.sizeLabel}</span>
+                        <span
+                          className={`mt-0.5 block text-xs ${
+                            isSelected ? 'text-blue-100' : 'text-neutral-600'
+                          }`}
+                        >
+                          {money(sv.price)}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Pack / Variant Switcher */}
             {variants.length > 1 && (
-              <div className="mt-6">
+              <div className="mt-5">
                 <p className="mb-2 text-xs font-bold tracking-widest text-neutral-600 uppercase">
                   Select Pack Size
                 </p>
@@ -246,7 +260,12 @@ export function ProductDetailClient({
                     const label = variant.packCount
                       ? `${variant.packCount === 2 ? 'Duo' : 'Trio'} (${variant.packCount}×)`
                       : 'Single (1×)'
-                    return (
+                    function handleBuyNow() {
+    updateBag(product, qty, activeVariant)
+    router.push('/checkout')
+  }
+
+  return (
                       <Link
                         key={variant.id}
                         href={`/products/${variant.slug}`}
@@ -267,56 +286,6 @@ export function ProductDetailClient({
                       </Link>
                     )
                   })}
-                </div>
-              </div>
-            )}
-
-            {/* Cut & Gloss Performance Bars */}
-            {(product.cutLevel != null || product.glossLevel != null) && (
-              <div className="mt-6 space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold tracking-wider text-ink uppercase">
-                    Correction Performance
-                  </span>
-                  <span className="text-xs font-semibold text-brand">{stageLabel}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  {product.cutLevel != null && (
-                    <div>
-                      <div className="mb-1.5 flex justify-between text-xs font-semibold">
-                        <span>Cut Power</span>
-                        <span>{product.cutLevel}/10</span>
-                      </div>
-                      <div className="grid grid-cols-10 gap-0.5">
-                        {Array.from({ length: 10 }, (_, idx) => (
-                          <span
-                            key={idx}
-                            className={`h-2 ${
-                              idx < product.cutLevel! ? 'bg-brand' : 'bg-slate-200'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {product.glossLevel != null && (
-                    <div>
-                      <div className="mb-1.5 flex justify-between text-xs font-semibold">
-                        <span>Gloss Clarity</span>
-                        <span>{product.glossLevel}/10</span>
-                      </div>
-                      <div className="grid grid-cols-10 gap-0.5">
-                        {Array.from({ length: 10 }, (_, idx) => (
-                          <span
-                            key={idx}
-                            className={`h-2 ${
-                              idx < product.glossLevel! ? 'bg-ink' : 'bg-slate-200'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
             )}
@@ -357,7 +326,7 @@ export function ProductDetailClient({
                   <button
                     type="button"
                     aria-label="Increase quantity"
-                    onClick={() => setQty((q) => Math.min(Math.max(1, product.stockQty), q + 1))}
+                    onClick={() => setQty((q) => Math.min(Math.max(1, activeStockQty), q + 1))}
                     className={ICON_BTN}
                   >
                     <Icon name="plus" size={16} />
@@ -366,16 +335,16 @@ export function ProductDetailClient({
 
                 <button
                   type="button"
-                  disabled={product.stockQty <= 0}
+                  disabled={activeStockQty <= 0}
                   onClick={() => {
-                    updateBag(product, qty)
+                    updateBag(product, qty, activeVariant)
                     setPanel('bag')
                   }}
                   className={`${DARK_BTN} flex-1`}
                 >
-                  {product.stockQty > 0 ? (
+                  {activeStockQty > 0 ? (
                     <>
-                      Add to bag · {money(lineTotal)} <Icon name="arrow" size={17} />
+                      Add to Bag <Icon name="arrow" size={17} />
                     </>
                   ) : (
                     'Out of stock'
@@ -383,13 +352,13 @@ export function ProductDetailClient({
                 </button>
               </div>
 
-              {product.stockQty > 0 && (
+              {activeStockQty > 0 && (
                 <button
                   type="button"
                   onClick={handleBuyNow}
                   className="flex min-h-12 w-full items-center justify-center gap-2 border border-brand bg-brand text-sm font-semibold text-white transition-colors hover:bg-navy"
                 >
-                  <Icon name="shield" size={16} /> Buy Now — Guest or Account Checkout
+                  <Icon name="shield" size={16} /> Buy Now
                 </button>
               )}
             </div>
@@ -429,19 +398,15 @@ export function ProductDetailClient({
                   </div>
                   <div className="border border-slate-200 bg-[#f8fafc] p-3">
                     <dt className="text-xs text-neutral-500 uppercase">Volume / Pack</dt>
-                    <dd className="font-semibold">{product.volumeLabel}</dd>
-                  </div>
-                  <div className="border border-slate-200 bg-[#f8fafc] p-3 sm:col-span-2">
-                    <dt className="text-xs text-neutral-500 uppercase">Recommended Pad</dt>
-                    <dd className="font-semibold">{padGuidance}</dd>
+                    <dd className="font-semibold">{activeVolumeLabel}</dd>
                   </div>
                   <div className="border border-slate-200 bg-[#f8fafc] p-3">
-                    <dt className="text-xs text-neutral-500 uppercase">Correction Stage</dt>
-                    <dd className="font-semibold">{stageLabel}</dd>
+                    <dt className="text-xs text-neutral-500 uppercase">Category</dt>
+                    <dd className="font-semibold">{product.categoryName}</dd>
                   </div>
                   <div className="border border-slate-200 bg-[#f8fafc] p-3">
                     <dt className="text-xs text-neutral-500 uppercase">SKU</dt>
-                    <dd className="font-mono text-xs font-semibold">{product.sku}</dd>
+                    <dd className="font-mono text-xs font-semibold">{activeSku}</dd>
                   </div>
                 </dl>
               )}
@@ -498,12 +463,17 @@ export function ProductDetailClient({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:gap-5">
               {related.map((item) => {
                 const itemSaved = savedIds.includes(item.id)
-                return (
+                function handleBuyNow() {
+    updateBag(product, qty, activeVariant)
+    router.push('/checkout')
+  }
+
+  return (
                   <article key={item.id} className="flex min-w-0 flex-col">
                     <div className="relative">
                       <Link
                         href={`/products/${item.slug}`}
-                        className="block overflow-hidden border border-transparent bg-[#f3f4f6] transition-colors duration-200 hover:border-slate-300"
+                        className="block overflow-hidden border border-slate-200 bg-white transition-colors duration-200 hover:border-brand"
                       >
                         <ProductPhoto
                           product={item}
@@ -560,30 +530,29 @@ export function ProductDetailClient({
         )}
       </div>
 
-      {/* Mobile Sticky Bottom Add-to-Bag Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur md:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-neutral-600">{product.brandName}</p>
-            <p className="font-display text-base font-bold text-ink">{money(lineTotal)}</p>
-          </div>
+      {/* Mobile Sticky Bottom Add-to-Bag & Buy Now Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 py-2.5 md:hidden">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={product.stockQty <= 0}
+            disabled={activeStockQty <= 0}
             onClick={() => {
-              updateBag(product, qty)
+              updateBag(product, qty, activeVariant)
               setPanel('bag')
             }}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 bg-ink px-4 text-sm font-semibold text-white hover:bg-brand disabled:opacity-50"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 border border-ink bg-white px-3 text-sm font-semibold text-ink hover:bg-neutral-100 disabled:opacity-50"
           >
-            {product.stockQty > 0 ? (
-              <>
-                Add to Bag ({qty}) <Icon name="arrow" size={16} />
-              </>
-            ) : (
-              'Out of Stock'
-            )}
+            {activeStockQty > 0 ? 'Add to Bag' : 'Out of Stock'}
           </button>
+          {activeStockQty > 0 && (
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-brand px-3 text-sm font-semibold text-white hover:bg-navy"
+            >
+              Buy Now <Icon name="arrow" size={15} />
+            </button>
+          )}
         </div>
       </div>
     </SiteShell>

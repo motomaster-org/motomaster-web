@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { Category, Product, StoreSettings, User } from '@/types/store'
+import type { Category, Product, ProductSizeVariant, StoreSettings, User } from '@/types/store'
 import { formatMoney } from '@/lib/format'
 
 export type StoreDrawerPanel =
@@ -24,15 +24,56 @@ export type StoreDrawerPanel =
   | 'terms'
   | Product
 
+export interface ResolvedBagLine {
+  key: string
+  product: Product
+  variant: ProductSizeVariant | null
+  quantity: number
+  unitPrice: number
+  sku: string
+  sizeLabel: string
+}
+
+export function getBagEntryKey(productId: number, variantId?: string | null): string {
+  return variantId ? `${productId}::${variantId}` : String(productId)
+}
+
+export function resolveBagLines(
+  bag: Record<string, number>,
+  products: Product[]
+): ResolvedBagLine[] {
+  const byId = new Map(products.map((p) => [p.id, p]))
+  const lines: ResolvedBagLine[] = []
+  for (const [key, qty] of Object.entries(bag)) {
+    if (!Number.isInteger(qty) || qty <= 0) continue
+    const [pidStr, variantId] = key.split('::')
+    const product = byId.get(Number(pidStr))
+    if (!product) continue
+    const variant = variantId
+      ? product.sizeVariants?.find((v) => v.id === variantId) ?? null
+      : null
+    lines.push({
+      key,
+      product,
+      variant,
+      quantity: qty,
+      unitPrice: variant ? variant.price : product.price,
+      sku: variant?.sku || product.sku,
+      sizeLabel: variant?.sizeLabel || product.volumeLabel,
+    })
+  }
+  return lines
+}
+
 interface StoreContextValue {
   settings: StoreSettings
   setSettings: (settings: StoreSettings) => void
   categories: Category[]
   user: User | null
   setUser: (user: User | null) => void
-  bag: Record<number, number>
-  updateBag: (product: Product, delta: number) => void
-  setBagQuantity: (productId: number, quantity: number) => void
+  bag: Record<string, number>
+  updateBag: (product: Product, delta: number, variant?: ProductSizeVariant | null) => void
+  setBagQuantity: (keyOrProductId: number | string, quantity: number) => void
   clearBag: () => void
   savedIds: number[]
   toggleSaved: (product: Product) => Promise<void>
@@ -74,7 +115,7 @@ export function StoreProvider({
   }, [initialCategories])
 
   const [user, setUser] = useState<User | null>(initialUser)
-  const [bag, setBag] = useState<Record<number, number>>({})
+  const [bag, setBag] = useState<Record<string, number>>({})
   const [savedIds, setSavedIds] = useState<number[]>(initialWishlistIds)
 
   useEffect(() => {
@@ -95,12 +136,14 @@ export function StoreProvider({
       const rawBag = window.localStorage.getItem(BAG_STORAGE_KEY)
       if (rawBag) {
         const parsed = JSON.parse(rawBag) as Record<string, number>
-        const clean: Record<number, number> = {}
+        const clean: Record<string, number> = {}
         for (const [k, v] of Object.entries(parsed)) {
-          const id = Number(k)
+          const [pidStr, variantPart] = k.split('::')
+          const id = Number(pidStr)
           const qty = Number(v)
           if (Number.isInteger(id) && id > 0 && Number.isInteger(qty) && qty > 0) {
-            clean[id] = qty
+            const normalizedKey = variantPart ? `${id}::${variantPart}` : String(id)
+            clean[normalizedKey] = qty
           }
         }
         setBag(clean)
@@ -139,29 +182,40 @@ export function StoreProvider({
     }
   }, [savedIds, hydrated, user])
 
-  const updateBag = useCallback((product: Product, delta: number) => {
-    setBag((current) => {
-      const nextQty = Math.max(0, (current[product.id] || 0) + delta)
-      const next = { ...current }
-      if (nextQty === 0) {
-        delete next[product.id]
-      } else {
-        next[product.id] = Math.min(nextQty, Math.max(1, product.stockQty))
-      }
-      return next
-    })
-    setStatusMessage(
-      `${product.name} ${delta > 0 ? 'added to' : 'removed from'} your shopping bag.`
-    )
-  }, [])
+  const updateBag = useCallback(
+    (product: Product, delta: number, variant?: ProductSizeVariant | null) => {
+      const targetVariant =
+        variant !== undefined
+          ? variant
+          : product.sizeVariants && product.sizeVariants.length > 0
+            ? product.sizeVariants[0]
+            : null
+      const entryKey = getBagEntryKey(product.id, targetVariant?.id)
+      const stockLimit = Math.max(1, targetVariant ? targetVariant.stockQty : product.stockQty)
+      setBag((current) => {
+        const nextQty = Math.max(0, (current[entryKey] || 0) + delta)
+        const next = { ...current }
+        if (nextQty === 0) {
+          delete next[entryKey]
+        } else {
+          next[entryKey] = Math.min(nextQty, stockLimit)
+        }
+        return next
+      })
+      const label = targetVariant ? `${product.name} (${targetVariant.sizeLabel})` : product.name
+      setStatusMessage(`${label} ${delta > 0 ? 'added to' : 'removed from'} your shopping bag.`)
+    },
+    []
+  )
 
-  const setBagQuantity = useCallback((productId: number, quantity: number) => {
+  const setBagQuantity = useCallback((keyOrProductId: number | string, quantity: number) => {
+    const key = String(keyOrProductId)
     setBag((current) => {
       const next = { ...current }
       if (quantity <= 0) {
-        delete next[productId]
+        delete next[key]
       } else {
-        next[productId] = quantity
+        next[key] = quantity
       }
       return next
     })
