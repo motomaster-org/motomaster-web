@@ -215,16 +215,50 @@ function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 }
 
-export async function sendOrderConfirmationEmail(order: Order, settings: StoreSettings): Promise<void> {
-  const trackUrl = `${siteUrl()}/orders/track?token=${encodeURIComponent(order.trackingToken)}`
-  const symbol = order.currencyCode === 'USD' ? '$' : '₹'
-  const itemsRows = order.items
+function resolveAdminNotificationEmails(settings: StoreSettings): string[] {
+  const configured = (
+    process.env.ADMIN_NOTIFICATION_EMAIL ||
+    process.env.BREVO_ADMIN_EMAIL ||
+    ''
+  )
+    .split(',')
+    .map((e) => e.trim())
+    .filter((e) => e.includes('@'))
+
+  const support = settings.supportEmail?.trim()
+  const validSupport =
+    support && support.includes('@') && support.toLowerCase() !== 'orders@motomaster.in'
+      ? [support]
+      : []
+
+  const senderFallback = process.env.BREVO_SENDER_EMAIL?.trim()
+  const candidates =
+    configured.length > 0 || validSupport.length > 0
+      ? [...configured, ...validSupport]
+      : senderFallback && senderFallback.includes('@')
+        ? [senderFallback]
+        : []
+
+  const seen = new Set<string>()
+  const unique: string[] = []
+  for (const email of candidates) {
+    const key = email.toLowerCase()
+    if (!seen.has(key)) {
+      seen.add(key)
+      unique.push(email)
+    }
+  }
+  return unique
+}
+
+function buildOrderItemsHtml(order: Order, symbol: string): string {
+  return order.items
     .map(
       (item) => `
       <tr>
         <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;font-size:14px;">
           <strong>${escapeHtml(item.brandName)} ${escapeHtml(item.productName)}</strong><br/>
-          <span style="color:#525252;">Qty: ${item.quantity} × ${formatMoney(item.unitPrice, order.currencyCode, symbol)}</span>
+          <span style="color:#525252;">SKU: ${escapeHtml(item.sku)} · Qty: ${item.quantity} × ${formatMoney(item.unitPrice, order.currencyCode, symbol)}</span>
         </td>
         <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:700;font-size:14px;">
           ${formatMoney(item.lineTotal, order.currencyCode, symbol)}
@@ -232,6 +266,65 @@ export async function sendOrderConfirmationEmail(order: Order, settings: StoreSe
       </tr>`
     )
     .join('')
+}
+
+export async function sendAdminNewOrderEmail(
+  order: Order,
+  settings: StoreSettings
+): Promise<void> {
+  const adminEmails = resolveAdminNotificationEmails(settings)
+  if (adminEmails.length === 0) return
+
+  const symbol = order.currencyCode === 'USD' ? '$' : '₹'
+  const itemsRows = buildOrderItemsHtml(order, symbol)
+  const adminUrl = `${siteUrl()}/admin`
+
+  const html = `
+  <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#121212;background:#ffffff;border:1px solid #e5e7eb;">
+    <div style="background:#101b2a;color:#ffffff;padding:24px 28px;">
+      <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6dfff;">${escapeHtml(settings.storeName)} · Admin Alert</p>
+      <h1 style="margin:0;font-size:22px;">New Paid Order — ${escapeHtml(order.orderNumber)}</h1>
+    </div>
+    <div style="padding:28px;">
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">
+        A new order has been paid and confirmed (${order.checkoutType === 'account' ? 'Registered Customer' : 'Guest Checkout'}).
+      </p>
+      <div style="background:#f8fafc;padding:14px 16px;border:1px solid #e2e8f0;margin-bottom:18px;font-size:14px;line-height:1.6;">
+        <strong>Customer:</strong> ${escapeHtml(order.customerName)}<br/>
+        <strong>Email:</strong> ${escapeHtml(order.customerEmail)}<br/>
+        <strong>Phone:</strong> ${escapeHtml(order.customerPhone)}<br/>
+        ${order.razorpayPaymentId ? `<strong>Payment ID:</strong> ${escapeHtml(order.razorpayPaymentId)}<br/>` : ''}
+        <strong>Shipping To:</strong> ${escapeHtml(order.shippingLine1)}${order.shippingLine2 ? ', ' + escapeHtml(order.shippingLine2) : ''}, ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingState)} ${escapeHtml(order.shippingPostalCode)}, ${escapeHtml(order.shippingCountry)}
+        ${order.orderNotes ? `<br/><strong>Order Notes:</strong> ${escapeHtml(order.orderNotes)}` : ''}
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:18px;">${itemsRows}</table>
+      <div style="background:#f8fafc;padding:14px 16px;border:1px solid #e2e8f0;margin-bottom:22px;">
+        <p style="margin:0 0 4px;font-size:14px;">Subtotal: <strong>${formatMoney(order.subtotal, order.currencyCode, symbol)}</strong></p>
+        <p style="margin:0 0 4px;font-size:14px;">Shipping: <strong>${order.shippingFee === 0 ? 'Complimentary' : formatMoney(order.shippingFee, order.currencyCode, symbol)}</strong></p>
+        <p style="margin:0;font-size:16px;">Total Paid: <strong>${formatMoney(order.totalAmount, order.currencyCode, symbol)}</strong></p>
+      </div>
+      <a href="${adminUrl}" style="display:inline-block;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Manage Order in Admin</a>
+    </div>
+  </div>`
+
+  await Promise.allSettled(
+    adminEmails.map((adminEmail) =>
+      sendViaBrevo({
+        toEmail: adminEmail,
+        toName: `${settings.storeName} Admin`,
+        subject: `New Order ${order.orderNumber} (${formatMoney(order.totalAmount, order.currencyCode, symbol)}) — ${order.customerName}`,
+        htmlContent: html,
+        templateType: 'admin_new_order',
+        orderId: order.id,
+      })
+    )
+  )
+}
+
+export async function sendOrderConfirmationEmail(order: Order, settings: StoreSettings): Promise<void> {
+  const trackUrl = `${siteUrl()}/orders/track?token=${encodeURIComponent(order.trackingToken)}`
+  const symbol = order.currencyCode === 'USD' ? '$' : '₹'
+  const itemsRows = buildOrderItemsHtml(order, symbol)
 
   const html = `
   <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#121212;background:#ffffff;border:1px solid #e5e7eb;">
@@ -257,14 +350,17 @@ export async function sendOrderConfirmationEmail(order: Order, settings: StoreSe
     </div>
   </div>`
 
-  await sendViaBrevo({
-    toEmail: order.customerEmail,
-    toName: order.customerName,
-    subject: `Order Confirmed (${order.orderNumber}) — ${settings.storeName}`,
-    htmlContent: html,
-    templateType: 'order_confirmation',
-    orderId: order.id,
-  })
+  await Promise.allSettled([
+    sendViaBrevo({
+      toEmail: order.customerEmail,
+      toName: order.customerName,
+      subject: `Order Confirmed (${order.orderNumber}) — ${settings.storeName}`,
+      htmlContent: html,
+      templateType: 'order_confirmation',
+      orderId: order.id,
+    }),
+    sendAdminNewOrderEmail(order, settings),
+  ])
 }
 
 export async function sendOrderStatusEmail(
@@ -273,27 +369,70 @@ export async function sendOrderStatusEmail(
 ): Promise<BrevoSendResult> {
   const trackUrl = `${siteUrl()}/orders/track?token=${encodeURIComponent(order.trackingToken)}`
   const trackingDetails = order.trackingNumber
-    ? `<p style="margin:12px 0;font-size:14px;">Carrier: <strong>${escapeHtml(order.trackingCarrier || 'Courier')}</strong> · Tracking ID: <strong>${escapeHtml(order.trackingNumber)}</strong></p>`
+    ? `<div style="margin:14px 0;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;font-size:14px;">
+         Carrier: <strong>${escapeHtml(order.trackingCarrier || 'Courier')}</strong><br/>
+         Tracking ID: <strong>${escapeHtml(order.trackingNumber)}</strong>
+       </div>`
     : ''
 
+  const statusMeta: Record<Order['orderStatus'], { heading: string; subject: string; message: string; cta: string }> = {
+    pending_payment: {
+      heading: 'Awaiting Payment Confirmation',
+      subject: `Order ${order.orderNumber} — Pending Payment`,
+      message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> is awaiting payment confirmation.`,
+      cta: 'View Order Status',
+    },
+    confirmed: {
+      heading: 'Order Confirmed',
+      subject: `Order ${order.orderNumber} Confirmed — ${settings.storeName}`,
+      message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> is confirmed and queued for packing.`,
+      cta: 'View Live Order Status',
+    },
+    processing: {
+      heading: 'Order Being Prepared',
+      subject: `Order ${order.orderNumber} is Being Packed — ${settings.storeName}`,
+      message: `Our team is currently packing your detailing items for order <strong>${escapeHtml(order.orderNumber)}</strong>.`,
+      cta: 'Track Order Progress',
+    },
+    shipped: {
+      heading: 'Your Order Has Shipped!',
+      subject: `Shipped: Order ${order.orderNumber} is on the way — ${settings.storeName}`,
+      message: `Great news! Your order <strong>${escapeHtml(order.orderNumber)}</strong> has been dispatched and is on its way to ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingState)}.`,
+      cta: 'Track Shipment',
+    },
+    delivered: {
+      heading: 'Order Delivered!',
+      subject: `Delivered: Order ${order.orderNumber} — ${settings.storeName}`,
+      message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> has been delivered. Thank you for choosing ${escapeHtml(settings.storeName)}!`,
+      cta: 'View Order Receipt',
+    },
+    cancelled: {
+      heading: 'Order Cancelled',
+      subject: `Order ${order.orderNumber} Cancelled — ${settings.storeName}`,
+      message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> has been cancelled. If you have questions, reply to this email or contact support.`,
+      cta: 'View Order Details',
+    },
+  }
+
+  const meta = statusMeta[order.orderStatus]
   const html = `
   <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#121212;background:#ffffff;border:1px solid #e5e7eb;">
     <div style="background:#101b2a;color:#ffffff;padding:24px 28px;">
       <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6dfff;">${escapeHtml(settings.storeName)}</p>
-      <h1 style="margin:0;font-size:22px;">Order Update: ${escapeHtml(order.orderStatus.replace('_', ' ').toUpperCase())}</h1>
+      <h1 style="margin:0;font-size:22px;">${meta.heading}</h1>
     </div>
     <div style="padding:28px;">
       <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(order.customerName)},</p>
-      <p style="margin:0 0 14px;font-size:15px;">Your order <strong>${escapeHtml(order.orderNumber)}</strong> status has been updated to <strong>${escapeHtml(order.orderStatus.replace('_', ' '))}</strong>.</p>
+      <p style="margin:0 0 14px;font-size:15px;line-height:1.5;">${meta.message}</p>
       ${trackingDetails}
-      <a href="${trackUrl}" style="display:inline-block;margin-top:12px;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">View Live Order Status</a>
+      <a href="${trackUrl}" style="display:inline-block;margin-top:12px;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">${meta.cta}</a>
     </div>
   </div>`
 
   return sendViaBrevo({
     toEmail: order.customerEmail,
     toName: order.customerName,
-    subject: `Order ${order.orderNumber} is now ${order.orderStatus.replace('_', ' ')}`,
+    subject: meta.subject,
     htmlContent: html,
     templateType: `order_status_${order.orderStatus}`,
     orderId: order.id,
@@ -362,10 +501,9 @@ export async function sendBrevoTestEmail(
       <p style="margin:0 0 14px;font-size:15px;line-height:1.5;">
         This test email confirms your Brevo API key and verified sender are working cleanly for <strong>${escapeHtml(settings.storeName)}</strong>.
       </p>
-      <p style="margin:0 0 18px;font-size:13px;color:#525252;">
+      <p style="margin:0;font-size:13px;color:#525252;">
         Order confirmations, shipping updates, customer welcome messages, and newsletter subscriptions will deliver through this configuration.
       </p>
-      <a href="${siteUrl()}/admin" style="display:inline-block;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Open Admin Console</a>
     </div>
   </div>`
 
