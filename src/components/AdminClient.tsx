@@ -123,6 +123,20 @@ function emptyProductForm(brands: Brand[], categories: Category[]): ProductFormS
   }
 }
 
+const MAX_PRODUCT_IMAGES = 4
+
+function getProductImageList(
+  form: Pick<ProductFormState, 'primaryImageUrl' | 'galleryUrls'>
+): string[] {
+  return Array.from(
+    new Set(
+      [form.primaryImageUrl, ...form.galleryUrls]
+        .map((u) => u.trim())
+        .filter(Boolean)
+    )
+  ).slice(0, MAX_PRODUCT_IMAGES)
+}
+
 function toProductForm(p: Product): ProductFormState {
   return {
     id: p.id,
@@ -140,7 +154,9 @@ function toProductForm(p: Product): ProductFormState {
     description: p.description,
     howToUse: p.howToUse,
     primaryImageUrl: p.primaryImageUrl,
-    galleryUrls: p.galleryUrls.length > 0 ? p.galleryUrls : [p.primaryImageUrl],
+    galleryUrls: Array.from(
+      new Set([p.primaryImageUrl, ...p.galleryUrls].map((u) => u.trim()).filter(Boolean))
+    ).slice(0, MAX_PRODUCT_IMAGES),
     stockQty: String(p.stockQty),
     isNewArrival: p.isNewArrival,
     isBestSeller: p.isBestSeller,
@@ -179,7 +195,9 @@ function ImageDropzone({
     e.stopPropagation()
     setDragging(false)
     if (disabled) return
-    const dropped = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'))
+    const dropped = Array.from(e.dataTransfer.files).filter(
+      (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(f.name)
+    )
     if (dropped.length > 0) {
       onFiles(multiple ? dropped : [dropped[0]])
     }
@@ -476,6 +494,22 @@ export function AdminClient({
     }
   }
 
+  function appendProductImageUrl(url: string) {
+    setEditingProduct((prev) => {
+      if (!prev) return null
+      const current = getProductImageList(prev)
+      if (current.length >= MAX_PRODUCT_IMAGES || current.includes(url)) {
+        return prev
+      }
+      const nextList = [...current, url].slice(0, MAX_PRODUCT_IMAGES)
+      return {
+        ...prev,
+        primaryImageUrl: nextList[0] || url,
+        galleryUrls: nextList,
+      }
+    })
+  }
+
   async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault()
     if (!editingProduct) return
@@ -498,14 +532,8 @@ export function AdminClient({
       glossLevel: editingProduct.glossLevel !== '' ? Number(editingProduct.glossLevel) : null,
       description: editingProduct.description,
       howToUse: editingProduct.howToUse,
-      primaryImageUrl: editingProduct.primaryImageUrl,
-      galleryUrls: Array.from(
-        new Set(
-          [editingProduct.primaryImageUrl, ...editingProduct.galleryUrls].filter((u) =>
-            Boolean(u.trim())
-          )
-        )
-      ),
+      primaryImageUrl: editingProduct.primaryImageUrl.trim(),
+      galleryUrls: getProductImageList(editingProduct),
       stockQty: Number(editingProduct.stockQty),
       isNewArrival: editingProduct.isNewArrival,
       isBestSeller: editingProduct.isBestSeller,
@@ -673,7 +701,20 @@ export function AdminClient({
       const res = await fetch('/api/admin/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings),
+        body: JSON.stringify({
+          storeName: settings.storeName,
+          tagline: settings.tagline,
+          currencyCode: settings.currencyCode,
+          currencySymbol: settings.currencySymbol,
+          freeShippingThreshold: settings.freeShippingThreshold,
+          shippingFee: settings.shippingFee,
+          announcementText: settings.announcementText,
+          headerBadgeText: settings.headerBadgeText,
+          supportEmail: settings.supportEmail,
+          dispatchHours: settings.dispatchHours,
+          footerBadgeText: settings.footerBadgeText,
+          aboutText: settings.aboutText,
+        }),
       })
       const data = (await res.json()) as { settings?: StoreSettings; error?: string }
       if (!res.ok || !data.settings) {
@@ -1151,7 +1192,7 @@ export function AdminClient({
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-col">
         {/* Mobile & Tablet Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white lg:hidden">
           <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <button
@@ -3848,139 +3889,291 @@ export function AdminClient({
                 </label>
               </div>
 
-              {/* Cloudinary Drag & Drop Upload + Gallery + Live Preview */}
-              <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
-                <ImageDropzone
-                  label="Drag & drop product image(s) here"
-                  hint="Drop one or multiple photos to upload to Cloudinary"
-                  multiple
-                  disabled={uploadingImage}
-                  onFiles={(files) => {
-                    void (async () => {
-                      for (let i = 0; i < files.length; i++) {
-                        const file = files[i]
-                        await handleCloudinaryUpload(file, 'motomaster/products', (url) => {
-                          setEditingProduct((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  primaryImageUrl: i === 0 ? url : prev.primaryImageUrl || url,
-                                  galleryUrls: prev.galleryUrls.includes(url)
-                                    ? prev.galleryUrls
-                                    : [url, ...prev.galleryUrls],
-                                }
-                              : null
+              {/* Cloudinary Drag & Drop Upload + 4-Slot Gallery + Live Preview */}
+              {(() => {
+                const productImages = getProductImageList(editingProduct)
+                const remainingSlots = MAX_PRODUCT_IMAGES - productImages.length
+                return (
+                  <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                          Product Images ({productImages.length} / {MAX_PRODUCT_IMAGES})
+                        </p>
+                        <p className="text-[11px] text-neutral-500">
+                          Upload up to 4 photos. Image 1 is the Primary cover; all photos appear in
+                          the product gallery.
+                        </p>
+                      </div>
+                      <span className="border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
+                        {remainingSlots === 0
+                          ? '4 / 4 slots filled'
+                          : `${remainingSlots} slot${remainingSlots === 1 ? '' : 's'} left`}
+                      </span>
+                    </div>
+
+                    <ImageDropzone
+                      label={
+                        remainingSlots > 0
+                          ? `Drag & drop product image(s) (${productImages.length}/${MAX_PRODUCT_IMAGES})`
+                          : '4 of 4 product images added'
+                      }
+                      hint="Drop 1 to 4 photos at once to auto-fill empty slots via Cloudinary"
+                      multiple
+                      disabled={uploadingImage || remainingSlots <= 0}
+                      onFiles={(files) => {
+                        if (remainingSlots <= 0) {
+                          fail(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`)
+                          return
+                        }
+                        const allowed = files.slice(0, remainingSlots)
+                        if (files.length > allowed.length) {
+                          notify(
+                            `Uploading first ${allowed.length} file(s) — maximum ${MAX_PRODUCT_IMAGES} images per product.`
                           )
-                        })
-                      }
-                    })()
-                  }}
-                />
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <Photo
-                    src={editingProduct.primaryImageUrl}
-                    alt="Preview"
-                    className="size-16 shrink-0 border border-slate-200 bg-white object-contain p-1.5"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <span className="block text-xs font-semibold">
-                      Primary Image URL (Cloudinary / URL) *
-                    </span>
-                    <input
-                      required
-                      value={editingProduct.primaryImageUrl}
-                      onChange={(e) =>
-                        setEditingProduct({ ...editingProduct, primaryImageUrl: e.target.value })
-                      }
-                      placeholder="https://res.cloudinary.com/... or /assets/..."
-                      className="min-h-10 w-full border border-slate-300 bg-white px-3 font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-200 pt-2">
-                  <p className="mb-1.5 text-xs font-semibold text-neutral-600">
-                    Additional Gallery URLs ({editingProduct.galleryUrls.length})
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      value={newGalleryUrl}
-                      onChange={(e) => setNewGalleryUrl(e.target.value)}
-                      placeholder="Add extra gallery image URL..."
-                      className="min-h-9 flex-1 border border-slate-300 bg-white px-2.5 font-mono text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const url = newGalleryUrl.trim()
-                        if (!url) return
-                        setEditingProduct({
-                          ...editingProduct,
-                          galleryUrls: editingProduct.galleryUrls.includes(url)
-                            ? editingProduct.galleryUrls
-                            : [...editingProduct.galleryUrls, url],
-                        })
-                        setNewGalleryUrl('')
+                        }
+                        void (async () => {
+                          for (let i = 0; i < allowed.length; i++) {
+                            const file = allowed[i]
+                            await handleCloudinaryUpload(
+                              file,
+                              'motomaster/products',
+                              appendProductImageUrl
+                            )
+                          }
+                        })()
                       }}
-                      className="bg-ink px-3 text-xs font-bold text-white hover:bg-brand"
-                    >
-                      Add
-                    </button>
-                  </div>
-                  {editingProduct.galleryUrls.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {editingProduct.galleryUrls.map((url) => {
-                        const isPrimary = editingProduct.primaryImageUrl === url
+                    />
+
+                    {/* 4 Interactive Image Slots */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {Array.from({ length: MAX_PRODUCT_IMAGES }, (_, slotIndex) => {
+                        const slotUrl = productImages[slotIndex] || ''
+                        const isPrimary = slotIndex === 0 && Boolean(slotUrl)
                         return (
                           <div
-                            key={url}
-                            className={`flex items-center gap-1.5 border bg-white p-1 pr-2 text-[11px] ${
-                              isPrimary ? 'border-brand ring-1 ring-brand' : 'border-slate-300'
+                            key={slotIndex}
+                            className={`flex flex-col border bg-white p-2 ${
+                              isPrimary ? 'border-brand ring-1 ring-brand' : 'border-slate-200'
                             }`}
                           >
-                            <Photo src={url} alt="" className="size-7 object-contain" />
-                            {isPrimary ? (
-                              <span className="bg-brand px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                Primary
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setEditingProduct({
-                                    ...editingProduct,
-                                    primaryImageUrl: url,
-                                  })
-                                }
-                                className="font-semibold text-brand hover:underline"
+                            <div className="mb-1.5 flex items-center justify-between gap-1">
+                              <span
+                                className={`px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  isPrimary
+                                    ? 'bg-brand text-white'
+                                    : 'bg-slate-100 text-neutral-700'
+                                }`}
                               >
-                                Set Primary
-                              </button>
+                                {slotIndex === 0 ? 'Image 1 · Primary' : `Image ${slotIndex + 1}`}
+                              </span>
+                            </div>
+
+                            {slotUrl ? (
+                              <>
+                                <div className="relative aspect-square w-full overflow-hidden border border-slate-100 bg-[#f3f4f6] p-1">
+                                  <Photo
+                                    src={slotUrl}
+                                    alt={`Product image ${slotIndex + 1}`}
+                                    className="size-full object-contain"
+                                  />
+                                </div>
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                                  {!isPrimary && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const reordered = [
+                                          slotUrl,
+                                          ...productImages.filter((u) => u !== slotUrl),
+                                        ].slice(0, MAX_PRODUCT_IMAGES)
+                                        setEditingProduct({
+                                          ...editingProduct,
+                                          primaryImageUrl: slotUrl,
+                                          galleryUrls: reordered,
+                                        })
+                                      }}
+                                      className="font-semibold text-brand hover:underline"
+                                    >
+                                      Set Primary
+                                    </button>
+                                  )}
+                                  <label className="cursor-pointer font-semibold text-neutral-700 hover:text-brand hover:underline">
+                                    Replace
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={uploadingImage}
+                                      className="sr-only"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0]
+                                        e.target.value = ''
+                                        if (!file) return
+                                        void handleCloudinaryUpload(
+                                          file,
+                                          'motomaster/products',
+                                          (newUrl) => {
+                                            setEditingProduct((prev) => {
+                                              if (!prev) return null
+                                              const current = getProductImageList(prev)
+                                              const updated = current.filter((u) => u !== newUrl)
+                                              const targetIdx = Math.min(slotIndex, updated.length)
+                                              if (slotUrl && current[slotIndex] === slotUrl) {
+                                                const oldPos = updated.indexOf(slotUrl)
+                                                if (oldPos !== -1) updated.splice(oldPos, 1, newUrl)
+                                                else updated.splice(targetIdx, 0, newUrl)
+                                              } else {
+                                                updated.splice(targetIdx, 0, newUrl)
+                                              }
+                                              const finalList = updated.slice(0, MAX_PRODUCT_IMAGES)
+                                              return {
+                                                ...prev,
+                                                primaryImageUrl: finalList[0] || newUrl,
+                                                galleryUrls: finalList,
+                                              }
+                                            })
+                                          }
+                                        )
+                                      }}
+                                    />
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const remaining = productImages.filter((u) => u !== slotUrl)
+                                      setEditingProduct({
+                                        ...editingProduct,
+                                        primaryImageUrl: remaining[0] || '',
+                                        galleryUrls: remaining,
+                                      })
+                                    }}
+                                    className="font-bold text-red-600 hover:underline"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              <label
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                  e.preventDefault()
+                                  e.stopPropagation()
+                                  if (uploadingImage) return
+                                  const file = Array.from(e.dataTransfer.files).find((f) =>
+                                    f.type.startsWith('image/')
+                                  )
+                                  if (!file) return
+                                  void handleCloudinaryUpload(
+                                    file,
+                                    'motomaster/products',
+                                    appendProductImageUrl
+                                  )
+                                }}
+                                className={`flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-slate-300 bg-[#f8fafc] p-2 text-center transition-colors hover:border-brand hover:bg-blue-50/40 ${
+                                  uploadingImage ? 'pointer-events-none opacity-60' : ''
+                                }`}
+                              >
+                                <Icon name="plus" size={18} />
+                                <span className="text-[11px] font-semibold text-neutral-700">
+                                  Add Image {slotIndex + 1}
+                                </span>
+                                <span className="text-[10px] text-neutral-500">Drop or click</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={uploadingImage}
+                                  className="sr-only"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0]
+                                    e.target.value = ''
+                                    if (!file) return
+                                    void handleCloudinaryUpload(
+                                      file,
+                                      'motomaster/products',
+                                      appendProductImageUrl
+                                    )
+                                  }}
+                                />
+                              </label>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const remaining = editingProduct.galleryUrls.filter((u) => u !== url)
-                                setEditingProduct({
-                                  ...editingProduct,
-                                  primaryImageUrl: isPrimary
-                                    ? remaining[0] || ''
-                                    : editingProduct.primaryImageUrl,
-                                  galleryUrls: remaining,
-                                })
-                              }}
-                              className="font-bold text-red-600 hover:underline"
-                            >
-                              Remove
-                            </button>
                           </div>
                         )
                       })}
                     </div>
-                  )}
-                </div>
-              </div>
+
+                    <div className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2">
+                      <div className="min-w-0 space-y-1">
+                        <span className="block text-xs font-semibold">
+                          Primary Image URL (Image 1) *
+                        </span>
+                        <input
+                          required
+                          value={editingProduct.primaryImageUrl}
+                          onChange={(e) => {
+                            const nextPrimary = e.target.value
+                            const prevPrimary = editingProduct.primaryImageUrl.trim()
+                            const others = editingProduct.galleryUrls.filter(
+                              (u) => u && u !== prevPrimary && u !== nextPrimary.trim()
+                            )
+                            setEditingProduct({
+                              ...editingProduct,
+                              primaryImageUrl: nextPrimary,
+                              galleryUrls: [
+                                ...(nextPrimary.trim() ? [nextPrimary.trim()] : []),
+                                ...others,
+                              ].slice(0, MAX_PRODUCT_IMAGES),
+                            })
+                          }}
+                          placeholder="https://res.cloudinary.com/... or /assets/..."
+                          className="min-h-9 w-full border border-slate-300 bg-white px-2.5 font-mono text-xs"
+                        />
+                      </div>
+
+                      <div className="min-w-0 space-y-1">
+                        <span className="block text-xs font-semibold">
+                          Add Image URL (Images 2–4)
+                        </span>
+                        <div className="flex gap-2">
+                          <input
+                            value={newGalleryUrl}
+                            onChange={(e) => setNewGalleryUrl(e.target.value)}
+                            disabled={remainingSlots <= 0}
+                            placeholder={
+                              remainingSlots <= 0
+                                ? 'Maximum 4 images reached'
+                                : 'Paste extra Cloudinary / image URL...'
+                            }
+                            className="min-h-9 min-w-0 flex-1 border border-slate-300 bg-white px-2.5 font-mono text-xs disabled:bg-slate-100"
+                          />
+                          <button
+                            type="button"
+                            disabled={remainingSlots <= 0}
+                            onClick={() => {
+                              const url = newGalleryUrl.trim()
+                              if (!url || remainingSlots <= 0) return
+                              if (productImages.includes(url)) {
+                                setNewGalleryUrl('')
+                                return
+                              }
+                              const nextList = [...productImages, url].slice(0, MAX_PRODUCT_IMAGES)
+                              setEditingProduct({
+                                ...editingProduct,
+                                primaryImageUrl: nextList[0] || url,
+                                galleryUrls: nextList,
+                              })
+                              setNewGalleryUrl('')
+                            }}
+                            className="shrink-0 bg-ink px-3 text-xs font-bold text-white hover:bg-brand disabled:opacity-50"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
 
               <label className="block">
                 <span className="mb-1 block font-semibold">Description *</span>

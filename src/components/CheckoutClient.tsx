@@ -185,7 +185,7 @@ export function CheckoutClient({
             email: customerEmail,
             contact: customerPhone,
           },
-          theme: { color: '#254d79' },
+          theme: { color: '#2346ff' },
           handler: async (response: {
             razorpay_order_id: string
             razorpay_payment_id: string

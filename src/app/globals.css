@@ -4,7 +4,7 @@
   --font-sans: var(--font-barlow), Arial, sans-serif;
   --font-display: var(--font-chakra), Arial, sans-serif;
   --color-ink: #121212;
-  --color-brand: #254d79;
+  --color-brand: #2346ff;
   --color-navy: #101b2a;
   --animate-brand-slide: brand-slide 30s linear infinite;
   --animate-fade-up: fade-up 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
