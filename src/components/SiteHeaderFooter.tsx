@@ -199,7 +199,7 @@ export function SiteShell({
               />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{product.name}</span>
-                <span className="block text-sm text-neutral-600">
+                <span className="line-clamp-2 block text-sm text-neutral-600">
                   {product.brandName} · {product.subtitle}
                 </span>
               </span>
