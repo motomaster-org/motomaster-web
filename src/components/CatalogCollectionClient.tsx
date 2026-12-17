@@ -252,7 +252,9 @@ export function CatalogCollectionClient({
                         {product.name}
                       </Link>
                     </h2>
-                    <p className="text-sm leading-snug text-neutral-600">{product.subtitle}</p>
+                    <p className="line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600">
+                      {product.subtitle}
+                    </p>
                     <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                       <div>
                         <span className="text-sm font-bold sm:text-base">
