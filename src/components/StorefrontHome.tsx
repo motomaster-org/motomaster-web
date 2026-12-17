@@ -235,10 +235,33 @@ export function StorefrontHome({
     track.scrollBy({ left: direction * step, behavior: 'smooth' })
   }
 
-  const featuredProduct = useMemo(
-    () => products.find((p) => p.isFeatured) || products[0],
-    [products]
-  )
+  const heroFeaturedProducts = useMemo(() => {
+    const featured = products.filter((p) => p.isFeatured)
+    const rest = products.filter((p) => !p.isFeatured)
+    return [...featured, ...rest].slice(0, Math.max(6, featured.length))
+  }, [products])
+
+  const [featuredIndex, setFeaturedIndex] = useState(0)
+  const [featuredPaused, setFeaturedPaused] = useState(false)
+
+  useEffect(() => {
+    if (featuredIndex >= heroFeaturedProducts.length) {
+      setFeaturedIndex(0)
+    }
+  }, [featuredIndex, heroFeaturedProducts.length])
+
+  useEffect(() => {
+    if (featuredPaused || heroFeaturedProducts.length <= 1) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (reducedMotion.matches) return
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      setFeaturedIndex((idx) => (idx + 1) % heroFeaturedProducts.length)
+    }, 3600)
+    return () => window.clearInterval(timer)
+  }, [featuredPaused, heroFeaturedProducts.length])
+
+  const featuredProduct = heroFeaturedProducts[featuredIndex] || products[0]
 
   const arrivals = useMemo(() => {
     const flagged = products.filter((p) => p.isNewArrival)
@@ -325,7 +348,9 @@ export function StorefrontHome({
               {product.name}
             </Link>
           </h3>
-          <p className="text-sm leading-snug text-neutral-600">{product.subtitle}</p>
+          <p className="line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600">
+            {product.subtitle}
+          </p>
           <div className="mt-auto flex items-center justify-between gap-2 pt-3">
             <div>
               <span className="text-sm font-bold sm:text-base">{money(product.price)}</span>
@@ -404,26 +429,57 @@ export function StorefrontHome({
         </div>
 
         {featuredProduct && (
-          <button
-            type="button"
+          <div
+            onMouseEnter={() => setFeaturedPaused(true)}
+            onMouseLeave={() => setFeaturedPaused(false)}
+            onFocus={() => setFeaturedPaused(true)}
+            onBlur={() => setFeaturedPaused(false)}
             style={{ animationDelay: '240ms' }}
-            onClick={() => setPanel(featuredProduct)}
-            className="animate-fade-up absolute right-5 bottom-5 z-30 hidden min-h-[64px] items-center gap-3 bg-white p-1.5 pr-4 text-left text-ink transition-colors hover:bg-neutral-100 lg:flex"
+            className="animate-fade-up absolute right-5 bottom-5 z-30 hidden w-[320px] flex-col bg-white shadow-[0_8px_24px_rgba(16,27,42,0.22)] lg:flex"
           >
-            <ProductPhoto
-              product={featuredProduct}
-              className="size-[54px] bg-[#f2f3f5] p-1.5"
-            />
-            <span>
-              <span className="block text-xs font-semibold tracking-[.12em] text-brand uppercase">
-                Featured
+            <button
+              type="button"
+              onClick={() => setPanel(featuredProduct)}
+              className="flex min-h-[68px] w-full items-center gap-3 p-2 pr-4 text-left text-ink transition-colors hover:bg-neutral-100"
+            >
+              <span
+                key={featuredProduct.id}
+                className="animate-featured-swap flex min-w-0 flex-1 items-center gap-3"
+              >
+                <ProductPhoto
+                  product={featuredProduct}
+                  className="size-[54px] shrink-0 bg-[#f2f3f5] p-1.5"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2 text-xs font-semibold tracking-[.12em] text-brand uppercase">
+                    <span>Featured</span>
+                    <span className="text-[11px] font-bold text-ink">
+                      {money(featuredProduct.price)}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-sm font-semibold">
+                    {featuredProduct.brandName} {featuredProduct.name}
+                  </span>
+                </span>
               </span>
-              <span className="mt-0.5 block text-sm font-semibold">
-                {featuredProduct.brandName} {featuredProduct.name}
-              </span>
-            </span>
-            <Icon name="arrow" size={16} />
-          </button>
+              <Icon name="arrow" size={16} />
+            </button>
+            {heroFeaturedProducts.length > 1 && (
+              <div className="flex items-center gap-1 border-t border-slate-100 bg-[#f8fafc] px-2.5 py-1.5">
+                {heroFeaturedProducts.map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={`Show featured product ${idx + 1}: ${item.name}`}
+                    onClick={() => setFeaturedIndex(idx)}
+                    className={`h-1 flex-1 transition-all duration-300 ${
+                      idx === featuredIndex ? 'bg-brand' : 'bg-slate-300 hover:bg-slate-400'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </section>
 
@@ -567,7 +623,9 @@ export function StorefrontHome({
                       {product.name}
                     </Link>
                   </h3>
-                  <p className="text-sm leading-snug text-neutral-600">{product.subtitle}</p>
+                  <p className="line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600">
+            {product.subtitle}
+          </p>
                   <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                     <div>
                       <span className="text-sm font-bold sm:text-base">{money(product.price)}</span>

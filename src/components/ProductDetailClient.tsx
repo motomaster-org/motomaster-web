@@ -527,7 +527,9 @@ export function ProductDetailClient({
                           {item.name}
                         </Link>
                       </h3>
-                      <p className="text-sm leading-snug text-neutral-600">{item.subtitle}</p>
+                      <p className="line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600">
+                        {item.subtitle}
+                      </p>
                       <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                         <span className="text-sm font-bold sm:text-base">{money(item.price)}</span>
                         <button
