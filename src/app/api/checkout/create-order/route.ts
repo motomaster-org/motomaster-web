@@ -5,7 +5,7 @@ import {
   attachRazorpayOrderId,
   createOrderDraft,
 } from '@/lib/db/order-repo'
-import { createUserAddress } from '@/lib/db/user-repo'
+import { createUserAddress, getUserAddresses } from '@/lib/db/user-repo'
 import {
   createRazorpayOrder,
   getRazorpayPublicKey,
@@ -15,6 +15,7 @@ import {
 const checkoutSchema = z.object({
   checkoutMode: z.enum(['guest', 'account']).default('guest'),
   saveAddress: z.boolean().optional().default(false),
+  addressLabel: z.string().trim().max(40).optional(),
   customerName: z.string().trim().min(2, 'Full name is required.'),
   customerEmail: z.string().trim().email('Valid email address is required.'),
   customerPhone: z.string().trim().min(7, 'Valid phone number is required.'),
@@ -30,6 +31,7 @@ const checkoutSchema = z.object({
       z.object({
         productId: z.number().int().positive(),
         quantity: z.number().int().min(1).max(50),
+        variantId: z.string().trim().optional().nullable(),
       })
     )
     .min(1, 'Your shopping bag is empty.'),
@@ -68,19 +70,31 @@ export async function POST(req: Request) {
     })
 
     if (user && parsed.data.saveAddress) {
-      await createUserAddress({
-        userId: user.id,
-        label: 'Checkout Address',
-        fullName: parsed.data.customerName,
-        phone: parsed.data.customerPhone,
-        line1: parsed.data.shippingLine1,
-        line2: parsed.data.shippingLine2 ?? null,
-        city: parsed.data.shippingCity,
-        state: parsed.data.shippingState,
-        postalCode: parsed.data.shippingPostalCode,
-        country: parsed.data.shippingCountry,
-        isDefault: false,
-      })
+      const existingAddrs = await getUserAddresses(user.id)
+      const normLine1 = parsed.data.shippingLine1.trim().toLowerCase()
+      const normPin = parsed.data.shippingPostalCode.trim().toLowerCase()
+      const alreadySaved = existingAddrs.some(
+        (a) =>
+          a.line1.trim().toLowerCase() === normLine1 &&
+          a.postalCode.trim().toLowerCase() === normPin
+      )
+      if (!alreadySaved) {
+        await createUserAddress({
+          userId: user.id,
+          label:
+            parsed.data.addressLabel?.trim() ||
+            (existingAddrs.length === 0 ? 'Home' : 'Saved Address'),
+          fullName: parsed.data.customerName,
+          phone: parsed.data.customerPhone,
+          line1: parsed.data.shippingLine1,
+          line2: parsed.data.shippingLine2 ?? null,
+          city: parsed.data.shippingCity,
+          state: parsed.data.shippingState,
+          postalCode: parsed.data.shippingPostalCode,
+          country: parsed.data.shippingCountry,
+          isDefault: existingAddrs.length === 0,
+        })
+      }
     }
 
     if (razorpayEnabled) {

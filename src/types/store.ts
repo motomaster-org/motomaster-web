@@ -45,6 +45,15 @@ export interface Category {
   isActive: boolean
 }
 
+export interface ProductSizeVariant {
+  id: string
+  sizeLabel: string
+  price: number
+  compareAtPrice: number | null
+  sku: string
+  stockQty: number
+}
+
 export interface Product {
   id: number
   slug: string
@@ -61,6 +70,7 @@ export interface Product {
   compareAtPrice: number | null
   packCount: number | null
   volumeLabel: string
+  sizeVariants?: ProductSizeVariant[]
   cutLevel: number | null
   glossLevel: number | null
   description: string

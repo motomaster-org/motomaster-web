@@ -216,7 +216,7 @@ export function CatalogCollectionClient({
                     <Link
                       href={`/products/${product.slug}`}
                       aria-label={`View ${product.brandName} ${product.name} details`}
-                      className="block overflow-hidden border border-transparent bg-[#f3f4f6] transition-colors duration-200 hover:border-slate-300"
+                      className="block overflow-hidden border border-slate-200 bg-white transition-colors duration-200 hover:border-brand"
                     >
                       <ProductPhoto
                         product={product}

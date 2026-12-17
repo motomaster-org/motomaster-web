@@ -56,7 +56,7 @@ function CardImage({
 }) {
   const imageClass = 'aspect-square w-full'
   const wrapperClass =
-    'group block w-full overflow-hidden border border-transparent bg-[#f3f4f6] transition-colors duration-200 hover:border-slate-300 focus-visible:-outline-offset-2'
+    'group block w-full overflow-hidden border border-slate-200 bg-white transition-colors duration-200 hover:border-brand focus-visible:-outline-offset-2'
 
   if (href) {
     return (
@@ -265,7 +265,8 @@ export function StorefrontHome({
 
   const arrivals = useMemo(() => {
     const flagged = products.filter((p) => p.isNewArrival)
-    return (flagged.length >= 4 ? flagged : products).slice(0, 4)
+    const rest = products.filter((p) => !p.isNewArrival)
+    return (flagged.length >= 8 ? flagged : [...flagged, ...rest]).slice(0, 8)
   }, [products])
 
   const bestSellers = useMemo(() => {
@@ -533,9 +534,17 @@ export function StorefrontHome({
         className={`${SHELL} scroll-mt-20 py-10 lg:py-14`}
       >
         <ShelfHeading id="new-arrivals-heading" index="01 / Just in" title="New Arrivals">
-          <p className="max-w-[34ch] text-sm text-neutral-700">
-            Finishing polishes and multipacks for your next detail.
-          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <p className="max-w-[34ch] text-sm text-neutral-700">
+              Finishing polishes and multipacks for your next detail.
+            </p>
+            <Link
+              href="/new-arrivals"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 border border-ink bg-white px-4 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:bg-ink hover:text-white"
+            >
+              View More <Icon name="arrow" size={14} />
+            </Link>
+          </div>
         </ShelfHeading>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:gap-5">
           {arrivals.map((product) => renderProductCard(product, true))}
@@ -590,7 +599,7 @@ export function StorefrontHome({
                   <Link
                     href={`/products/${product.slug}`}
                     aria-label={`View ${product.name} details`}
-                    className="group relative block w-full overflow-hidden bg-white focus-visible:-outline-offset-2 md:h-full md:min-h-48 md:bg-[#e8edf4] lg:min-h-56"
+                    className="group relative block w-full overflow-hidden border border-slate-200 bg-white focus-visible:-outline-offset-2 md:h-full md:min-h-48 md:border-0 md:border-r md:border-slate-100 md:bg-white lg:min-h-56"
                   >
                     <span className="pointer-events-none absolute bottom-2 left-2 z-10 bg-[#f1f4f8] px-2 py-1 text-xs font-semibold tracking-wide text-brand sm:top-3 sm:bottom-auto md:bg-white md:px-1.5 md:font-bold">
                       0{index + 1}

@@ -4,6 +4,15 @@ import { requireAdminUser } from '@/lib/auth'
 import { createProduct, getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
 import { slugify } from '@/lib/format'
 
+const sizeVariantSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  sizeLabel: z.string().trim().min(1, 'Variant size label is required.').max(60),
+  price: z.number().positive('Variant price must be greater than 0.').max(9999999),
+  compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
+  sku: z.string().trim().max(80).default(''),
+  stockQty: z.number().int().min(0).default(25),
+})
+
 const productSchema = z.object({
   name: z.string().trim().min(2, 'Product name must be at least 2 characters.').max(180, 'Product name must be 180 characters or fewer.'),
   slug: z.string().trim().max(160).optional(),
@@ -15,6 +24,7 @@ const productSchema = z.object({
   compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
   packCount: z.number().int().min(1).max(12).nullable().optional(),
   volumeLabel: z.string().trim().min(1, 'Volume / Pack label is required.').max(60, 'Volume / Pack label must be 60 characters or fewer.').default('1000 ml'),
+  sizeVariants: z.array(sizeVariantSchema).max(12).optional().default([]),
   cutLevel: z.number().int().min(0).max(10).nullable().optional(),
   glossLevel: z.number().int().min(0).max(10).nullable().optional(),
   description: z.string().trim().min(5, 'Description must be at least 5 characters.'),
@@ -110,6 +120,16 @@ export async function POST(req: Request) {
       compareAtPrice: d.compareAtPrice ?? null,
       packCount: d.packCount ?? null,
       volumeLabel: d.volumeLabel,
+      sizeVariants: (d.sizeVariants ?? []).map((v, idx) => ({
+        ...v,
+        compareAtPrice: v.compareAtPrice ?? null,
+        sku:
+          v.sku.trim() ||
+          `${uniqueSku}-${v.sizeLabel.replace(/[^a-zA-Z0-9]+/g, '').toUpperCase() || idx + 1}`.slice(
+            0,
+            80
+          ),
+      })),
       cutLevel: d.cutLevel ?? null,
       glossLevel: d.glossLevel ?? null,
       description: d.description,

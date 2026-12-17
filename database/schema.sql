@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS products (
   how_to_use TEXT NOT NULL,
   primary_image_url TEXT NOT NULL,
   gallery_urls JSON NULL,
+  size_variants JSON NULL,
   stock_qty INT NOT NULL DEFAULT 25,
   is_new_arrival TINYINT(1) NOT NULL DEFAULT 0,
   is_best_seller TINYINT(1) NOT NULL DEFAULT 0,

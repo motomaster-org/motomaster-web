@@ -63,14 +63,12 @@ export function ProductPhoto({
     )
   }
 
-  const isCutoutAsset = product.primaryImageUrl.startsWith('/assets/')
-
   return (
     <Photo
       key={`${product.id}-${optimizedSrc}`}
       src={optimizedSrc}
       alt={`${product.brandName} ${product.name}`}
-      className={`${className} ${isCutoutAsset ? 'object-contain px-2 py-3' : 'object-cover'}`}
+      className={`${className} object-contain`}
     />
   )
 }
