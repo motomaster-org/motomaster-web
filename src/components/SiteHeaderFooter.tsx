@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Category, Product } from '@/types/store'
+import { searchProducts } from '@/lib/search'
 import { Drawer } from './Drawer'
 import { Icon } from './Icons'
 import { Logo, ProductPhoto } from './ProductVisuals'
@@ -51,6 +52,7 @@ export function SiteShell({
     settings,
     categories: storeCategories,
     user,
+    setUser,
     bag,
     updateBag,
     savedIds,
@@ -63,9 +65,36 @@ export function SiteShell({
   } = useStore()
 
   const [query, setQuery] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
+  const searchBoxRef = useRef<HTMLDivElement>(null)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [newsletterMessage, setNewsletterMessage] = useState('')
+
+  useEffect(() => {
+    if (!profileMenuOpen && !searchFocused) return
+    function handleOutsideClick(e: MouseEvent) {
+      const target = e.target as Node
+      if (profileMenuOpen && profileMenuRef.current && !profileMenuRef.current.contains(target)) {
+        setProfileMenuOpen(false)
+      }
+      if (searchFocused && searchBoxRef.current && !searchBoxRef.current.contains(target)) {
+        setSearchFocused(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [profileMenuOpen, searchFocused])
+
+  async function handleSignOut() {
+    setProfileMenuOpen(false)
+    setPanel(null)
+    await fetch('/api/auth/logout', { method: 'POST' })
+    setUser(null)
+    router.refresh()
+  }
 
   const navCategories = useMemo(
     () => (categories && categories.length > 0 ? categories : storeCategories),
@@ -82,14 +111,7 @@ export function SiteShell({
     [bagProducts, bag]
   )
 
-  const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return products.filter((product) =>
-      `${product.brandName} ${product.name} ${product.subtitle} ${product.categoryName} ${product.sku}`
-        .toLowerCase()
-        .includes(q)
-    )
-  }, [products, query])
+  const searchResults = useMemo(() => searchProducts(products, query), [products, query])
 
   const savedProducts = useMemo(
     () => products.filter((p) => savedIds.includes(p.id)),
@@ -188,10 +210,10 @@ export function SiteShell({
       <ul className="divide-y divide-neutral-200">
         {list.map((product) => (
           <li key={product.id}>
-            <button
-              type="button"
+            <Link
+              href={`/products/${product.slug}`}
+              onClick={() => setPanel(null)}
               className="flex w-full items-center gap-4 py-3 text-left hover:text-brand"
-              onClick={() => setPanel(product)}
             >
               <ProductPhoto
                 product={product}
@@ -204,7 +226,7 @@ export function SiteShell({
                 </span>
               </span>
               <span className="text-sm font-bold">{money(product.price)}</span>
-            </button>
+            </Link>
           </li>
         ))}
       </ul>
@@ -270,46 +292,192 @@ export function SiteShell({
             </Link>
           </div>
 
-          <form
-            role="search"
-            aria-label="Store search"
-            onSubmit={(event) => {
-              event.preventDefault()
-              setPanel('search')
-            }}
-            className="col-span-2 col-start-1 row-start-2 mx-auto flex w-full min-w-0 max-w-[680px] border border-slate-300 bg-[#f8fafc] text-ink transition-colors focus-within:border-brand focus-within:bg-white md:col-span-1 md:col-start-2 md:row-start-1"
+          <div
+            ref={searchBoxRef}
+            className="relative col-span-2 col-start-1 row-start-2 mx-auto w-full min-w-0 max-w-[680px] md:col-span-1 md:col-start-2 md:row-start-1"
           >
-            <label htmlFor="header-search" className="sr-only">
-              Search Moto Master products
-            </label>
-            <input
-              id="header-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search Rupes, Menzerna, polishes..."
-              className="min-w-0 flex-1 bg-transparent px-3.5 text-sm placeholder:text-neutral-500 focus-visible:-outline-offset-4"
-            />
-            <button
-              type="submit"
-              aria-label="Search products"
-              className="flex min-h-10 min-w-11 shrink-0 items-center justify-center bg-brand text-white transition-colors hover:bg-navy focus-visible:-outline-offset-4 sm:min-h-11 sm:min-w-14"
+            <form
+              role="search"
+              aria-label="Store search"
+              onSubmit={(event) => {
+                event.preventDefault()
+                setSearchFocused(false)
+                setPanel('search')
+              }}
+              className="flex w-full min-w-0 border border-slate-300 bg-[#f8fafc] text-ink transition-colors focus-within:border-brand focus-within:bg-white"
             >
-              <Icon name="search" size={19} />
-            </button>
-          </form>
+              <label htmlFor="header-search" className="sr-only">
+                Search Moto Master products
+              </label>
+              <input
+                id="header-search"
+                type="search"
+                autoComplete="off"
+                value={query}
+                onFocus={() => setSearchFocused(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setSearchFocused(false)
+                }}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setSearchFocused(true)
+                }}
+                placeholder="Search Rupes, Menzerna, polishes..."
+                className="min-w-0 flex-1 bg-transparent px-3.5 text-sm placeholder:text-neutral-500 focus-visible:-outline-offset-4"
+              />
+              <button
+                type="submit"
+                aria-label="Search products"
+                className="flex min-h-10 min-w-11 shrink-0 items-center justify-center bg-brand text-white transition-colors hover:bg-navy focus-visible:-outline-offset-4 sm:min-h-11 sm:min-w-14"
+              >
+                <Icon name="search" size={19} />
+              </button>
+            </form>
+
+            {searchFocused && query.trim().length > 0 && (
+              <div
+                role="listbox"
+                aria-label="Related search suggestions"
+                className="absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto border border-slate-200 bg-white shadow-xl"
+              >
+                {searchResults.length > 0 ? (
+                  <>
+                    <div className="border-b border-slate-100 bg-[#f8fafc] px-3.5 py-2 text-[11px] font-bold tracking-wider text-neutral-600 uppercase">
+                      {searchResults.length}{' '}
+                      {searchResults.length === 1 ? 'related product' : 'related products'}
+                    </div>
+                    <ul className="divide-y divide-slate-100">
+                      {searchResults.slice(0, 6).map((product) => (
+                        <li key={product.id}>
+                          <Link
+                            href={`/products/${product.slug}`}
+                            onClick={() => setSearchFocused(false)}
+                            className="flex items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50"
+                          >
+                            <ProductPhoto
+                              product={product}
+                              className="size-12 shrink-0 border border-slate-100 bg-[#f3f4f6] p-1"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[11px] font-semibold text-brand">
+                                {product.brandName} · {product.categoryName}
+                              </span>
+                              <span className="block truncate text-sm font-bold text-ink">
+                                {product.name}
+                              </span>
+                              <span className="block truncate text-xs text-neutral-600">
+                                {product.subtitle}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-sm font-bold text-ink">
+                              {money(product.price)}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    {searchResults.length > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchFocused(false)
+                          setPanel('search')
+                        }}
+                        className="block w-full border-t border-slate-200 bg-[#f8fafc] px-4 py-2.5 text-center text-xs font-bold text-brand hover:bg-slate-100"
+                      >
+                        View all {searchResults.length} matching products
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="px-4 py-5 text-center text-sm text-neutral-600">
+                    No matching products found for &ldquo;{query.trim()}&rdquo;.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="col-start-2 row-start-1 flex items-center justify-end gap-0.5 sm:gap-1.5 md:col-start-3">
-            <Link
-              href={user ? (user.role === 'admin' ? '/admin' : '/account') : '/login'}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100"
-              aria-label={user ? `Account: ${user.name}` : 'Sign in'}
-            >
-              <Icon name="user" size={20} />
-              <span className="hidden lg:inline">
-                {user ? (user.role === 'admin' ? 'Admin' : user.name.split(' ')[0]) : 'Account'}
-              </span>
-            </Link>
+            {user ? (
+              <div ref={profileMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((open) => !open)}
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label={`Account menu: ${user.name}`}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100"
+                >
+                  <Icon name="user" size={20} />
+                  <span className="hidden lg:inline">
+                    {user.role === 'admin' ? 'Account' : user.name.split(' ')[0]}
+                  </span>
+                </button>
+                {profileMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 z-50 mt-1 w-56 border border-slate-200 bg-white py-1 text-left shadow-lg"
+                  >
+                    <div className="border-b border-slate-100 px-4 py-2.5">
+                      <p className="truncate text-xs font-bold text-ink">{user.name}</p>
+                      <p className="truncate text-[11px] text-neutral-500">{user.email}</p>
+                    </div>
+                    <Link
+                      href="/account"
+                      role="menuitem"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="block px-4 py-2.5 text-sm font-medium text-ink hover:bg-slate-50 hover:text-brand"
+                    >
+                      My Account &amp; Orders
+                    </Link>
+                    <Link
+                      href="/orders/track"
+                      role="menuitem"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="block px-4 py-2.5 text-sm font-medium text-ink hover:bg-slate-50 hover:text-brand"
+                    >
+                      Track Order
+                    </Link>
+                    <Link
+                      href="/login"
+                      role="menuitem"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="block px-4 py-2.5 text-sm font-medium text-ink hover:bg-slate-50 hover:text-brand"
+                    >
+                      Switch Account
+                    </Link>
+                    {user.role === 'admin' && (
+                      <Link
+                        href="/admin"
+                        role="menuitem"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="block border-t border-slate-100 px-4 py-2.5 text-sm font-semibold text-brand hover:bg-slate-50"
+                      >
+                        Admin Console
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleSignOut()}
+                      className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100"
+                aria-label="Customer login"
+              >
+                <Icon name="user" size={20} />
+                <span className="hidden lg:inline">Login</span>
+              </Link>
+            )}
 
             <button
               type="button"
@@ -824,16 +992,16 @@ export function SiteShell({
                     onClick={() => setPanel(null)}
                     className={MENU_LINK}
                   >
-                    {user ? 'My Account' : 'Sign In / Register'}
+                    {user ? 'My Account' : 'Customer Login / Register'}
                   </Link>
-                  {user?.role === 'admin' && (
-                    <Link
-                      href="/admin"
-                      onClick={() => setPanel(null)}
-                      className={`${MENU_LINK} text-brand`}
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className={`${MENU_LINK} text-red-700`}
                     >
-                      Admin Panel
-                    </Link>
+                      Sign Out
+                    </button>
                   )}
                   <button
                     type="button"

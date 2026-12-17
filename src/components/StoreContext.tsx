@@ -72,9 +72,20 @@ export function StoreProvider({
   useEffect(() => {
     setCategories(initialCategories)
   }, [initialCategories])
+
   const [user, setUser] = useState<User | null>(initialUser)
   const [bag, setBag] = useState<Record<number, number>>({})
   const [savedIds, setSavedIds] = useState<number[]>(initialWishlistIds)
+
+  useEffect(() => {
+    setUser(initialUser)
+  }, [initialUser])
+
+  useEffect(() => {
+    if (initialUser) {
+      setSavedIds(initialWishlistIds)
+    }
+  }, [initialUser, initialWishlistIds])
   const [panel, setPanel] = useState<StoreDrawerPanel>(null)
   const [statusMessage, setStatusMessage] = useState('')
   const [hydrated, setHydrated] = useState(false)

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { MOTO_MASTER_LOGO } from '@/assets/motoMasterLogo'
+import { toOptimizedProductWebpUrl } from '@/lib/media-url'
 import type { Product } from '@/types/store'
 
 export function Photo({
@@ -41,6 +42,8 @@ export function ProductPhoto({
   product: Pick<Product, 'id' | 'name' | 'brandName' | 'packCount' | 'primaryImageUrl'>
   className: string
 }) {
+  const optimizedSrc = toOptimizedProductWebpUrl(product.primaryImageUrl, 900)
+
   if (product.packCount && product.packCount > 1) {
     return (
       <div
@@ -51,7 +54,7 @@ export function ProductPhoto({
         {Array.from({ length: product.packCount }, (_, index) => (
           <Photo
             key={index}
-            src={product.primaryImageUrl}
+            src={optimizedSrc}
             alt=""
             className="h-full w-[24%] object-contain"
           />
@@ -64,8 +67,8 @@ export function ProductPhoto({
 
   return (
     <Photo
-      key={`${product.id}-${product.primaryImageUrl}`}
-      src={product.primaryImageUrl}
+      key={`${product.id}-${optimizedSrc}`}
+      src={optimizedSrc}
       alt={`${product.brandName} ${product.name}`}
       className={`${className} ${isCutoutAsset ? 'object-contain px-2 py-3' : 'object-cover'}`}
     />

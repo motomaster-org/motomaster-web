@@ -38,12 +38,21 @@ export async function uploadBufferToCloudinary(
 
   configureCloudinary()
 
+  const isProductFolder = folder.includes('products')
+
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         folder,
         resource_type: 'image',
-        transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+        ...(isProductFolder
+          ? {
+              format: 'webp',
+              transformation: [{ width: 1400, height: 1400, crop: 'limit', quality: 'auto:good' }],
+            }
+          : {
+              transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+            }),
       },
       (error, result) => {
         if (error || !result) {

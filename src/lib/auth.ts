@@ -65,13 +65,19 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
+function isSecureCookieContext(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SITE_URL?.startsWith('https://') || process.env.VERCEL === '1'
+  )
+}
+
 export async function setSessionCookie(user: Pick<User, 'id' | 'role'>): Promise<void> {
   const token = signSessionToken({ uid: user.id, role: user.role })
   const store = await cookies()
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: Boolean(process.env.NEXT_PUBLIC_SITE_URL?.startsWith('https://')),
+    secure: isSecureCookieContext(),
     path: '/',
     maxAge: SESSION_MAX_AGE_SEC,
   })
@@ -79,6 +85,13 @@ export async function setSessionCookie(user: Pick<User, 'id' | 'role'>): Promise
 
 export async function clearSessionCookie(): Promise<void> {
   const store = await cookies()
+  store.set(SESSION_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isSecureCookieContext(),
+    path: '/',
+    maxAge: 0,
+  })
   store.delete(SESSION_COOKIE)
 }
 
