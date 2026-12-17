@@ -40,6 +40,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Razorpay is not configured.' }, { status: 400 })
     }
 
+    const wasAlreadyPaid = existing.paymentStatus === 'paid'
+
     const updated = await markOrderPaid({
       orderId: existing.id,
       razorpayOrderId: parsed.data.razorpayOrderId,
@@ -51,8 +53,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Failed to update order status.' }, { status: 500 })
     }
 
-    const settings = await getStoreSettings()
-    await sendOrderConfirmationEmail(updated, settings)
+    if (!wasAlreadyPaid) {
+      const settings = await getStoreSettings()
+      await sendOrderConfirmationEmail(updated, settings)
+    }
 
     return NextResponse.json({ order: updated })
   } catch (err) {
