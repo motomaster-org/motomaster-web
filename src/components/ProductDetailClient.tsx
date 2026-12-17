@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { Category, Product } from '@/types/store'
+import { toOptimizedProductWebpUrl } from '@/lib/media-url'
 import { Icon } from './Icons'
 import { Photo, ProductPhoto } from './ProductVisuals'
 import { RevealOnScroll } from './RevealOnScroll'
@@ -110,7 +111,7 @@ export function ProductDetailClient({
                 <ProductPhoto product={product} className="aspect-square w-full" />
               ) : (
                 <Photo
-                  src={activeImage}
+                  src={toOptimizedProductWebpUrl(activeImage, 1200)}
                   alt={`${product.brandName} ${product.name}`}
                   className={`aspect-square w-full ${
                     activeImage.startsWith('/assets/') ? 'object-contain' : 'object-cover'
@@ -160,7 +161,11 @@ export function ProductDetailClient({
                       activeImage === url ? 'border-brand' : 'border-slate-200 hover:border-slate-400'
                     }`}
                   >
-                    <Photo src={url} alt="" className="aspect-square w-full object-contain" />
+                    <Photo
+                      src={toOptimizedProductWebpUrl(url, 400)}
+                      alt=""
+                      className="aspect-square w-full object-contain"
+                    />
                   </button>
                 ))}
               </div>

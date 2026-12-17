@@ -267,7 +267,7 @@ export function AdminClient({
   integrations: IntegrationStatus
 }) {
   const router = useRouter()
-  const { setSettings: setStoreSettings } = useStore()
+  const { setSettings: setStoreSettings, setUser } = useStore()
   const [tab, setTab] = useState<AdminTab>('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [settings, setSettings] = useState<StoreSettings>(initialSettings)
@@ -455,8 +455,66 @@ export function AdminClient({
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' })
-    router.push('/')
+    setUser(null)
+    router.replace('/')
     router.refresh()
+  }
+
+  async function compressProductImageToWebp(file: File): Promise<File> {
+    if (
+      typeof window === 'undefined' ||
+      file.type.includes('svg') ||
+      file.type.includes('gif') ||
+      (file.type === 'image/webp' && file.size <= 350 * 1024)
+    ) {
+      return file
+    }
+
+    return new Promise((resolve) => {
+      const objectUrl = URL.createObjectURL(file)
+      const img = new Image()
+      img.onload = () => {
+        try {
+          const maxDim = 1400
+          const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1))
+          const targetW = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale))
+          const targetH = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale))
+
+          const canvas = document.createElement('canvas')
+          canvas.width = targetW
+          canvas.height = targetH
+          const ctx = canvas.getContext('2d')
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl)
+            resolve(file)
+            return
+          }
+          ctx.clearRect(0, 0, targetW, targetH)
+          ctx.drawImage(img, 0, 0, targetW, targetH)
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objectUrl)
+              if (!blob || (file.type === 'image/webp' && blob.size >= file.size)) {
+                resolve(file)
+                return
+              }
+              const baseName = file.name.replace(/\.[^/.]+$/, '') || 'product'
+              resolve(new File([blob], `${baseName}.webp`, { type: 'image/webp' }))
+            },
+            'image/webp',
+            0.84
+          )
+        } catch {
+          URL.revokeObjectURL(objectUrl)
+          resolve(file)
+        }
+      }
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+        resolve(file)
+      }
+      img.src = objectUrl
+    })
   }
 
   async function handleCloudinaryUpload(
@@ -467,8 +525,11 @@ export function AdminClient({
     setUploadingImage(true)
     setErrorMsg('')
     try {
+      const uploadFile = folder.includes('products')
+        ? await compressProductImageToWebp(file)
+        : file
       const formData = new FormData()
-      formData.append('file', file)
+      formData.append('file', uploadFile)
       formData.append('folder', folder)
       const res = await fetch('/api/admin/upload', {
         method: 'POST',
@@ -486,7 +547,11 @@ export function AdminClient({
         setMediaAssets((prev) => [data.asset!, ...prev])
       }
       onSuccess(data.url)
-      notify('Image uploaded to Cloudinary and saved to media library.')
+      notify(
+        folder.includes('products')
+          ? 'Product image compressed to WebP and uploaded to Cloudinary.'
+          : 'Image uploaded to Cloudinary and saved to media library.'
+      )
     } catch (err) {
       fail(err instanceof Error ? err.message : 'Cloudinary upload failed.')
     } finally {
