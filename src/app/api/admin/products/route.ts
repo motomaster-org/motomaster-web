@@ -97,7 +97,7 @@ export async function POST(req: Request) {
       new Set(
         [d.primaryImageUrl, ...(d.galleryUrls ?? [])].map((u) => u.trim()).filter(Boolean)
       )
-    )
+    ).slice(0, 4)
 
     const product = await createProduct({
       slug: uniqueSlug,

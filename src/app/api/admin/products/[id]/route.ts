@@ -55,7 +55,24 @@ export async function PATCH(
       )
     }
 
-    const updated = await updateProduct(productId, parsed.data)
+    const nextPrimary = parsed.data.primaryImageUrl ?? previous.primaryImageUrl
+    const rawGallery =
+      parsed.data.galleryUrls !== undefined
+        ? [nextPrimary, ...parsed.data.galleryUrls]
+        : parsed.data.primaryImageUrl !== undefined
+          ? [nextPrimary, ...previous.galleryUrls]
+          : undefined
+    const patchPayload =
+      rawGallery !== undefined
+        ? {
+            ...parsed.data,
+            galleryUrls: Array.from(
+              new Set(rawGallery.map((u) => u.trim()).filter(Boolean))
+            ).slice(0, 4),
+          }
+        : parsed.data
+
+    const updated = await updateProduct(productId, patchPayload)
     if (!updated) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 })
     }

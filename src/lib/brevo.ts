@@ -253,7 +253,7 @@ export async function sendOrderConfirmationEmail(order: Order, settings: StoreSe
         ${escapeHtml(order.shippingLine1)}${order.shippingLine2 ? ', ' + escapeHtml(order.shippingLine2) : ''}<br/>
         ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingState)} ${escapeHtml(order.shippingPostalCode)}, ${escapeHtml(order.shippingCountry)}
       </p>
-      <a href="${trackUrl}" style="display:inline-block;background:#254d79;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Track Your Order</a>
+      <a href="${trackUrl}" style="display:inline-block;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Track Your Order</a>
     </div>
   </div>`
 
@@ -286,7 +286,7 @@ export async function sendOrderStatusEmail(
       <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(order.customerName)},</p>
       <p style="margin:0 0 14px;font-size:15px;">Your order <strong>${escapeHtml(order.orderNumber)}</strong> status has been updated to <strong>${escapeHtml(order.orderStatus.replace('_', ' '))}</strong>.</p>
       ${trackingDetails}
-      <a href="${trackUrl}" style="display:inline-block;margin-top:12px;background:#254d79;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">View Live Order Status</a>
+      <a href="${trackUrl}" style="display:inline-block;margin-top:12px;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">View Live Order Status</a>
     </div>
   </div>`
 
@@ -310,7 +310,7 @@ export async function sendWelcomeEmail(user: User, settings: StoreSettings): Pro
     <div style="padding:28px;">
       <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(user.name)},</p>
       <p style="margin:0 0 18px;font-size:15px;line-height:1.5;">Your Moto Master Car Care account is ready. You can now save favorite polishes &amp; compounds, store delivery addresses, and track orders effortlessly.</p>
-      <a href="${siteUrl()}/account" style="display:inline-block;background:#254d79;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Go to Your Account</a>
+      <a href="${siteUrl()}/account" style="display:inline-block;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Go to Your Account</a>
     </div>
   </div>`
 
@@ -335,7 +335,7 @@ export async function sendNewsletterWelcomeEmail(
     </div>
     <div style="padding:28px;">
       <p style="margin:0 0 14px;font-size:15px;">Thank you for subscribing! You’ll receive early access to Rupes &amp; Menzerna restocks, multipack offers, and paint correction guides.</p>
-      <a href="${siteUrl()}" style="display:inline-block;background:#254d79;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Explore the Catalog</a>
+      <a href="${siteUrl()}" style="display:inline-block;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Explore the Catalog</a>
     </div>
   </div>`
 
@@ -365,7 +365,7 @@ export async function sendBrevoTestEmail(
       <p style="margin:0 0 18px;font-size:13px;color:#525252;">
         Order confirmations, shipping updates, customer welcome messages, and newsletter subscriptions will deliver through this configuration.
       </p>
-      <a href="${siteUrl()}/admin" style="display:inline-block;background:#254d79;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Open Admin Console</a>
+      <a href="${siteUrl()}/admin" style="display:inline-block;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Open Admin Console</a>
     </div>
   </div>`
 

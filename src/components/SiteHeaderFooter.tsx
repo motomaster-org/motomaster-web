@@ -238,7 +238,7 @@ export function SiteShell({
       </div>
 
       {/* Main Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_1px_8px_rgba(16,27,42,0.05)]">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white shadow-[0_1px_8px_rgba(16,27,42,0.05)]">
         <div
           className={`${SHELL} grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 py-2.5 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:py-3 lg:gap-x-10`}
         >
