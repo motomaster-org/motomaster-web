@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdminUser } from '@/lib/auth'
 import { getStoreSettings, updateStoreSettings } from '@/lib/db/catalog-repo'
-import { cleanupUnusedCloudinaryAsset } from '@/lib/db/order-repo'
 
 const settingsSchema = z.object({
   storeName: z.string().trim().min(2).optional(),
@@ -33,10 +32,6 @@ export async function GET() {
   try {
     await requireAdminUser()
     const settings = await getStoreSettings()
-    revalidatePath('/', 'layout')
-    revalidatePath('/')
-    revalidatePath('/admin')
-
     return NextResponse.json({ settings })
   } catch {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -54,16 +49,7 @@ export async function PATCH(req: Request) {
         { status: 400 }
       )
     }
-    const previous = await getStoreSettings()
     const settings = await updateStoreSettings(parsed.data)
-
-    const oldBannerUrls = [previous.heroImageUrl, previous.offerImageUrl, previous.logoUrl]
-    const nextBannerUrls = new Set([settings.heroImageUrl, settings.offerImageUrl, settings.logoUrl])
-    for (const oldUrl of oldBannerUrls) {
-      if (!nextBannerUrls.has(oldUrl)) {
-        await cleanupUnusedCloudinaryAsset(oldUrl)
-      }
-    }
 
     revalidatePath('/', 'layout')
     revalidatePath('/')
