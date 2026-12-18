@@ -96,7 +96,7 @@ export function ProductDetailClient({
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
-                className="relative -mx-4 aspect-square w-[calc(100%+32px)] flex-1 touch-pan-y overflow-hidden border-y border-slate-200 bg-white sm:mx-0 sm:w-full sm:border"
+                className="relative -mx-4 aspect-square w-[calc(100%+32px)] flex-1 touch-pan-y overflow-hidden border-y border-slate-200 sm:mx-0 sm:w-full sm:rounded-xl sm:border"
               >
                 {product.packCount && product.packCount > 1 ? (
                   <div className="size-full p-4 sm:p-6">
@@ -157,10 +157,10 @@ export function ProductDetailClient({
                       key={`${url}-${idx}`}
                       type="button"
                       onClick={() => setActiveIndex(idx)}
-                      className={`border bg-white p-1 transition-colors ${
+                      className={`rounded-lg p-1 transition-all ${
                         safeIndex === idx
-                          ? 'border-brand ring-1 ring-brand'
-                          : 'border-slate-200 hover:border-slate-400'
+                          ? 'ring-2 ring-brand'
+                          : 'opacity-75 hover:opacity-100'
                       }`}
                     >
                       <Photo
@@ -193,7 +193,7 @@ export function ProductDetailClient({
             <p className="mt-1 text-base text-neutral-600">{product.subtitle}</p>
 
             {/* Price & Stock */}
-            <div className="mt-4 flex flex-wrap items-baseline gap-3 border-y border-slate-200 py-3.5">
+            <div className="mt-4 flex flex-wrap items-baseline gap-3 py-2">
               <span className="font-display text-3xl font-bold">{money(activePrice)}</span>
               {activeCompareAtPrice && activeCompareAtPrice > activePrice && (
                 <span className="text-base text-neutral-500 line-through">
@@ -297,7 +297,7 @@ export function ProductDetailClient({
             )}
 
             {/* Shipping Qualification Indicator */}
-            <div className="mt-5 flex items-center gap-2.5 border border-slate-200 bg-[#f4f6f9] px-3.5 py-2.5 text-xs text-neutral-700">
+            <div className="mt-5 flex items-center gap-2.5 rounded-lg bg-[#f4f6f9] px-3.5 py-2.5 text-xs text-neutral-700">
               <span className="text-brand">
                 <Icon name="box" size={16} />
               </span>
@@ -318,7 +318,7 @@ export function ProductDetailClient({
 
             {/* Quantity & Action Buttons (same line) */}
             <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="inline-flex w-fit items-center border border-neutral-300 bg-white">
+              <div className="inline-flex w-fit items-center rounded-lg bg-[#f4f6f9]">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
@@ -364,8 +364,8 @@ export function ProductDetailClient({
             </div>
 
             {/* Technical Tabs */}
-            <div className="mt-7 border-t border-slate-200 pt-5">
-              <div role="tablist" aria-label="Product specifications" className="flex border-b border-slate-200">
+            <div className="mt-7 pt-2">
+              <div role="tablist" aria-label="Product specifications" className="flex gap-1">
                 {(
                   [
                     ['specs', 'Specifications'],
@@ -446,7 +446,7 @@ export function ProductDetailClient({
         {/* Related Products */}
         {related.length > 0 && (
           <RevealOnScroll>
-          <section className="mt-14 border-t border-slate-200 pt-10">
+          <section className="mt-14 pt-6">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="mb-1 text-xs font-semibold tracking-[.17em] text-brand uppercase">

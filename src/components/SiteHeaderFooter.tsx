@@ -10,6 +10,7 @@ import { Icon } from './Icons'
 import { LoginModal } from './LoginModal'
 import { Logo, ProductPhoto } from './ProductVisuals'
 import { resolveBagLines, useStore } from './StoreContext'
+import { TrackOrderDrawer } from './TrackOrderDrawer'
 
 export const SHELL =
   'mx-auto w-[calc(100%-32px)] max-w-[1512px] sm:w-[calc(100%-64px)] lg:w-[calc(100%-112px)]'
@@ -215,6 +216,7 @@ export function SiteShell({
     bag: `Shopping bag (${bagCount})`,
     saved: `Saved products (${savedIds.length})`,
     menu: 'Menu',
+    track: 'Track Order',
     about: 'About Moto Master',
     shipping: 'Shipping & returns',
     privacy: 'Privacy Policy',
@@ -247,17 +249,17 @@ export function SiteShell({
       return <p className="py-6 text-sm text-neutral-700">{empty}</p>
     }
     return (
-      <ul className="divide-y divide-neutral-200">
+      <ul className="space-y-2.5 pt-3">
         {list.map((product) => (
           <li key={product.id}>
             <Link
               href={`/products/${product.slug}`}
               onClick={() => setPanel(null)}
-              className="flex w-full items-center gap-4 py-3 text-left hover:text-brand"
+              className="flex w-full items-center gap-4 rounded-lg bg-white p-3 text-left transition-colors hover:text-brand"
             >
               <ProductPhoto
                 product={product}
-                className="size-[68px] shrink-0 bg-neutral-100 p-2"
+                className="size-[68px] shrink-0 rounded-md bg-[#f8fafc] p-2"
               />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{product.name}</span>
@@ -478,14 +480,17 @@ export function SiteShell({
                     >
                       My Account &amp; Orders
                     </Link>
-                    <Link
-                      href="/orders/track"
+                    <button
+                      type="button"
                       role="menuitem"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="block px-4 py-2.5 text-sm font-medium text-ink hover:bg-slate-50 hover:text-brand"
+                      onClick={() => {
+                        setProfileMenuOpen(false)
+                        setPanel('track')
+                      }}
+                      className="block w-full px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-slate-50 hover:text-brand"
                     >
                       Track Order
-                    </Link>
+                    </button>
                     <button
                       type="button"
                       role="menuitem"
@@ -796,17 +801,21 @@ export function SiteShell({
               >
                 Shipping &amp; returns
               </button>
-              <Link
-                href="/orders/track"
+              <button
+                type="button"
                 className="inline-flex min-h-9 items-center text-sm font-semibold text-ink hover:text-brand hover:underline"
+                onClick={() => setPanel('track')}
               >
                 Track Order
-              </Link>
+              </button>
             </nav>
           </div>
 
           <div className="w-full">
-            <form onSubmit={handleNewsletterSubmit} className="flex min-w-0">
+            <form
+              onSubmit={handleNewsletterSubmit}
+              className="flex min-w-0 overflow-hidden rounded-lg border border-neutral-300 bg-white focus-within:border-brand"
+            >
               <label htmlFor="footer-newsletter-email" className="sr-only">
                 Email address
               </label>
@@ -817,12 +826,12 @@ export function SiteShell({
                 value={newsletterEmail}
                 onChange={(event) => setNewsletterEmail(event.target.value)}
                 placeholder="Enter your email"
-                className="min-h-11 min-w-0 flex-1 border border-r-0 border-neutral-300 bg-white px-3 text-sm text-ink placeholder:text-neutral-500 focus:border-brand"
+                className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-sm text-ink placeholder:text-neutral-500"
               />
               <button
                 type="submit"
                 disabled={newsletterStatus === 'loading'}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 bg-ink px-4 text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-brand disabled:opacity-50"
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-none bg-ink px-4 text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-brand disabled:opacity-50"
               >
                 {newsletterStatus === 'loading' ? 'Saving...' : 'Subscribe'}
                 <Icon name="arrow" size={14} />
@@ -913,7 +922,7 @@ export function SiteShell({
                 </div>
 
                 {(detail.cutLevel != null || detail.glossLevel != null) && (
-                  <div className="grid grid-cols-2 gap-4 border border-neutral-200 bg-[#f8fafc] p-3">
+                  <div className="grid grid-cols-2 gap-4 rounded-lg bg-white p-3">
                     {detail.cutLevel != null && (
                       <div>
                         <div className="mb-1 flex justify-between text-xs font-semibold uppercase">
@@ -954,7 +963,7 @@ export function SiteShell({
                 </Link>
               </div>
 
-              <div className="mt-auto shrink-0 border-t border-slate-200 bg-white pt-4">
+              <div className="mt-auto shrink-0 pt-4">
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
@@ -988,7 +997,7 @@ export function SiteShell({
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-5 sm:px-7">
               {bagCount > 0 ? (
                 <>
-                  <div className="mb-4 shrink-0 border border-slate-200 bg-[#f8fafc] p-4">
+                  <div className="mb-4 shrink-0 rounded-lg bg-white p-4">
                     <div className="flex items-center justify-between gap-2 text-xs font-semibold text-neutral-700">
                       <span>
                         {freeShippingRemaining === 0
@@ -1005,13 +1014,13 @@ export function SiteShell({
                     </div>
                   </div>
 
-                  <ul className="min-h-0 flex-1 divide-y divide-slate-200 overflow-y-auto border-y border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <ul className="min-h-0 flex-1 space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {bagLines.map((line) => (
-                      <li key={line.key} className="flex items-start gap-3.5 py-4">
+                      <li key={line.key} className="flex items-start gap-3.5 rounded-lg bg-white p-3.5">
                         <Link
                           href={`/products/${line.product.slug}`}
                           onClick={() => setPanel(null)}
-                          className="shrink-0 border border-slate-200 bg-[#f8fafc] p-1.5 transition-colors hover:border-brand"
+                          className="shrink-0 rounded-md bg-[#f8fafc] p-1.5"
                         >
                           <ProductPhoto
                             product={line.product}
@@ -1043,7 +1052,7 @@ export function SiteShell({
                           </div>
 
                           <div className="mt-3 flex items-center justify-between gap-3">
-                            <div className="inline-flex items-center border border-slate-300 bg-white">
+                            <div className="inline-flex items-center rounded-md bg-[#f8fafc]">
                               <button
                                 type="button"
                                 className="inline-flex size-8 items-center justify-center text-ink transition-colors hover:bg-neutral-100"
@@ -1073,7 +1082,7 @@ export function SiteShell({
                     ))}
                   </ul>
 
-                  <div className="mt-4 shrink-0 space-y-2.5 border border-slate-200 bg-[#f8fafc] p-4 text-sm">
+                  <div className="mt-4 shrink-0 space-y-2.5 rounded-lg bg-white p-4 text-sm">
                     <div className="flex justify-between">
                       <span className="text-neutral-600">Subtotal</span>
                       <span className="font-bold text-ink">{money(subtotal)}</span>
@@ -1084,7 +1093,7 @@ export function SiteShell({
                         {freeShippingRemaining === 0 ? 'Complimentary' : money(settings.shippingFee)}
                       </span>
                     </div>
-                    <div className="flex justify-between border-t border-slate-200 pt-2.5 text-base">
+                    <div className="flex justify-between pt-1.5 text-base">
                       <span className="font-bold text-ink">Total</span>
                       <span className="font-bold text-brand">
                         {money(
@@ -1139,7 +1148,7 @@ export function SiteShell({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Try Rupes, Menzerna, or finishing polish"
-                className="mb-3 min-h-12 w-full border border-neutral-400 px-3"
+                className="mb-3 min-h-12 w-full rounded-lg bg-white px-3"
               />
               <p role="status" className="text-sm text-neutral-700">
                 {searchResults.length} {searchResults.length === 1 ? 'result' : 'results'}
@@ -1175,7 +1184,7 @@ export function SiteShell({
 
           {panel === 'menu' && (
             <nav aria-label="Store navigation" className="px-5 pb-3 pt-0 text-center sm:px-7">
-              <div className="divide-y divide-slate-200">
+              <div className="space-y-2">
                   <Link
                     href="/shop"
                     onClick={() => setPanel(null)}
@@ -1204,13 +1213,13 @@ export function SiteShell({
                   >
                     Offers
                   </button>
-                  <Link
-                    href="/orders/track"
-                    onClick={() => setPanel(null)}
+                  <button
+                    type="button"
+                    onClick={() => setPanel('track')}
                     className={MENU_LINK}
                   >
                     Track Order
-                  </Link>
+                  </button>
                   {user ? (
                     <Link
                       href="/account"
@@ -1251,6 +1260,8 @@ export function SiteShell({
             </nav>
           )}
 
+          {panel === 'track' && <TrackOrderDrawer />}
+
           {panel === 'about' && (
             <div className="space-y-4 px-5 py-6 leading-relaxed text-neutral-700 sm:px-7">
               <p className="font-display text-xl font-bold text-ink">{settings.heroTitle}</p>
@@ -1277,13 +1288,13 @@ export function SiteShell({
                 Orders are dispatched within 24–48 business hours with tracking updates sent via
                 email. Both registered customers and guest shoppers can track orders anytime.
               </p>
-              <Link
-                href="/orders/track"
-                onClick={() => setPanel(null)}
+              <button
+                type="button"
+                onClick={() => setPanel('track')}
                 className={DARK_BTN}
               >
                 Track an order <Icon name="arrow" size={17} />
-              </Link>
+              </button>
             </div>
           )}
 

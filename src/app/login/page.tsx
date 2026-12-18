@@ -165,7 +165,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="min-h-11 w-full border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
                 />
               </label>
               <div className="block text-sm">
@@ -189,7 +189,7 @@ function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
                 />
               </div>
 
@@ -215,7 +215,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="min-h-11 w-full border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
                 />
               </label>
 
@@ -252,7 +252,7 @@ function LoginForm() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="min-h-11 w-full border border-neutral-300 bg-neutral-50 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3"
                 />
               </label>
               <label className="block text-sm">
@@ -265,7 +265,7 @@ function LoginForm() {
                   value={resetCode}
                   onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="123456"
-                  className="min-h-11 w-full border border-neutral-300 px-3 font-mono text-base tracking-[0.35em]"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 font-mono text-base tracking-[0.35em]"
                 />
               </label>
               <label className="block text-sm">
@@ -277,7 +277,7 @@ function LoginForm() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
                 />
               </label>
               <label className="block text-sm">
@@ -289,7 +289,7 @@ function LoginForm() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
                 />
               </label>
 

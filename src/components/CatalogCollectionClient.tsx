@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Brand, Category, Product } from '@/types/store'
 import { Icon } from './Icons'
 import { ProductCard } from './ProductCard'
-import { Photo } from './ProductVisuals'
 import {
   matchesFilterCategory,
   SHELL,
@@ -119,18 +118,9 @@ export function CatalogCollectionClient({
         <div className="relative z-20 mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
           <div>
           
-            <div className="flex flex-wrap items-center gap-4">
-              {brandLogoUrl && (
-                <Photo
-                  src={brandLogoUrl}
-                  alt={title}
-                  className="h-12 w-28 border border-slate-200 bg-white object-contain p-1.5"
-                />
-              )}
-              <h1 className="font-display text-[clamp(2.1rem,4vw,3.5rem)] leading-[1.05] font-bold tracking-[-.04em]">
-                {title}
-              </h1>
-            </div>
+            <h1 className="font-display text-[clamp(2.1rem,4vw,3.5rem)] leading-[1.05] font-bold tracking-[-.04em]">
+              {title}
+            </h1>
             <p className="mt-2 max-w-[52ch] text-sm text-neutral-600 sm:text-base">
               {description}
             </p>

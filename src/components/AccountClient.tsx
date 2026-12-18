@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { INDIA_STATES, INDIA_STATES_DISTRICTS } from '@/lib/india-locations'
 import type { Category, CustomerAddress, Order, Product, User } from '@/types/store'
 import { formatMoney } from '@/lib/format'
 import { Icon } from './Icons'
@@ -44,6 +45,53 @@ export function AccountClient({
   const [stateName, setStateName] = useState('')
   const [postalCode, setPostalCode] = useState('')
   const [saving, setSaving] = useState(false)
+  const [addrError, setAddrError] = useState('')
+  const [stateOpen, setStateOpen] = useState(false)
+  const [districtOpen, setDistrictOpen] = useState(false)
+  const [stateQuery, setStateQuery] = useState('')
+  const [districtQuery, setDistrictQuery] = useState('')
+  const stateRef = useRef<HTMLDivElement>(null)
+  const districtRef = useRef<HTMLDivElement>(null)
+
+  const filteredStates = useMemo(() => {
+    const q = stateQuery.trim().toLowerCase()
+    return q ? INDIA_STATES.filter((st) => st.toLowerCase().includes(q)) : INDIA_STATES
+  }, [stateQuery])
+
+  const districts = useMemo(
+    () => (stateName ? INDIA_STATES_DISTRICTS[stateName] || [] : []),
+    [stateName]
+  )
+
+  const filteredDistricts = useMemo(() => {
+    const q = districtQuery.trim().toLowerCase()
+    return q ? districts.filter((d) => d.toLowerCase().includes(q)) : districts
+  }, [districts, districtQuery])
+
+  useEffect(() => {
+    if (!stateOpen && !districtOpen) return
+    function handleOutside(e: MouseEvent) {
+      const target = e.target as Node
+      if (stateOpen && stateRef.current && !stateRef.current.contains(target)) {
+        setStateOpen(false)
+      }
+      if (districtOpen && districtRef.current && !districtRef.current.contains(target)) {
+        setDistrictOpen(false)
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setStateOpen(false)
+        setDistrictOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [stateOpen, districtOpen])
 
   const wishlistProducts = products.filter((p) => savedIds.includes(p.id))
 
@@ -83,6 +131,15 @@ export function AccountClient({
 
   async function handleSaveAddress(e: React.FormEvent) {
     e.preventDefault()
+    setAddrError('')
+    if (!stateName) {
+      setAddrError('Please select a state.')
+      return
+    }
+    if (!city) {
+      setAddrError('Please select a district.')
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch('/api/account/addresses', {
@@ -126,20 +183,11 @@ export function AccountClient({
   return (
     <SiteShell products={products} categories={categories}>
       <div className={`${SHELL} py-8 lg:py-12`}>
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-5">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 pb-2">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
-                {user.role === 'admin' ? 'Admin Account' : 'Customer Account'}
-              </p>
-              <span
-                className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  user.role === 'admin' ? 'bg-navy text-white' : 'bg-slate-100 text-neutral-700'
-                }`}
-              >
-                Role: {user.role}
-              </span>
-            </div>
+            <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
+              {user.role === 'admin' ? 'Admin Account' : 'Customer Account'}
+            </p>
             <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
               Welcome, {user.name}
             </h1>
@@ -154,7 +202,7 @@ export function AccountClient({
             <button
               type="button"
               onClick={handleLogout}
-              className="min-h-12 border border-neutral-300 px-5 text-sm font-semibold hover:border-ink"
+              className="min-h-12 rounded-lg bg-[#f8fafc] px-5 text-sm font-semibold text-ink transition-colors hover:bg-slate-200"
             >
               Sign out
             </button>
@@ -162,84 +210,19 @@ export function AccountClient({
         </div>
 
         <div className="grid gap-10 lg:grid-cols-12">
-          {/* Orders */}
-          <section className="space-y-4 lg:col-span-7">
-            <h2 className="font-display text-2xl font-bold">Order History</h2>
-            {initialOrders.length === 0 ? (
-              <div className="border border-slate-200 bg-[#f8fafc] p-6">
-                <p className="text-sm text-neutral-700">You have not placed any orders yet.</p>
-                <Link href="/#catalog" className={`${DARK_BTN} mt-4`}>
-                  Start shopping <Icon name="arrow" size={16} />
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {initialOrders.map((order) => (
-                  <article key={order.id} className="border border-slate-200 bg-white p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                      <div>
-                        <p className="font-display text-lg font-bold">{order.orderNumber}</p>
-                        <p className="text-xs text-neutral-600">
-                          {new Date(order.createdAt).toLocaleDateString()} · Payment:{' '}
-                          <span className="font-semibold uppercase">{order.paymentStatus}</span>
-                        </p>
-                      </div>
-                      <span className="bg-[#f1f4f8] px-3 py-1 text-xs font-bold tracking-wider text-brand uppercase">
-                        {order.orderStatus.replace('_', ' ')}
-                      </span>
-                    </div>
-
-                    <ul className="my-3 space-y-2 text-sm">
-                      {order.items.map((item) => (
-                        <li key={item.id} className="flex justify-between gap-3">
-                          <span>
-                            {item.brandName} {item.productName} × {item.quantity}
-                          </span>
-                          <span className="font-semibold">
-                            {formatMoney(
-                              item.lineTotal,
-                              order.currencyCode,
-                              order.currencyCode === 'USD' ? '$' : '₹'
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
-                      <span className="text-sm font-bold">
-                        Total:{' '}
-                        {formatMoney(
-                          order.totalAmount,
-                          order.currencyCode,
-                          order.currencyCode === 'USD' ? '$' : '₹'
-                        )}
-                      </span>
-                      <Link
-                        href={`/orders/track?token=${encodeURIComponent(order.trackingToken)}`}
-                        className="text-sm font-bold text-brand hover:underline"
-                      >
-                        Track order →
-                      </Link>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Addresses, Profile & Saved */}
+          {/* Left: Profile Settings, Saved Addresses & Wishlist */}
           <aside className="space-y-8 lg:col-span-5">
-            <section className="border border-slate-200 bg-[#f8fafc] p-5">
-              <h2 className="mb-3 font-display text-xl font-bold">Profile Settings</h2>
-              <form onSubmit={handleSaveProfile} className="space-y-3 text-sm">
+            <section className="rounded-xl bg-[#f8fafc] p-5 sm:p-6">
+              <h2 className="mb-4 font-display text-xl font-bold">Profile Settings</h2>
+              <form onSubmit={handleSaveProfile} className="space-y-3.5 text-sm">
                 <label className="block">
                   <span className="mb-1 block font-semibold">Full Name</span>
                   <input
                     required
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
+                    placeholder="Enter full name"
+                    className="min-h-11 w-full rounded-lg bg-white px-3"
                   />
                 </label>
                 <label className="block">
@@ -247,7 +230,8 @@ export function AccountClient({
                   <input
                     value={profilePhone}
                     onChange={(e) => setProfilePhone(e.target.value)}
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
+                    placeholder="Enter phone number"
+                    className="min-h-11 w-full rounded-lg bg-white px-3"
                   />
                 </label>
                 <label className="block">
@@ -258,7 +242,7 @@ export function AccountClient({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Leave blank to keep current"
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
+                    className="min-h-11 w-full rounded-lg bg-white px-3"
                   />
                 </label>
                 {profileMsg && <p className="text-xs font-semibold text-brand">{profileMsg}</p>}
@@ -268,12 +252,15 @@ export function AccountClient({
               </form>
             </section>
 
-            <section>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-display text-2xl font-bold">Saved Addresses</h2>
+            <section className="rounded-xl bg-[#f8fafc] p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="font-display text-xl font-bold">Saved Addresses</h2>
                 <button
                   type="button"
-                  onClick={() => setShowAddForm((v) => !v)}
+                  onClick={() => {
+                    setAddrError('')
+                    setShowAddForm((v) => !v)
+                  }}
                   className="text-sm font-bold text-brand hover:underline"
                 >
                   {showAddForm ? 'Cancel' : '+ Add address'}
@@ -283,65 +270,226 @@ export function AccountClient({
               {showAddForm && (
                 <form
                   onSubmit={handleSaveAddress}
-                  className="mb-4 space-y-3 border border-slate-200 bg-[#f8fafc] p-4 text-sm"
+                  className="mb-4 space-y-3.5 rounded-lg bg-white p-4 text-sm"
                 >
-                  <input
-                    required
-                    value={label}
-                    onChange={(e) => setLabel(e.target.value)}
-                    placeholder="Label (Home / Detailing Studio)"
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
-                  />
-                  <input
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Full Name"
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
-                  />
-                  <input
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Phone"
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
-                  />
-                  <input
-                    required
-                    value={line1}
-                    onChange={(e) => setLine1(e.target.value)}
-                    placeholder="Address Line 1"
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
-                  />
-                  <input
-                    value={line2}
-                    onChange={(e) => setLine2(e.target.value)}
-                    placeholder="Address Line 2 (Optional)"
-                    className="min-h-10 w-full border border-neutral-300 bg-white px-3"
-                  />
-                  <div className="grid grid-cols-3 gap-2">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                      Address Label *
+                    </span>
                     <input
                       required
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="City"
-                      className="min-h-10 w-full border border-neutral-300 bg-white px-2.5"
+                      value={label}
+                      onChange={(e) => setLabel(e.target.value)}
+                      placeholder="Enter address label (Home / Studio)"
+                      className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
                     />
-                    <input
-                      required
-                      value={stateName}
-                      onChange={(e) => setStateName(e.target.value)}
-                      placeholder="State"
-                      className="min-h-10 w-full border border-neutral-300 bg-white px-2.5"
-                    />
-                    <input
-                      required
-                      value={postalCode}
-                      onChange={(e) => setPostalCode(e.target.value)}
-                      placeholder="PIN"
-                      className="min-h-10 w-full border border-neutral-300 bg-white px-2.5"
-                    />
+                  </label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                        Full Name *
+                      </span>
+                      <input
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Enter full name"
+                        className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                        Phone Number *
+                      </span>
+                      <input
+                        required
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Enter phone number"
+                        className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                      />
+                    </label>
                   </div>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                      Address Line 1 *
+                    </span>
+                    <input
+                      required
+                      value={line1}
+                      onChange={(e) => setLine1(e.target.value)}
+                      placeholder="Enter address line 1"
+                      className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                      Address Line 2 (Optional)
+                    </span>
+                    <input
+                      value={line2}
+                      onChange={(e) => setLine2(e.target.value)}
+                      placeholder="Enter address line 2"
+                      className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                    />
+                  </label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {/* State Dropdown */}
+                    <div ref={stateRef} className="relative">
+                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                        State *
+                      </span>
+                      <button
+                        type="button"
+                        aria-haspopup="listbox"
+                        aria-expanded={stateOpen}
+                        onClick={() => {
+                          setDistrictOpen(false)
+                          setStateOpen((v) => !v)
+                        }}
+                        className="flex min-h-10 w-full items-center justify-between rounded-lg bg-[#f8fafc] px-3 text-left text-sm"
+                      >
+                        <span className={`truncate ${stateName ? 'text-ink' : 'text-neutral-500'}`}>
+                          {stateName || 'Select state'}
+                        </span>
+                        <Icon name="chevron" size={14} />
+                      </button>
+                      {stateOpen && (
+                        <div
+                          role="listbox"
+                          aria-label="Select state"
+                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full rounded-lg bg-white shadow-xl"
+                        >
+                          <div className="p-2">
+                            <input
+                              type="search"
+                              autoFocus
+                              value={stateQuery}
+                              onChange={(e) => setStateQuery(e.target.value)}
+                              placeholder="Search state..."
+                              className="min-h-9 w-full rounded-md bg-[#f8fafc] px-2.5 text-sm placeholder:text-neutral-400"
+                            />
+                          </div>
+                          <div className="drawer-scroll-y max-h-48 overflow-y-auto py-1">
+                            {filteredStates.length > 0 ? (
+                              filteredStates.map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={stateName === st}
+                                  onClick={() => {
+                                    setStateName(st)
+                                    setCity('')
+                                    setStateQuery('')
+                                    setDistrictQuery('')
+                                    setStateOpen(false)
+                                  }}
+                                  className={`block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 hover:text-brand ${
+                                    stateName === st
+                                      ? 'bg-slate-50 font-semibold text-brand'
+                                      : 'text-ink'
+                                  }`}
+                                >
+                                  {st}
+                                </button>
+                              ))
+                            ) : (
+                              <p className="px-3 py-2 text-xs text-neutral-500">No state found.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* District Dropdown */}
+                    <div ref={districtRef} className="relative">
+                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                        District *
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!stateName}
+                        aria-haspopup="listbox"
+                        aria-expanded={districtOpen}
+                        onClick={() => {
+                          setStateOpen(false)
+                          setDistrictOpen((v) => !v)
+                        }}
+                        className="flex min-h-10 w-full items-center justify-between rounded-lg bg-[#f8fafc] px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <span className={`truncate ${city ? 'text-ink' : 'text-neutral-500'}`}>
+                          {city || (stateName ? 'Select district' : 'Select state')}
+                        </span>
+                        <Icon name="chevron" size={14} />
+                      </button>
+                      {districtOpen && districts.length > 0 && (
+                        <div
+                          role="listbox"
+                          aria-label="Select district"
+                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full rounded-lg bg-white shadow-xl"
+                        >
+                          <div className="p-2">
+                            <input
+                              type="search"
+                              autoFocus
+                              value={districtQuery}
+                              onChange={(e) => setDistrictQuery(e.target.value)}
+                              placeholder="Search district..."
+                              className="min-h-9 w-full rounded-md bg-[#f8fafc] px-2.5 text-sm placeholder:text-neutral-400"
+                            />
+                          </div>
+                          <div className="drawer-scroll-y max-h-48 overflow-y-auto py-1">
+                            {filteredDistricts.length > 0 ? (
+                              filteredDistricts.map((dist) => (
+                                <button
+                                  key={dist}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={city === dist}
+                                  onClick={() => {
+                                    setCity(dist)
+                                    setDistrictQuery('')
+                                    setDistrictOpen(false)
+                                  }}
+                                  className={`block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 hover:text-brand ${
+                                    city === dist
+                                      ? 'bg-slate-50 font-semibold text-brand'
+                                      : 'text-ink'
+                                  }`}
+                                >
+                                  {dist}
+                                </button>
+                              ))
+                            ) : (
+                              <p className="px-3 py-2 text-xs text-neutral-500">
+                                No district found.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                        PIN Code *
+                      </span>
+                      <input
+                        required
+                        value={postalCode}
+                        onChange={(e) => setPostalCode(e.target.value)}
+                        placeholder="Enter PIN code"
+                        className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                      />
+                    </label>
+                  </div>
+                  {addrError && (
+                    <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">
+                      {addrError}
+                    </p>
+                  )}
                   <button type="submit" disabled={saving} className={`${DARK_BTN} w-full`}>
                     {saving ? 'Saving...' : 'Save Address'}
                   </button>
@@ -349,13 +497,13 @@ export function AccountClient({
               )}
 
               {addresses.length === 0 ? (
-                <p className="border border-slate-200 p-4 text-sm text-neutral-600">
+                <p className="rounded-lg bg-white p-4 text-sm text-neutral-600">
                   No saved addresses yet. Add one here or during checkout.
                 </p>
               ) : (
                 <div className="space-y-3">
                   {addresses.map((addr) => (
-                    <div key={addr.id} className="flex justify-between gap-3 border border-slate-200 p-4 text-sm">
+                    <div key={addr.id} className="flex justify-between gap-3 rounded-lg bg-white p-4 text-sm">
                       <div>
                         <p className="font-bold">{addr.label}</p>
                         <p className="text-neutral-700">{addr.fullName} · {addr.phone}</p>
@@ -379,17 +527,17 @@ export function AccountClient({
               )}
             </section>
 
-            <section>
-              <h2 className="mb-3 font-display text-2xl font-bold">Saved Wishlist</h2>
+            <section className="rounded-xl bg-[#f8fafc] p-5 sm:p-6">
+              <h2 className="mb-3 font-display text-xl font-bold">Saved Wishlist</h2>
               {wishlistProducts.length === 0 ? (
-                <p className="border border-slate-200 p-4 text-sm text-neutral-600">
+                <p className="rounded-lg bg-white p-4 text-sm text-neutral-600">
                   Tap the heart icon on any product to save it here.
                 </p>
               ) : (
-                <ul className="divide-y divide-slate-200 border border-slate-200">
+                <ul className="space-y-2.5">
                   {wishlistProducts.map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 p-3">
-                      <ProductPhoto product={p} className="size-14 bg-neutral-100 p-1.5" />
+                    <li key={p.id} className="flex items-center gap-3 rounded-lg bg-white p-3">
+                      <ProductPhoto product={p} className="size-14 rounded-md bg-[#f8fafc] p-1.5" />
                       <div className="min-w-0 flex-1">
                         <Link href={`/products/${p.slug}`} className="block truncate font-bold hover:text-brand">
                           {p.name}
@@ -402,7 +550,7 @@ export function AccountClient({
                           updateBag(p, 1)
                           setPanel('bag')
                         }}
-                        className="border border-neutral-300 px-3 py-2 text-xs font-bold hover:border-brand"
+                        className="rounded-lg bg-ink px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand"
                       >
                         Add to bag
                       </button>
@@ -412,6 +560,73 @@ export function AccountClient({
               )}
             </section>
           </aside>
+
+          {/* Right: Order History */}
+          <section className="space-y-4 lg:col-span-7">
+            <h2 className="font-display text-2xl font-bold">Order History</h2>
+            {initialOrders.length === 0 ? (
+              <div className="rounded-xl bg-[#f8fafc] p-6">
+                <p className="text-sm text-neutral-700">You have not placed any orders yet.</p>
+                <Link href="/#catalog" className={`${DARK_BTN} mt-4`}>
+                  Start shopping <Icon name="arrow" size={16} />
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {initialOrders.map((order) => (
+                  <article key={order.id} className="rounded-xl bg-[#f8fafc] p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                      <div>
+                        <p className="font-display text-lg font-bold">{order.orderNumber}</p>
+                        <p className="text-xs text-neutral-600">
+                          {new Date(order.createdAt).toLocaleDateString()} · Payment:{' '}
+                          <span className="font-semibold uppercase">{order.paymentStatus}</span>
+                        </p>
+                      </div>
+                      <span className="rounded-md bg-white px-3 py-1 text-xs font-bold tracking-wider text-brand uppercase">
+                        {order.orderStatus.replace('_', ' ')}
+                      </span>
+                    </div>
+
+                    <ul className="my-2 space-y-2 rounded-lg bg-white p-3.5 text-sm">
+                      {order.items.map((item) => (
+                        <li key={item.id} className="flex justify-between gap-3">
+                          <span>
+                            {item.brandName} {item.productName} × {item.quantity}
+                          </span>
+                          <span className="font-semibold">
+                            {formatMoney(
+                              item.lineTotal,
+                              order.currencyCode,
+                              order.currencyCode === 'USD' ? '$' : '₹'
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
+                      <span className="text-sm font-bold">
+                        Total:{' '}
+                        {formatMoney(
+                          order.totalAmount,
+                          order.currencyCode,
+                          order.currencyCode === 'USD' ? '$' : '₹'
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPanel('track')}
+                        className="text-sm font-bold text-brand hover:underline"
+                      >
+                        Track order →
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
     </SiteShell>

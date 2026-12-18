@@ -66,7 +66,7 @@ export default function AdminLoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@motomaster.in"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
               />
             </label>
             <label className="block text-sm">
@@ -77,7 +77,7 @@ export default function AdminLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
               />
             </label>
 
