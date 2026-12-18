@@ -7,6 +7,7 @@ import type { Category, Product } from '@/types/store'
 import { searchProducts } from '@/lib/search'
 import { Drawer } from './Drawer'
 import { Icon } from './Icons'
+import { LoginModal } from './LoginModal'
 import { Logo, ProductPhoto } from './ProductVisuals'
 import { resolveBagLines, useStore } from './StoreContext'
 
@@ -59,6 +60,8 @@ export function SiteShell({
     toggleSaved,
     panel,
     setPanel,
+    loginOpen,
+    setLoginOpen,
     statusMessage,
     money,
     bagCount,
@@ -69,12 +72,14 @@ export function SiteShell({
   const searchBoxRef = useRef<HTMLDivElement>(null)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement>(null)
+  const [openNavDropdown, setOpenNavDropdown] = useState<'category' | 'brand' | null>(null)
+  const navDropdownRef = useRef<HTMLDivElement | null>(null)
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [newsletterMessage, setNewsletterMessage] = useState('')
 
   useEffect(() => {
-    if (!profileMenuOpen && !searchFocused) return
+    if (!profileMenuOpen && !searchFocused && !openNavDropdown) return
     function handleOutsideClick(e: MouseEvent) {
       const target = e.target as Node
       if (profileMenuOpen && profileMenuRef.current && !profileMenuRef.current.contains(target)) {
@@ -83,10 +88,24 @@ export function SiteShell({
       if (searchFocused && searchBoxRef.current && !searchBoxRef.current.contains(target)) {
         setSearchFocused(false)
       }
+      if (openNavDropdown && navDropdownRef.current && !navDropdownRef.current.contains(target)) {
+        setOpenNavDropdown(null)
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setOpenNavDropdown(null)
+        setProfileMenuOpen(false)
+        setSearchFocused(false)
+      }
     }
     document.addEventListener('mousedown', handleOutsideClick)
-    return () => document.removeEventListener('mousedown', handleOutsideClick)
-  }, [profileMenuOpen, searchFocused])
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [profileMenuOpen, searchFocused, openNavDropdown])
 
   async function handleSignOut() {
     setProfileMenuOpen(false)
@@ -100,6 +119,15 @@ export function SiteShell({
     () => (categories && categories.length > 0 ? categories : storeCategories),
     [categories, storeCategories]
   )
+
+  const navBrands = useMemo(() => {
+    const map = new Map<string, { id: number; name: string; slug: string }>()
+    for (const p of products) {
+      if (!p.brandSlug || map.has(p.brandSlug)) continue
+      map.set(p.brandSlug, { id: p.brandId, name: p.brandName, slug: p.brandSlug })
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name))
+  }, [products])
 
   const bagLines = useMemo(() => resolveBagLines(bag, products), [products, bag])
 
@@ -233,27 +261,13 @@ export function SiteShell({
   return (
     <>
       {/* Top Announcement Bar */}
-      <div className="bg-navy text-white">
-        <div
-          className={`${SHELL} flex min-h-9 items-center justify-center text-xs font-medium tracking-wide md:justify-between`}
+      <div className="flex min-h-9 items-center justify-center overflow-hidden bg-navy px-4 text-white">
+        <a
+          href="/#offers"
+          className="inline-flex min-h-9 items-center justify-center text-center text-xs font-medium tracking-wide whitespace-nowrap hover:text-[#c6dfff] motion-safe:animate-announcement-slide"
         >
-          <span className="hidden text-[11px] font-semibold tracking-[.14em] text-slate-300 uppercase md:inline">
-            {settings.headerBadgeText}
-          </span>
-          <a
-            href="/#offers"
-            className="inline-flex min-h-9 items-center justify-center gap-2 text-center hover:text-[#c6dfff]"
-          >
-            <span>{settings.announcementText}</span>
-            <Icon name="arrow" size={14} />
-          </a>
-          <Link
-            href="/orders/track"
-            className="hidden items-center gap-1.5 text-[11px] font-semibold tracking-[.12em] text-slate-300 uppercase hover:text-white md:inline-flex"
-          >
-            Track Order
-          </Link>
-        </div>
+          Free shipping on orders above ₹1,000
+        </a>
       </div>
 
       {/* Main Sticky Header */}
@@ -397,7 +411,7 @@ export function SiteShell({
 
           <div className="col-start-2 row-start-1 flex items-center justify-end gap-0.5 sm:gap-1.5 md:col-start-3">
             {user ? (
-              <div ref={profileMenuRef} className="relative">
+              <div ref={profileMenuRef} className="relative hidden md:block">
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((open) => !open)}
@@ -436,14 +450,17 @@ export function SiteShell({
                     >
                       Track Order
                     </Link>
-                    <Link
-                      href="/login"
+                    <button
+                      type="button"
                       role="menuitem"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="block px-4 py-2.5 text-sm font-medium text-ink hover:bg-slate-50 hover:text-brand"
+                      onClick={() => {
+                        setProfileMenuOpen(false)
+                        setLoginOpen(true)
+                      }}
+                      className="block w-full px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-slate-50 hover:text-brand"
                     >
                       Switch Account
-                    </Link>
+                    </button>
                     {user.role === 'admin' && (
                       <Link
                         href="/admin"
@@ -466,14 +483,15 @@ export function SiteShell({
                 )}
               </div>
             ) : (
-              <Link
-                href="/login"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100"
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100 md:inline-flex"
                 aria-label="Customer login"
               >
                 <Icon name="user" size={20} />
                 <span className="hidden lg:inline">Login</span>
-              </Link>
+              </button>
             )}
 
             <button
@@ -508,79 +526,202 @@ export function SiteShell({
         </div>
       </header>
 
-      {/* Responsive Sub-Navbar (horizontally scrollable on mobile, centered editorial bar on desktop) */}
-      <div className="border-b border-slate-200 bg-[#f4f6f9]">
+      {/* Responsive Sub-Navbar */}
+      {pathname === '/' && (
+      <div
+        ref={(el) => {
+          navDropdownRef.current = el
+        }}
+        className="relative z-30 hidden border-b border-slate-200 bg-[#f4f6f9] md:block"
+      >
         <nav
-          aria-label="Shop categories"
-          className={`${SHELL} flex items-center gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:justify-center md:gap-x-7 lg:gap-x-9`}
+          aria-label="Shop navigation"
+          className={`${SHELL} flex flex-nowrap items-center justify-start gap-x-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:justify-center md:gap-x-7 md:overflow-visible lg:gap-x-9`}
         >
           <Link
             href="/shop"
-            className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-xs font-semibold tracking-wide uppercase transition-colors hover:text-brand md:px-1 md:text-[13px] ${
-              pathname === '/shop'
-                ? 'border-brand text-brand'
-                : 'border-transparent text-neutral-700'
-            }`}
+            onClick={() => setOpenNavDropdown(null)}
+            className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-2.5 text-xs font-semibold tracking-wide text-neutral-700 uppercase transition-colors hover:text-brand md:px-1 md:text-[13px]"
           >
             Shop All
           </Link>
-          {navCategories.map((cat) => {
-            const href = `/category/${cat.slug}`
-            const isActive =
-              pathname === href ||
-              (pathname === '/' &&
-                activeCategory === cat.name &&
-                (!activeBrand || activeBrand === 'All brands'))
-            return (
-              <Link
-                key={cat.id}
-                href={href}
-                className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-xs font-semibold tracking-wide uppercase transition-colors hover:text-brand md:px-1 md:text-[13px] ${
-                  isActive
-                    ? 'border-brand text-brand'
-                    : 'border-transparent text-neutral-700'
+
+          {/* Category Dropdown */}
+          <div
+            className="relative shrink-0"
+            onMouseEnter={() => setOpenNavDropdown('category')}
+            onMouseLeave={() => setOpenNavDropdown((cur) => (cur === 'category' ? null : cur))}
+          >
+            <button
+              type="button"
+              aria-expanded={openNavDropdown === 'category'}
+              aria-haspopup="menu"
+              onClick={() =>
+                setOpenNavDropdown((cur) => (cur === 'category' ? null : 'category'))
+              }
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-xs font-semibold tracking-wide uppercase transition-colors hover:text-brand md:px-1 md:text-[13px] ${
+                pathname.startsWith('/category/') || openNavDropdown === 'category'
+                  ? 'border-brand text-brand'
+                  : 'border-transparent text-neutral-700'
+              }`}
+            >
+              <span>Category</span>
+              <span
+                className={`transition-transform duration-200 ${
+                  openNavDropdown === 'category' ? 'rotate-180' : ''
                 }`}
               >
-                {cat.name}
-              </Link>
-            )
-          })}
+                <Icon name="chevron" size={14} />
+              </span>
+            </button>
+
+            {openNavDropdown === 'category' && (
+              <div
+                role="menu"
+                className="animate-dropdown-open hidden md:block md:absolute md:left-0 md:top-full md:z-50 md:w-60 border border-slate-200 bg-white py-1.5 shadow-xl"
+              >
+                {navCategories.map((cat) => {
+                  const href = `/category/${cat.slug}`
+                  const isActive = pathname === href
+                  return (
+                    <Link
+                      key={cat.id}
+                      href={href}
+                      role="menuitem"
+                      onClick={() => setOpenNavDropdown(null)}
+                      className={`block px-4 py-2.5 text-sm font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
+                        isActive ? 'bg-slate-50 font-semibold text-brand' : 'text-ink'
+                      }`}
+                    >
+                      {cat.name}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Brand Dropdown */}
+          <div
+            className="relative shrink-0"
+            onMouseEnter={() => setOpenNavDropdown('brand')}
+            onMouseLeave={() => setOpenNavDropdown((cur) => (cur === 'brand' ? null : cur))}
+          >
+            <button
+              type="button"
+              aria-expanded={openNavDropdown === 'brand'}
+              aria-haspopup="menu"
+              onClick={() => setOpenNavDropdown((cur) => (cur === 'brand' ? null : 'brand'))}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-xs font-semibold tracking-wide uppercase transition-colors hover:text-brand md:px-1 md:text-[13px] ${
+                pathname.startsWith('/brand/') || openNavDropdown === 'brand'
+                  ? 'border-brand text-brand'
+                  : 'border-transparent text-neutral-700'
+              }`}
+            >
+              <span>Brand</span>
+              <span
+                className={`transition-transform duration-200 ${
+                  openNavDropdown === 'brand' ? 'rotate-180' : ''
+                }`}
+              >
+                <Icon name="chevron" size={14} />
+              </span>
+            </button>
+
+            {openNavDropdown === 'brand' && (
+              <div
+                role="menu"
+                className="animate-dropdown-open drawer-scroll-y hidden md:block md:absolute md:left-0 md:top-full md:z-50 md:max-h-72 md:w-56 overflow-y-auto border border-slate-200 bg-white py-1.5 shadow-xl"
+              >
+                {navBrands.map((b) => {
+                  const href = `/brand/${b.slug}`
+                  const isActive = pathname === href
+                  return (
+                    <Link
+                      key={b.slug}
+                      href={href}
+                      role="menuitem"
+                      onClick={() => setOpenNavDropdown(null)}
+                      className={`block px-4 py-2.5 text-sm font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
+                        isActive ? 'bg-slate-50 font-semibold text-brand' : 'text-ink'
+                      }`}
+                    >
+                      {b.name}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
           <Link
             href="/new-arrivals"
-            className={`hidden min-h-11 shrink-0 border-b-2 px-1 text-[13px] font-semibold tracking-wide uppercase transition-colors hover:text-brand lg:inline-flex lg:items-center ${
-              pathname === '/new-arrivals'
-                ? 'border-brand text-brand'
-                : 'border-transparent text-neutral-700'
-            }`}
+            onClick={() => setOpenNavDropdown(null)}
+            className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-2.5 text-xs font-semibold tracking-wide text-neutral-700 uppercase transition-colors hover:text-brand md:px-1 md:text-[13px]"
           >
             New Arrivals
           </Link>
           <Link
             href="/best-sellers"
-            className={`hidden min-h-11 shrink-0 border-b-2 px-1 text-[13px] font-semibold tracking-wide uppercase transition-colors hover:text-brand lg:inline-flex lg:items-center ${
-              pathname === '/best-sellers'
-                ? 'border-brand text-brand'
-                : 'border-transparent text-neutral-700'
-            }`}
+            onClick={() => setOpenNavDropdown(null)}
+            className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-2.5 text-xs font-semibold tracking-wide text-neutral-700 uppercase transition-colors hover:text-brand md:px-1 md:text-[13px]"
           >
             Best Sellers
-          </Link>
-          <Link
-            href="/orders/track"
-            className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-2.5 text-xs font-semibold tracking-wide text-neutral-700 uppercase hover:text-brand md:hidden"
-          >
-            Track Order
           </Link>
           {user?.role === 'admin' && (
             <Link
               href="/admin"
+              onClick={() => setOpenNavDropdown(null)}
               className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-2.5 text-xs font-bold tracking-wide text-brand uppercase hover:underline md:px-1 md:text-[13px]"
             >
               Admin
             </Link>
           )}
         </nav>
+
+        {/* Mobile Dropdown Panel (outside horizontal scroll container so it is never clipped) */}
+        {openNavDropdown === 'category' && (
+          <div
+            role="menu"
+            className="animate-dropdown-open absolute inset-x-4 top-full z-50 border border-slate-200 bg-white py-1.5 shadow-xl md:hidden"
+          >
+            {navCategories.map((cat) => (
+              <Link
+                key={cat.id}
+                href={`/category/${cat.slug}`}
+                role="menuitem"
+                onClick={() => setOpenNavDropdown(null)}
+                className={`block px-4 py-2.5 text-sm font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
+                  pathname === `/category/${cat.slug}` ? 'bg-slate-50 font-semibold text-brand' : 'text-ink'
+                }`}
+              >
+                {cat.name}
+              </Link>
+            ))}
+          </div>
+        )}
+        {openNavDropdown === 'brand' && (
+          <div
+            role="menu"
+            className="animate-dropdown-open drawer-scroll-y absolute inset-x-4 top-full z-50 max-h-72 overflow-y-auto border border-slate-200 bg-white py-1.5 shadow-xl md:hidden"
+          >
+            {navBrands.map((b) => (
+              <Link
+                key={b.slug}
+                href={`/brand/${b.slug}`}
+                role="menuitem"
+                onClick={() => setOpenNavDropdown(null)}
+                className={`block px-4 py-2.5 text-sm font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
+                  pathname === `/brand/${b.slug}` ? 'bg-slate-50 font-semibold text-brand' : 'text-ink'
+                }`}
+              >
+                {b.name}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
+      )}
 
       <main className="bg-white">{children}</main>
 
@@ -696,118 +837,129 @@ export function SiteShell({
           title={detail?.name ?? (typeof panel === 'string' ? panelTitles[panel] : '')}
           side={panel === 'menu' ? 'left' : 'right'}
           autoFocusSelector={panel === 'search' ? '#product-search' : '#drawer-title'}
+          lockOuterScroll={panel === 'bag' || Boolean(detail)}
           close={() => setPanel(null)}
         >
           {detail && (
-            <div className="space-y-5 px-5 py-6 sm:px-7">
-              <ProductPhoto
-                product={detail}
-                className="aspect-[1.3] w-full bg-[#f2f3f5] p-6"
-              />
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-brand">
-                    {detail.brandName} / {detail.categoryName}
-                  </p>
-                  <span className="text-xs font-medium text-neutral-600">
-                    {detail.volumeLabel} · SKU {detail.sku}
-                  </span>
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4 sm:px-7">
+              <div className="min-h-0 flex-1 space-y-3.5 overflow-hidden">
+                <div className="relative">
+                  <ProductPhoto
+                    product={detail}
+                    className="aspect-[1.55] w-full bg-[#f8fafc] p-4"
+                  />
+                  <div className="absolute top-2 right-2">
+                    {renderSaveButton(detail)}
+                  </div>
                 </div>
-                <div className="mt-2 flex items-baseline gap-3">
-                  <p className="text-2xl font-bold">{money(detail.price)}</p>
-                  {detail.compareAtPrice && detail.compareAtPrice > detail.price && (
-                    <p className="text-sm text-neutral-500 line-through">
-                      {money(detail.compareAtPrice)}
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-brand sm:text-sm">
+                      {detail.brandName} / {detail.categoryName}
                     </p>
-                  )}
+                    <span className="text-xs font-medium text-neutral-600">
+                      {detail.volumeLabel} · SKU {detail.sku}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-baseline gap-3">
+                    <p className="text-2xl font-bold">{money(detail.price)}</p>
+                    {detail.compareAtPrice && detail.compareAtPrice > detail.price && (
+                      <p className="text-sm text-neutral-500 line-through">
+                        {money(detail.compareAtPrice)}
+                      </p>
+                    )}
+                  </div>
+                  <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-neutral-700">
+                    {detail.description}
+                  </p>
                 </div>
-                <p className="mt-2 leading-relaxed text-neutral-700">{detail.description}</p>
-              </div>
 
-              {(detail.cutLevel != null || detail.glossLevel != null) && (
-                <div className="grid grid-cols-2 gap-4 border border-neutral-200 bg-[#f8fafc] p-3.5">
-                  {detail.cutLevel != null && (
-                    <div>
-                      <div className="mb-1 flex justify-between text-xs font-semibold uppercase">
-                        <span>Cut</span>
-                        <span>{detail.cutLevel}/10</span>
+                {(detail.cutLevel != null || detail.glossLevel != null) && (
+                  <div className="grid grid-cols-2 gap-4 border border-neutral-200 bg-[#f8fafc] p-3">
+                    {detail.cutLevel != null && (
+                      <div>
+                        <div className="mb-1 flex justify-between text-xs font-semibold uppercase">
+                          <span>Cut</span>
+                          <span>{detail.cutLevel}/10</span>
+                        </div>
+                        <div className="h-1.5 bg-neutral-200">
+                          <div
+                            className="h-full bg-brand"
+                            style={{ width: `${Math.min(100, detail.cutLevel * 10)}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-1.5 bg-neutral-200">
-                        <div
-                          className="h-full bg-brand"
-                          style={{ width: `${Math.min(100, detail.cutLevel * 10)}%` }}
-                        />
+                    )}
+                    {detail.glossLevel != null && (
+                      <div>
+                        <div className="mb-1 flex justify-between text-xs font-semibold uppercase">
+                          <span>Gloss</span>
+                          <span>{detail.glossLevel}/10</span>
+                        </div>
+                        <div className="h-1.5 bg-neutral-200">
+                          <div
+                            className="h-full bg-ink"
+                            style={{ width: `${Math.min(100, detail.glossLevel * 10)}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {detail.glossLevel != null && (
-                    <div>
-                      <div className="mb-1 flex justify-between text-xs font-semibold uppercase">
-                        <span>Gloss</span>
-                        <span>{detail.glossLevel}/10</span>
-                      </div>
-                      <div className="h-1.5 bg-neutral-200">
-                        <div
-                          className="h-full bg-ink"
-                          style={{ width: `${Math.min(100, detail.glossLevel * 10)}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={detail.stockQty <= 0}
-                  className={`${DARK_BTN} flex-1`}
-                  onClick={() => {
-                    updateBag(detail, 1)
-                    setPanel('bag')
-                  }}
+                <Link
+                  href={`/products/${detail.slug}`}
+                  onClick={() => setPanel(null)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase hover:underline"
                 >
-                  {detail.stockQty > 0 ? (
-                    <>
-                      Add to bag <Icon name="arrow" size={17} />
-                    </>
-                  ) : (
-                    'Out of stock'
-                  )}
-                </button>
-                <span className="flex items-center border border-neutral-300">
-                  {renderSaveButton(detail)}
-                </span>
+                  View full specifications <Icon name="arrow" size={14} />
+                </Link>
               </div>
 
-              <Link
-                href={`/products/${detail.slug}`}
-                onClick={() => setPanel(null)}
-                className="flex min-h-11 w-full items-center justify-center border border-neutral-300 text-sm font-semibold hover:border-ink"
-              >
-                View full product specifications
-              </Link>
-
-              <details className="border-y border-neutral-200" open>
-                <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold">
-                  How to use <Icon name="chevron" size={16} />
-                </summary>
-                <p className="pb-4 text-sm leading-relaxed text-neutral-700">{detail.howToUse}</p>
-              </details>
+              <div className="mt-auto shrink-0 border-t border-slate-200 bg-white pt-4">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={detail.stockQty <= 0}
+                    className={`${DARK_BTN} w-full px-3`}
+                    onClick={() => {
+                      updateBag(detail, 1)
+                      setPanel('bag')
+                    }}
+                  >
+                    {detail.stockQty > 0 ? 'Add to cart' : 'Out of stock'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={detail.stockQty <= 0}
+                    className={`${DARK_BTN} w-full bg-brand px-3 hover:bg-navy`}
+                    onClick={() => {
+                      updateBag(detail, 1)
+                      setPanel(null)
+                      router.push('/checkout')
+                    }}
+                  >
+                    Buy now <Icon name="arrow" size={16} />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
           {panel === 'bag' && (
-            <div className="flex flex-1 flex-col px-5 py-6 sm:px-7">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-5 sm:px-7">
               {bagCount > 0 ? (
                 <>
-                  <div className="mb-5 border border-slate-200 bg-[#f8fafc] p-3.5">
-                    <p className="text-xs font-semibold text-neutral-700">
-                      {freeShippingRemaining === 0
-                        ? 'Your bag qualifies for complimentary shipping.'
-                        : `Add ${money(freeShippingRemaining)} more for complimentary shipping.`}
-                    </p>
-                    <div className="mt-2 h-1.5 w-full bg-slate-200">
+                  <div className="mb-4 shrink-0 border border-slate-200 bg-[#f8fafc] p-4">
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-neutral-700">
+                      <span>
+                        {freeShippingRemaining === 0
+                          ? 'Your bag qualifies for complimentary shipping.'
+                          : `Add ${money(freeShippingRemaining)} more for complimentary shipping.`}
+                      </span>
+                      <span className="shrink-0 font-bold text-brand">{freeShippingProgress}%</span>
+                    </div>
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-slate-200">
                       <div
                         className="h-full bg-brand transition-all duration-300"
                         style={{ width: `${freeShippingProgress}%` }}
@@ -815,61 +967,96 @@ export function SiteShell({
                     </div>
                   </div>
 
-                  <ul className="divide-y divide-neutral-200 border-b border-neutral-200">
+                  <ul className="min-h-0 flex-1 divide-y divide-slate-200 overflow-y-auto border-y border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {bagLines.map((line) => (
-                      <li key={line.key} className="flex gap-3 py-4 first:pt-0">
-                        <ProductPhoto
-                          product={line.product}
-                          className="size-[62px] shrink-0 bg-neutral-100 p-2 sm:size-[76px]"
-                        />
+                      <li key={line.key} className="flex items-start gap-3.5 py-4">
+                        <Link
+                          href={`/products/${line.product.slug}`}
+                          onClick={() => setPanel(null)}
+                          className="shrink-0 border border-slate-200 bg-[#f8fafc] p-1.5 transition-colors hover:border-brand"
+                        >
+                          <ProductPhoto
+                            product={line.product}
+                            className="size-[64px] sm:size-[76px]"
+                          />
+                        </Link>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold">{line.product.name}</p>
-                          <p className="text-sm text-neutral-600">
-                            {line.product.brandName} · {line.sizeLabel}
-                          </p>
-                          <div className="mt-2 inline-flex items-center border border-neutral-300">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <Link
+                                href={`/products/${line.product.slug}`}
+                                onClick={() => setPanel(null)}
+                                className="block truncate font-semibold text-ink hover:text-brand"
+                              >
+                                {line.product.name}
+                              </Link>
+                              <p className="mt-0.5 text-xs font-medium text-neutral-600">
+                                {line.product.brandName} · {line.sizeLabel}
+                              </p>
+                            </div>
                             <button
                               type="button"
-                              className={ICON_BTN}
-                              aria-label={`Remove one ${line.product.name}`}
-                              onClick={() => updateBag(line.product, -1, line.variant)}
+                              aria-label={`Remove ${line.product.name} from bag`}
+                              onClick={() => updateBag(line.product, -line.quantity, line.variant)}
+                              className="inline-flex size-7 shrink-0 items-center justify-center text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-red-600"
                             >
-                              <Icon name="minus" size={16} />
-                            </button>
-                            <span className="min-w-6 text-center text-sm font-semibold">
-                              {line.quantity}
-                            </span>
-                            <button
-                              type="button"
-                              className={ICON_BTN}
-                              aria-label={`Add one ${line.product.name}`}
-                              onClick={() => updateBag(line.product, 1, line.variant)}
-                            >
-                              <Icon name="plus" size={16} />
+                              <Icon name="close" size={14} />
                             </button>
                           </div>
+
+                          <div className="mt-3 flex items-center justify-between gap-3">
+                            <div className="inline-flex items-center border border-slate-300 bg-white">
+                              <button
+                                type="button"
+                                className="inline-flex size-8 items-center justify-center text-ink transition-colors hover:bg-neutral-100"
+                                aria-label={`Remove one ${line.product.name}`}
+                                onClick={() => updateBag(line.product, -1, line.variant)}
+                              >
+                                <Icon name="minus" size={14} />
+                              </button>
+                              <span className="min-w-8 text-center text-xs font-bold">
+                                {line.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                className="inline-flex size-8 items-center justify-center text-ink transition-colors hover:bg-neutral-100"
+                                aria-label={`Add one ${line.product.name}`}
+                                onClick={() => updateBag(line.product, 1, line.variant)}
+                              >
+                                <Icon name="plus" size={14} />
+                              </button>
+                            </div>
+                            <span className="text-sm font-bold text-ink">
+                              {money(line.unitPrice * line.quantity)}
+                            </span>
+                          </div>
                         </div>
-                        <span className="text-sm font-bold">
-                          {money(line.unitPrice * line.quantity)}
-                        </span>
                       </li>
                     ))}
                   </ul>
 
-                  <div className="mt-5 space-y-2 text-sm">
+                  <div className="mt-4 shrink-0 space-y-2.5 border border-slate-200 bg-[#f8fafc] p-4 text-sm">
                     <div className="flex justify-between">
                       <span className="text-neutral-600">Subtotal</span>
-                      <span className="font-bold">{money(subtotal)}</span>
+                      <span className="font-bold text-ink">{money(subtotal)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-neutral-600">Estimated Shipping</span>
-                      <span className="font-semibold">
+                      <span className="font-semibold text-ink">
                         {freeShippingRemaining === 0 ? 'Complimentary' : money(settings.shippingFee)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t border-slate-200 pt-2.5 text-base">
+                      <span className="font-bold text-ink">Total</span>
+                      <span className="font-bold text-brand">
+                        {money(
+                          subtotal + (freeShippingRemaining === 0 ? 0 : settings.shippingFee)
+                        )}
                       </span>
                     </div>
                   </div>
 
-                  <div className="mt-auto space-y-2.5 pt-6">
+                  <div className="shrink-0 space-y-2.5 pt-4">
                     <Link
                       href="/checkout"
                       onClick={() => setPanel(null)}
@@ -883,13 +1070,18 @@ export function SiteShell({
                   </div>
                 </>
               ) : (
-                <div className="space-y-4 py-4">
-                  <Icon name="bag" size={30} />
-                  <p className="text-neutral-700">Your bag is empty.</p>
+                <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+                  <div className="mb-4 grid size-16 place-items-center bg-[#f4f6f9] text-brand">
+                    <Icon name="bag" size={28} />
+                  </div>
+                  <p className="font-display text-lg font-bold text-ink">Your bag is empty</p>
+                  <p className="mt-1.5 max-w-[26ch] text-sm text-neutral-600">
+                    Add detailing compounds, pads, or accessories to get started.
+                  </p>
                   <Link
                     href="/shop"
                     onClick={() => setPanel(null)}
-                    className={DARK_BTN}
+                    className={`${DARK_BTN} mt-6`}
                   >
                     Explore the catalog <Icon name="arrow" size={17} />
                   </Link>
@@ -919,21 +1111,33 @@ export function SiteShell({
           )}
 
           {panel === 'saved' && (
-            <div className="px-5 py-6 sm:px-7">
-              {renderResultList(
-                savedProducts,
-                'Nothing saved yet. Tap the heart on a product to save it to your wishlist.'
+            <div className="flex flex-1 flex-col px-5 py-6 sm:px-7">
+              {savedProducts.length > 0 ? (
+                renderResultList(savedProducts, '')
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+                  <div className="mb-4 grid size-16 place-items-center bg-[#f4f6f9] text-brand">
+                    <Icon name="heart" size={28} />
+                  </div>
+                  <p className="font-display text-lg font-bold text-ink">Your wishlist is empty</p>
+                  <p className="mt-1.5 max-w-[26ch] text-sm text-neutral-600">
+                    Nothing saved yet. Tap the heart on a product to save it to your wishlist.
+                  </p>
+                  <Link
+                    href="/shop"
+                    onClick={() => setPanel(null)}
+                    className={`${DARK_BTN} mt-6`}
+                  >
+                    Explore the catalog <Icon name="arrow" size={17} />
+                  </Link>
+                </div>
               )}
             </div>
           )}
 
           {panel === 'menu' && (
-            <nav aria-label="Store navigation" className="space-y-6 px-5 py-5 text-center sm:px-7">
-              <div>
-                <p className="mb-2 text-xs font-bold tracking-widest text-brand uppercase">
-                  Shop by category
-                </p>
-                <div className="divide-y divide-slate-200 border-y border-slate-200">
+            <nav aria-label="Store navigation" className="px-5 pb-3 pt-0 text-center sm:px-7">
+              <div className="divide-y divide-slate-200">
                   <Link
                     href="/shop"
                     onClick={() => setPanel(null)}
@@ -941,23 +1145,6 @@ export function SiteShell({
                   >
                     Shop All
                   </Link>
-                  {navCategories.map((cat) => (
-                    <Link
-                      key={cat.id}
-                      href={`/category/${cat.slug}`}
-                      onClick={() => setPanel(null)}
-                      className={MENU_LINK}
-                    >
-                      {cat.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-bold tracking-widest text-brand uppercase">
-                  Explore &amp; Account
-                </p>
-                <div className="divide-y divide-slate-200 border-y border-slate-200">
                   <Link
                     href="/new-arrivals"
                     onClick={() => setPanel(null)}
@@ -986,13 +1173,26 @@ export function SiteShell({
                   >
                     Track Order
                   </Link>
-                  <Link
-                    href={user ? '/account' : '/login'}
-                    onClick={() => setPanel(null)}
-                    className={MENU_LINK}
-                  >
-                    {user ? 'My Account' : 'Customer Login / Register'}
-                  </Link>
+                  {user ? (
+                    <Link
+                      href="/account"
+                      onClick={() => setPanel(null)}
+                      className={MENU_LINK}
+                    >
+                      My Account
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPanel(null)
+                        setLoginOpen(true)
+                      }}
+                      className={MENU_LINK}
+                    >
+                      Customer Login / Register
+                    </button>
+                  )}
                   {user && (
                     <button
                       type="button"
@@ -1009,7 +1209,6 @@ export function SiteShell({
                   >
                     About Moto Master
                   </button>
-                </div>
               </div>
             </nav>
           )}
@@ -1057,7 +1256,7 @@ export function SiteShell({
               </p>
               <p>
                 We collect only the contact, shipping, and order details required to process your
-                purchase, verify Razorpay payments, and send dispatch notifications via Brevo.
+                purchase, verify Razorpay payments, and send dispatch notifications via email.
               </p>
               <p>
                 <strong>Guest Checkout:</strong> You can complete orders without creating an
@@ -1107,6 +1306,8 @@ export function SiteShell({
           )}
         </Drawer>
       )}
+
+      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
     </>
   )
 }

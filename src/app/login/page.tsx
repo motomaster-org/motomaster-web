@@ -143,9 +143,9 @@ function LoginForm() {
           </h1>
           <p className="mt-2 text-sm text-neutral-600">
             {mode === 'login'
-              ? 'Customer accounts open your garage & orders; admin accounts open the Admin Console.'
+              ? 'Sign in to access your garage, saved wishlist, and order history.'
               : mode === 'forgot_email'
-                ? 'Enter your account email and we will send a 6-digit verification code via Brevo.'
+                ? 'Enter your account email and we will send a 6-digit verification code.'
                 : 'Enter the 6-digit code sent to your email and choose a new password.'}
           </p>
 
@@ -336,12 +336,6 @@ function LoginForm() {
             >
               Create a customer account
             </Link>
-            <div className="mt-3">
-              Prefer not to create an account?{' '}
-              <Link href="/checkout" className="font-semibold underline hover:text-brand">
-                Continue as guest
-              </Link>
-            </div>
           </div>
         </div>
       </div>

@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export default async function AdminPage() {
   const user = await getSessionUser()
   if (!user) {
-    redirect('/login?redirect=/admin')
+    redirect('/admin/login')
   }
 
   if (user.role !== 'admin') {
@@ -49,6 +49,12 @@ export default async function AdminPage() {
               className="border border-neutral-300 px-5 py-3 text-sm font-semibold"
             >
               My Account
+            </Link>
+            <Link
+              href="/admin/login"
+              className="bg-brand px-5 py-3 text-sm font-semibold text-white"
+            >
+              Admin Sign In
             </Link>
           </div>
         </div>

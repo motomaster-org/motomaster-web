@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { INDIA_STATES, INDIA_STATES_DISTRICTS } from '@/lib/india-locations'
 import type { Category, CustomerAddress, Product } from '@/types/store'
 import { Icon } from './Icons'
 import { ProductPhoto } from './ProductVisuals'
@@ -42,11 +43,8 @@ export function CheckoutClient({
   initialAddresses: CustomerAddress[]
 }) {
   const router = useRouter()
-  const { settings, user, bag, updateBag, clearBag, money } = useStore()
+  const { settings, user, bag, updateBag, clearBag, setLoginOpen, money } = useStore()
 
-  const [checkoutMode, setCheckoutMode] = useState<'guest' | 'account'>(
-    user ? 'account' : 'guest'
-  )
   const [selectedAddressId, setSelectedAddressId] = useState<number | 'new'>(
     initialAddresses[0]?.id ?? 'new'
   )
@@ -59,7 +57,6 @@ export function CheckoutClient({
 
   useEffect(() => {
     if (user) {
-      setCheckoutMode('account')
       setSaveAddress(true)
       setCustomerName((prev) => prev || user.name)
       setCustomerEmail((prev) => prev || user.email)
@@ -73,6 +70,52 @@ export function CheckoutClient({
   const [postalCode, setPostalCode] = useState('')
   const [country, setCountry] = useState('India')
   const [notes, setNotes] = useState('')
+  const [stateOpen, setStateOpen] = useState(false)
+  const [districtOpen, setDistrictOpen] = useState(false)
+  const [stateQuery, setStateQuery] = useState('')
+  const [districtQuery, setDistrictQuery] = useState('')
+  const stateRef = useRef<HTMLDivElement>(null)
+  const districtRef = useRef<HTMLDivElement>(null)
+
+  const filteredStates = useMemo(() => {
+    const q = stateQuery.trim().toLowerCase()
+    return q ? INDIA_STATES.filter((st) => st.toLowerCase().includes(q)) : INDIA_STATES
+  }, [stateQuery])
+
+  const districts = useMemo(
+    () => (stateName ? INDIA_STATES_DISTRICTS[stateName] || [] : []),
+    [stateName]
+  )
+
+  const filteredDistricts = useMemo(() => {
+    const q = districtQuery.trim().toLowerCase()
+    return q ? districts.filter((d) => d.toLowerCase().includes(q)) : districts
+  }, [districts, districtQuery])
+
+  useEffect(() => {
+    if (!stateOpen && !districtOpen) return
+    function handleOutside(e: MouseEvent) {
+      const target = e.target as Node
+      if (stateOpen && stateRef.current && !stateRef.current.contains(target)) {
+        setStateOpen(false)
+      }
+      if (districtOpen && districtRef.current && !districtRef.current.contains(target)) {
+        setDistrictOpen(false)
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setStateOpen(false)
+        setDistrictOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [stateOpen, districtOpen])
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -132,6 +175,14 @@ export function CheckoutClient({
   async function handleCheckoutSubmit(event: React.FormEvent) {
     event.preventDefault()
     setError('')
+    if (!stateName) {
+      setError('Please select your state.')
+      return
+    }
+    if (!city) {
+      setError('Please select your district.')
+      return
+    }
     setSubmitting(true)
 
     try {
@@ -139,7 +190,7 @@ export function CheckoutClient({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          checkoutMode: user && checkoutMode === 'account' ? 'account' : 'guest',
+          checkoutMode: user ? 'account' : 'guest',
           saveAddress: Boolean(user && saveAddress && selectedAddressId === 'new'),
           addressLabel: addressLabel.trim() || 'Home',
           customerName,
@@ -240,8 +291,8 @@ export function CheckoutClient({
 
   return (
     <SiteShell products={products} categories={categories}>
-      <div className={`${SHELL} py-8 lg:py-12`}>
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-5">
+      <div className={`${SHELL} overflow-x-clip py-6 pb-24 lg:py-12`}>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 md:mb-8 md:border-b md:border-neutral-200 md:pb-5">
           <div>
             <p className="mb-1 text-xs font-semibold tracking-[.17em] text-brand uppercase">
               Secure Checkout
@@ -250,7 +301,7 @@ export function CheckoutClient({
               Complete Your Order
             </h1>
           </div>
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold hover:text-brand">
+          <Link href="/" className="hidden items-center gap-2 text-sm font-semibold hover:text-brand md:inline-flex">
             <Icon name="arrowLeft" size={16} /> Back to catalog
           </Link>
         </div>
@@ -269,115 +320,99 @@ export function CheckoutClient({
             </Link>
           </div>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-            <div className="space-y-6 lg:col-span-7">
-              {/* Dual Mode Toggle: Guest vs Account */}
-              <div className="border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
-                <p className="mb-3 text-xs font-bold tracking-widest text-brand uppercase">
-                  Checkout Method
-                </p>
-                <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+            <div className="min-w-0 space-y-6 lg:col-span-7">
+              {/* Account / Saved Addresses Banner */}
+              {!user ? (
+                <div className="flex items-center justify-between gap-3 border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-sm font-bold text-ink">
+                      Already have an account?
+                    </p>
+                    <p className="mt-0.5 text-xs text-neutral-600 sm:text-sm">
+                      Sign in to use saved delivery addresses and view your order history.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setCheckoutMode('guest')}
-                    className={`min-h-12 border px-3 text-sm font-semibold transition-colors ${
-                      checkoutMode === 'guest' || !user
-                        ? 'border-ink bg-ink text-white'
-                        : 'border-neutral-300 bg-white text-ink hover:border-ink'
-                    }`}
+                    onClick={() => setLoginOpen(true)}
+                    className={`${DARK_BTN} min-h-10 shrink-0 bg-brand px-4 hover:bg-navy sm:px-5`}
                   >
-                    Guest Checkout
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutMode('account')}
-                    className={`min-h-12 border px-3 text-sm font-semibold transition-colors ${
-                      user && checkoutMode === 'account'
-                        ? 'border-ink bg-ink text-white'
-                        : 'border-neutral-300 bg-white text-ink hover:border-ink'
-                    }`}
-                  >
-                    {user ? `Account (${user.name.split(' ')[0]})` : 'Sign In for Account'}
+                    Sign In
                   </button>
                 </div>
-
-                {!user && checkoutMode === 'account' && (
-                  <div className="mt-4 border-t border-slate-200 pt-4 text-sm">
-                    <p className="text-neutral-700">
-                      Sign in to use saved delivery addresses and keep orders in your account history—or switch back to <strong>Guest Checkout</strong> with zero registration.
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Link href="/login?redirect=/checkout" className={DARK_BTN}>
-                        Sign in to account
-                      </Link>
-                      <Link
-                        href="/register?redirect=/checkout"
-                        className="inline-flex min-h-12 items-center border border-neutral-300 bg-white px-4 text-sm font-semibold hover:border-ink"
-                      >
-                        Create account
-                      </Link>
+              ) : (
+                <div className="border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold tracking-widest text-brand uppercase">
+                        Signed In Account
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-ink">
+                        {user.name} · <span className="font-normal text-neutral-600">{user.email}</span>
+                      </p>
                     </div>
                   </div>
-                )}
 
-                {user && checkoutMode === 'account' && initialAddresses.length > 0 && (
-                  <div className="mt-4 border-t border-slate-200 pt-4">
-                    <p className="mb-2 text-xs font-semibold text-neutral-600 uppercase">
-                      Saved Addresses
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {initialAddresses.map((addr) => (
+                  {initialAddresses.length > 0 && (
+                    <div className="mt-4 border-t border-slate-200 pt-4">
+                      <p className="mb-2 text-xs font-semibold text-neutral-600 uppercase">
+                        Saved Addresses
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {initialAddresses.map((addr) => (
+                          <button
+                            key={addr.id}
+                            type="button"
+                            onClick={() => setSelectedAddressId(addr.id)}
+                            className={`border p-3 text-left text-xs transition-colors ${
+                              selectedAddressId === addr.id
+                                ? 'border-brand bg-white ring-1 ring-brand'
+                                : 'border-slate-200 bg-white hover:border-neutral-400'
+                            }`}
+                          >
+                            <p className="font-bold text-ink">{addr.label}</p>
+                            <p className="mt-0.5 text-neutral-700">{addr.line1}</p>
+                            <p className="text-neutral-600">
+                              {addr.city}, {addr.state} {addr.postalCode}
+                            </p>
+                          </button>
+                        ))}
                         <button
-                          key={addr.id}
                           type="button"
-                          onClick={() => setSelectedAddressId(addr.id)}
-                          className={`border p-3 text-left text-xs transition-colors ${
-                            selectedAddressId === addr.id
+                          onClick={() => {
+                            setSelectedAddressId('new')
+                            setLine1('')
+                            setLine2('')
+                            setCity('')
+                            setStateName('')
+                            setPostalCode('')
+                          }}
+                          className={`border p-3 text-left text-xs font-semibold ${
+                            selectedAddressId === 'new'
                               ? 'border-brand bg-white ring-1 ring-brand'
-                              : 'border-slate-200 bg-white hover:border-neutral-400'
+                              : 'border-dashed border-neutral-300 bg-white hover:border-neutral-500'
                           }`}
                         >
-                          <p className="font-bold text-ink">{addr.label}</p>
-                          <p className="mt-0.5 text-neutral-700">{addr.line1}</p>
-                          <p className="text-neutral-600">
-                            {addr.city}, {addr.state} {addr.postalCode}
-                          </p>
+                          + Use a new address
                         </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedAddressId('new')
-                          setLine1('')
-                          setLine2('')
-                          setCity('')
-                          setStateName('')
-                          setPostalCode('')
-                        }}
-                        className={`border p-3 text-left text-xs font-semibold ${
-                          selectedAddressId === 'new'
-                            ? 'border-brand bg-white ring-1 ring-brand'
-                            : 'border-dashed border-neutral-300 bg-white hover:border-neutral-500'
-                        }`}
-                      >
-                        + Use a new address
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
-              <form onSubmit={handleCheckoutSubmit} className="space-y-5">
-                <div className="space-y-4 border border-neutral-200 p-5">
+              <form id="checkout-form" onSubmit={handleCheckoutSubmit} className="space-y-5">
+                <div className="space-y-4 md:border md:border-neutral-200 md:p-5">
                   <h2 className="font-display text-lg font-bold">Contact Information</h2>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <label className="block text-sm">
                       <span className="mb-1 block font-semibold">Full Name *</span>
                       <input
                         required
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
-                        placeholder="Aarav Mehta"
+                        placeholder="Enter full name"
                         className="min-h-11 w-full border border-neutral-300 px-3"
                       />
                     </label>
@@ -388,27 +423,26 @@ export function CheckoutClient({
                         type="tel"
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
-                        placeholder="+91 98765 43210"
+                        placeholder="Enter phone number"
                         className="min-h-11 w-full border border-neutral-300 px-3"
                       />
                     </label>
                   </div>
                   <label className="block text-sm">
                     <span className="mb-1 block font-semibold">
-                      Email Address * (Order confirmation &amp; tracking via Brevo)
+                      Email Address (Optional)
                     </span>
                     <input
-                      required
                       type="email"
                       value={customerEmail}
                       onChange={(e) => setCustomerEmail(e.target.value)}
-                      placeholder="you@example.com"
+                      placeholder="Enter email address (optional)"
                       className="min-h-11 w-full border border-neutral-300 px-3"
                     />
                   </label>
                 </div>
 
-                <div className="space-y-4 border border-neutral-200 p-5">
+                <div className="space-y-4 md:border md:border-neutral-200 md:p-5">
                   <h2 className="font-display text-lg font-bold">Shipping Address</h2>
                   <label className="block text-sm">
                     <span className="mb-1 block font-semibold">Address Line 1 *</span>
@@ -416,7 +450,7 @@ export function CheckoutClient({
                       required
                       value={line1}
                       onChange={(e) => setLine1(e.target.value)}
-                      placeholder="House / Flat / Studio No., Street"
+                      placeholder="Enter address line 1"
                       className="min-h-11 w-full border border-neutral-300 px-3"
                     />
                   </label>
@@ -425,62 +459,176 @@ export function CheckoutClient({
                     <input
                       value={line2}
                       onChange={(e) => setLine2(e.target.value)}
-                      placeholder="Landmark, Area"
+                      placeholder="Enter address line 2"
                       className="min-h-11 w-full border border-neutral-300 px-3"
                     />
                   </label>
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <label className="block text-sm">
-                      <span className="mb-1 block font-semibold">City *</span>
-                      <input
-                        required
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        placeholder="Mumbai"
-                        className="min-h-11 w-full border border-neutral-300 px-3"
-                      />
-                    </label>
-                    <label className="block text-sm">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    {/* State Dropdown */}
+                    <div ref={stateRef} className="relative text-sm">
                       <span className="mb-1 block font-semibold">State *</span>
-                      <input
-                        required
-                        value={stateName}
-                        onChange={(e) => setStateName(e.target.value)}
-                        placeholder="Maharashtra"
-                        className="min-h-11 w-full border border-neutral-300 px-3"
-                      />
-                    </label>
+                      <button
+                        type="button"
+                        aria-haspopup="listbox"
+                        aria-expanded={stateOpen}
+                        onClick={() => {
+                          setDistrictOpen(false)
+                          setStateOpen((v) => !v)
+                        }}
+                        className="flex min-h-11 w-full items-center justify-between border border-neutral-300 bg-white px-3 text-left transition-colors hover:border-brand"
+                      >
+                        <span className={`truncate ${stateName ? 'text-ink' : 'text-neutral-500'}`}>
+                          {stateName || 'Select state'}
+                        </span>
+                        <span
+                          className={`ml-2 shrink-0 text-neutral-500 transition-transform duration-200 ${
+                            stateOpen ? 'rotate-180' : ''
+                          }`}
+                        >
+                          <Icon name="chevron" size={14} />
+                        </span>
+                      </button>
+                      {stateOpen && (
+                        <div
+                          role="listbox"
+                          aria-label="Select state"
+                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full border border-slate-200 bg-white shadow-xl"
+                        >
+                          <div className="border-b border-slate-200 p-2">
+                            <input
+                              type="search"
+                              autoFocus
+                              value={stateQuery}
+                              onChange={(e) => setStateQuery(e.target.value)}
+                              placeholder="Search state..."
+                              className="min-h-9 w-full border border-slate-300 px-2.5 text-sm placeholder:text-neutral-400 focus:border-brand"
+                            />
+                          </div>
+                          <div className="drawer-scroll-y max-h-52 overflow-y-auto py-1">
+                            {filteredStates.length > 0 ? (
+                              filteredStates.map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={stateName === st}
+                                  onClick={() => {
+                                    setStateName(st)
+                                    setCity('')
+                                    setStateQuery('')
+                                    setDistrictQuery('')
+                                    setStateOpen(false)
+                                  }}
+                                  className={`block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 hover:text-brand ${
+                                    stateName === st
+                                      ? 'bg-slate-50 font-semibold text-brand'
+                                      : 'text-ink'
+                                  }`}
+                                >
+                                  {st}
+                                </button>
+                              ))
+                            ) : (
+                              <p className="px-3 py-2.5 text-xs text-neutral-500">No state found.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* District Dropdown */}
+                    <div ref={districtRef} className="relative text-sm">
+                      <span className="mb-1 block font-semibold">District *</span>
+                      <button
+                        type="button"
+                        disabled={!stateName}
+                        aria-haspopup="listbox"
+                        aria-expanded={districtOpen}
+                        onClick={() => {
+                          setStateOpen(false)
+                          setDistrictOpen((v) => !v)
+                        }}
+                        className="flex min-h-11 w-full items-center justify-between border border-neutral-300 bg-white px-3 text-left transition-colors hover:border-brand disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+                      >
+                        <span className={`truncate ${city ? 'text-ink' : 'text-neutral-500'}`}>
+                          {city || (stateName ? 'Select district' : 'Select state first')}
+                        </span>
+                        <span
+                          className={`ml-2 shrink-0 text-neutral-500 transition-transform duration-200 ${
+                            districtOpen ? 'rotate-180' : ''
+                          }`}
+                        >
+                          <Icon name="chevron" size={14} />
+                        </span>
+                      </button>
+                      {districtOpen && districts.length > 0 && (
+                        <div
+                          role="listbox"
+                          aria-label="Select district"
+                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full border border-slate-200 bg-white shadow-xl"
+                        >
+                          <div className="border-b border-slate-200 p-2">
+                            <input
+                              type="search"
+                              autoFocus
+                              value={districtQuery}
+                              onChange={(e) => setDistrictQuery(e.target.value)}
+                              placeholder="Search district..."
+                              className="min-h-9 w-full border border-slate-300 px-2.5 text-sm placeholder:text-neutral-400 focus:border-brand"
+                            />
+                          </div>
+                          <div className="drawer-scroll-y max-h-52 overflow-y-auto py-1">
+                            {filteredDistricts.length > 0 ? (
+                              filteredDistricts.map((dist) => (
+                                <button
+                                  key={dist}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={city === dist}
+                                  onClick={() => {
+                                    setCity(dist)
+                                    setDistrictQuery('')
+                                    setDistrictOpen(false)
+                                  }}
+                                  className={`block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 hover:text-brand ${
+                                    city === dist
+                                      ? 'bg-slate-50 font-semibold text-brand'
+                                      : 'text-ink'
+                                  }`}
+                                >
+                                  {dist}
+                                </button>
+                              ))
+                            ) : (
+                              <p className="px-3 py-2.5 text-xs text-neutral-500">
+                                No district found.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
                     <label className="block text-sm">
                       <span className="mb-1 block font-semibold">PIN / Postal Code *</span>
                       <input
                         required
                         value={postalCode}
                         onChange={(e) => setPostalCode(e.target.value)}
-                        placeholder="400001"
+                        placeholder="Enter PIN code"
                         className="min-h-11 w-full border border-neutral-300 px-3"
                       />
                     </label>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-sm">
-                      <span className="mb-1 block font-semibold">Country *</span>
-                      <input
-                        required
-                        value={country}
-                        onChange={(e) => setCountry(e.target.value)}
-                        className="min-h-11 w-full border border-neutral-300 px-3"
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      <span className="mb-1 block font-semibold">Delivery Notes (Optional)</span>
-                      <input
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Gate code or workshop hours"
-                        className="min-h-11 w-full border border-neutral-300 px-3"
-                      />
-                    </label>
-                  </div>
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Delivery Notes (Optional)</span>
+                    <input
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Enter delivery notes"
+                      className="min-h-11 w-full border border-neutral-300 px-3"
+                    />
+                  </label>
 
                   {user && selectedAddressId === 'new' && (
                     <div className="space-y-2 border-t border-slate-100 pt-3">
@@ -501,7 +649,7 @@ export function CheckoutClient({
                           <input
                             value={addressLabel}
                             onChange={(e) => setAddressLabel(e.target.value)}
-                            placeholder="Home"
+                            placeholder="Enter address label"
                             className="min-h-9 w-full max-w-xs border border-neutral-300 px-2.5 text-sm"
                           />
                         </label>
@@ -519,7 +667,7 @@ export function CheckoutClient({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`${DARK_BTN} w-full bg-brand py-4 text-base hover:bg-navy`}
+                  className={`${DARK_BTN} hidden w-full bg-brand py-4 text-base hover:bg-navy md:inline-flex`}
                 >
                   <Icon name="shield" size={18} />
                   {submitting
@@ -530,7 +678,7 @@ export function CheckoutClient({
             </div>
 
             {/* Order Summary */}
-            <aside className="lg:col-span-5">
+            <aside className="min-w-0 lg:col-span-5">
               <div className="sticky top-24 border border-slate-200 bg-[#f8fafc] p-5 sm:p-6">
                 <h2 className="font-display text-xl font-bold">Order Summary</h2>
                 <ul className="mt-4 divide-y divide-slate-200 border-b border-slate-200">
@@ -593,7 +741,7 @@ export function CheckoutClient({
                   <Icon name="shield" size={16} />
                   <span>
                     Payments processed securely via Razorpay (UPI, Cards, Netbanking, Wallets).
-                    Order updates sent via Brevo.
+                    Order updates sent via email.
                   </span>
                 </div>
               </div>
@@ -601,6 +749,29 @@ export function CheckoutClient({
           </div>
         )}
       </div>
+
+      {/* Mobile Sticky Bottom Checkout Bar */}
+      {bagItems.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur md:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-neutral-500 uppercase">Total</p>
+              <p className="text-base font-bold text-ink">{money(total)}</p>
+            </div>
+            <button
+              type="submit"
+              form="checkout-form"
+              disabled={submitting}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 bg-ink px-4 text-xs font-semibold text-white transition-colors hover:bg-brand disabled:opacity-50 sm:text-sm"
+            >
+              <Icon name="shield" size={16} />
+              {submitting
+                ? 'Preparing Razorpay Checkout...'
+                : `Pay ${money(total)} with Razorpay`}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Demo Payment Verification Modal when Razorpay ENV keys are not set yet */}
       {demoOrderPrompt && (
@@ -616,7 +787,7 @@ export function CheckoutClient({
               Order <strong>{demoOrderPrompt.orderNumber}</strong> has been created for{' '}
               <strong>{money(demoOrderPrompt.totalAmount)}</strong>. Since{' '}
               <code>RAZORPAY_KEY_ID</code> is not yet set in <code>.env</code>, you can simulate
-              a successful Razorpay payment below to test stock deduction, Brevo email logging,
+              a successful Razorpay payment below to test stock deduction, email logging,
               and order tracking.
             </p>
             <div className="mt-5 flex gap-3">
