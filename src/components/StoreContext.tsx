@@ -79,6 +79,8 @@ interface StoreContextValue {
   toggleSaved: (product: Product) => Promise<void>
   panel: StoreDrawerPanel
   setPanel: (panel: StoreDrawerPanel) => void
+  loginOpen: boolean
+  setLoginOpen: (open: boolean) => void
   statusMessage: string
   setStatusMessage: (msg: string) => void
   money: (amount: number) => string
@@ -128,6 +130,7 @@ export function StoreProvider({
     }
   }, [initialUser, initialWishlistIds])
   const [panel, setPanel] = useState<StoreDrawerPanel>(null)
+  const [loginOpen, setLoginOpen] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
   const [hydrated, setHydrated] = useState(false)
 
@@ -280,6 +283,8 @@ export function StoreProvider({
       toggleSaved,
       panel,
       setPanel,
+      loginOpen,
+      setLoginOpen,
       statusMessage,
       setStatusMessage,
       money,
@@ -296,6 +301,7 @@ export function StoreProvider({
       savedIds,
       toggleSaved,
       panel,
+      loginOpen,
       statusMessage,
       money,
       bagCount,

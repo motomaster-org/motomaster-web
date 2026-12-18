@@ -81,7 +81,7 @@ export function TrackOrderClient({
                 Thank you, {order.customerName}! Your order is confirmed.
               </p>
               <p className="mt-1 text-sm">
-                A confirmation email has been queued via Brevo to{' '}
+                A confirmation email has been queued to{' '}
                 <strong>{order.customerEmail}</strong>. Bookmark this page to track your dispatch.
               </p>
             </div>
