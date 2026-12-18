@@ -223,7 +223,7 @@ export function LoginModal({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
-      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto border border-slate-200 bg-white p-0 text-ink shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px] backdrop:animate-fade-in animate-fade-up"
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-0 text-ink shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px] backdrop:animate-fade-in animate-fade-up"
     >
       <div className="p-6 sm:p-8">
         <div className="grid grid-cols-[40px_1fr_40px] items-center">
@@ -269,7 +269,7 @@ export function LoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
               />
             </label>
             <div className="block text-sm">
@@ -290,7 +290,7 @@ export function LoginModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
                 />
                 <button
                   type="button"
@@ -328,7 +328,7 @@ export function LoginModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Aarav Mehta"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
               />
             </label>
             <label className="block text-sm">
@@ -339,7 +339,7 @@ export function LoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
               />
             </label>
             <label className="block text-sm">
@@ -349,7 +349,7 @@ export function LoginModal({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
               />
             </label>
             <label className="block text-sm">
@@ -362,7 +362,7 @@ export function LoginModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
                 />
                 <button
                   type="button"
@@ -401,7 +401,7 @@ export function LoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
               />
             </label>
 
@@ -439,7 +439,7 @@ export function LoginModal({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-11 w-full border border-neutral-300 bg-neutral-50 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3"
               />
             </label>
             <label className="block text-sm">
@@ -452,7 +452,7 @@ export function LoginModal({
                 value={resetCode}
                 onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="123456"
-                className="min-h-11 w-full border border-neutral-300 px-3 font-mono text-base tracking-[0.35em]"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 font-mono text-base tracking-[0.35em]"
               />
             </label>
             <label className="block text-sm">
@@ -465,7 +465,7 @@ export function LoginModal({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
                 />
                 <button
                   type="button"
@@ -487,7 +487,7 @@ export function LoginModal({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
                 />
                 <button
                   type="button"

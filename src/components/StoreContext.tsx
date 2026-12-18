@@ -18,6 +18,7 @@ export type StoreDrawerPanel =
   | 'bag'
   | 'saved'
   | 'menu'
+  | 'track'
   | 'about'
   | 'shipping'
   | 'privacy'
