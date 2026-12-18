@@ -327,15 +327,11 @@ export function CatalogCollectionClient({
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
                 {visible.map((product, index) => {
                   const badge =
-                    badgeMode === 'new'
-                      ? 'NEW'
-                      : badgeMode === 'rank'
-                        ? null
-                        : product.packCount && product.packCount > 1
-                          ? `${product.packCount} PACK`
-                          : product.isNewArrival
-                            ? 'NEW'
-                            : null
+                    badgeMode === 'new' || badgeMode === 'rank'
+                      ? null
+                      : product.packCount && product.packCount > 1
+                        ? `${product.packCount} PACK`
+                        : null
 
                   return (
                     <ProductCard
