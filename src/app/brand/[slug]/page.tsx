@@ -105,12 +105,13 @@ export default async function BrandPage({
         title={brand.name}
         description={description}
         brandLogoUrl={brand.logoUrl}
-        products={brandProducts}
+        products={allProducts}
         allProducts={allProducts}
         brands={brands}
         categories={categories}
+        initialBrand={brand.name}
         showCategoryPills
-        showBrandFilter={false}
+        showBrandFilter
         badgeMode="default"
       />
     </>

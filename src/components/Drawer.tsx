@@ -70,19 +70,19 @@ export function Drawer({
       onClick={(event) => {
         if (event.target === event.currentTarget) requestClose()
       }}
-      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-[84vw] max-w-[340px] bg-white text-ink shadow-2xl backdrop:bg-black/50 sm:w-full sm:max-w-[440px] ${
+      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-[84vw] max-w-[340px] bg-[#f8fafc] text-ink shadow-2xl backdrop:bg-black/50 sm:w-full sm:max-w-[440px] ${
         closing ? 'backdrop:animate-fade-out' : 'backdrop:animate-fade-in'
       } ${
         lockOuterScroll ? 'overflow-hidden' : 'drawer-scroll-y overflow-y-auto'
       } ${
         side === 'left'
-          ? `right-auto left-0 border-r border-slate-200 ${closing ? 'animate-drawer-left-out' : 'animate-drawer-left'}`
-          : `right-0 left-auto border-l border-slate-200 ${closing ? 'animate-drawer-right-out' : 'animate-drawer-right'}`
+          ? `right-auto left-0 ${closing ? 'animate-drawer-left-out' : 'animate-drawer-left'}`
+          : `right-0 left-auto ${closing ? 'animate-drawer-right-out' : 'animate-drawer-right'}`
       }`}
     >
       <div className={lockOuterScroll ? 'flex h-full flex-col overflow-hidden' : 'flex min-h-full flex-col'}>
         <div
-          className={`sticky top-0 z-10 items-center gap-4 border-b border-neutral-200 bg-white px-5 py-3 sm:px-7 ${
+          className={`sticky top-0 z-10 items-center gap-4 bg-[#f8fafc] px-5 py-3 sm:px-7 ${
             side === 'left' ? 'grid grid-cols-[44px_1fr_44px]' : 'flex justify-between'
           }`}
         >
