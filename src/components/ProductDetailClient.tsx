@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { Category, Product, ProductSizeVariant } from '@/types/store'
 import { toOptimizedProductWebpUrl } from '@/lib/media-url'
 import { Icon } from './Icons'
+import { ProductCard } from './ProductCard'
 import { Photo, ProductPhoto } from './ProductVisuals'
 import { RevealOnScroll } from './RevealOnScroll'
 import { DARK_BTN, ICON_BTN, SHELL, SiteShell } from './SiteHeaderFooter'
@@ -29,7 +30,9 @@ export function ProductDetailClient({
   const router = useRouter()
   const { settings, updateBag, savedIds, toggleSaved, setPanel, money } = useStore()
   const [qty, setQty] = useState(1)
-  const [activeImage, setActiveImage] = useState(product.primaryImageUrl)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [dragOffsetX, setDragOffsetX] = useState(0)
+  const [touchStartX, setTouchStartX] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState<DetailTab>('specs')
   const sizeVariants = product.sizeVariants ?? []
   const [selectedVariantId, setSelectedVariantId] = useState<string>(sizeVariants[0]?.id ?? '')
@@ -45,6 +48,29 @@ export function ProductDetailClient({
   const isSaved = savedIds.includes(product.id)
   const gallery =
     product.galleryUrls.length > 0 ? product.galleryUrls : [product.primaryImageUrl]
+  const safeIndex = Math.min(activeIndex, gallery.length - 1)
+
+  function handleTouchStart(e: React.TouchEvent) {
+    if (gallery.length <= 1) return
+    setTouchStartX(e.touches[0].clientX)
+    setDragOffsetX(0)
+  }
+
+  function handleTouchMove(e: React.TouchEvent) {
+    if (touchStartX === null) return
+    setDragOffsetX(e.touches[0].clientX - touchStartX)
+  }
+
+  function handleTouchEnd() {
+    if (touchStartX === null) return
+    if (dragOffsetX < -40 && safeIndex < gallery.length - 1) {
+      setActiveIndex(safeIndex + 1)
+    } else if (dragOffsetX > 40 && safeIndex > 0) {
+      setActiveIndex(safeIndex - 1)
+    }
+    setTouchStartX(null)
+    setDragOffsetX(0)
+  }
 
   const lineTotal = activePrice * qty
   const qualifiesFreeShipping = lineTotal >= settings.freeShippingThreshold
@@ -60,109 +86,104 @@ export function ProductDetailClient({
 
   return (
     <SiteShell products={allProducts} categories={categories}>
-      <div className={`${SHELL} py-5 pb-24 md:pb-12 lg:py-10`}>
-        {/* Breadcrumb */}
-        <nav
-          aria-label="Breadcrumb"
-          className="mb-5 flex flex-wrap items-center gap-2 text-xs text-neutral-600 sm:mb-7 sm:text-sm"
-        >
-          <Link href="/" className="hover:text-brand hover:underline">
-            Home
-          </Link>
-          <span>/</span>
-          <Link
-            href={`/?category=${encodeURIComponent(product.categoryName)}#catalog`}
-            className="hover:text-brand hover:underline"
-          >
-            {product.categoryName}
-          </Link>
-          <span>/</span>
-          <span className="font-semibold text-ink">{product.name}</span>
-        </nav>
-
-        <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Left: Compact Portrait Product Gallery */}
-          <div className="animate-fade-up mx-auto w-full max-w-[300px] space-y-3 sm:max-w-[340px] lg:col-span-5 lg:max-w-[380px]">
-            <div className="relative aspect-[4/5] w-full overflow-hidden border border-slate-200 bg-white p-2">
-              {product.packCount && product.packCount > 1 ? (
-                <ProductPhoto product={product} className="size-full" />
-              ) : (
-                <Photo
-                  src={toOptimizedProductWebpUrl(activeImage, 1000)}
-                  alt={`${product.brandName} ${product.name}`}
-                  className="size-full object-contain"
-                />
-              )}
-
-              <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 sm:top-4 sm:left-4">
-                {product.isNewArrival && (
-                  <span className="bg-white px-2.5 py-1 text-xs font-bold tracking-wider text-brand uppercase shadow-xs">
-                    NEW
-                  </span>
-                )}
-                {product.packCount && product.packCount > 1 && (
-                  <span className="bg-ink px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
-                    {product.packCount} PACK
-                  </span>
-                )}
-                {savingsPercent > 0 && (
-                  <span className="bg-brand px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
-                    SAVE {savingsPercent}%
-                  </span>
-                )}
-              </div>
-
-              <button
-                type="button"
-                aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
-                aria-pressed={isSaved}
-                onClick={() => toggleSaved(product)}
-                className={`${ICON_BTN} absolute top-3 right-3 border border-slate-200 bg-white/95 sm:top-4 sm:right-4 ${
-                  isSaved ? 'text-brand [&_svg]:fill-current' : ''
-                }`}
+      <div className={`${SHELL} pt-0 pb-24 sm:py-6 md:pb-12 lg:py-10`}>
+        <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12">
+          {/* Left: Product Gallery (thumbnails left on desktop, bottom on mobile) */}
+          <div className="animate-fade-up min-w-0">
+            <div className="flex flex-col gap-3 md:flex-row md:items-start">
+              {/* Main Image (full width on mobile, swipeable with smooth slide animation) */}
+              <div
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                className="relative -mx-4 aspect-square w-[calc(100%+32px)] flex-1 touch-pan-y overflow-hidden border-y border-slate-200 bg-white sm:mx-0 sm:w-full sm:border"
               >
-                <Icon name="heart" size={19} />
-              </button>
-            </div>
-
-            {gallery.length > 1 && !product.packCount && (
-              <div className="grid grid-cols-4 gap-2">
-                {gallery.map((url, idx) => (
-                  <button
-                    key={`${url}-${idx}`}
-                    type="button"
-                    onClick={() => setActiveImage(url)}
-                    className={`border bg-white p-1 transition-colors ${
-                      activeImage === url ? 'border-brand ring-1 ring-brand' : 'border-slate-200 hover:border-slate-400'
+                {product.packCount && product.packCount > 1 ? (
+                  <div className="size-full p-4 sm:p-6">
+                    <ProductPhoto product={product} className="size-full" />
+                  </div>
+                ) : (
+                  <div
+                    className={`flex size-full ${
+                      touchStartX === null ? 'transition-transform duration-350 ease-out' : ''
                     }`}
+                    style={{
+                      transform: `translateX(calc(-${safeIndex * 100}% + ${dragOffsetX}px))`,
+                    }}
                   >
-                    <Photo
-                      src={toOptimizedProductWebpUrl(url, 400)}
-                      alt=""
-                      className="aspect-square w-full object-contain"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
+                    {gallery.map((url, idx) => (
+                      <div key={`${url}-${idx}`} className="size-full shrink-0 p-4 sm:p-6">
+                        <Photo
+                          src={toOptimizedProductWebpUrl(url, 1200)}
+                          alt={`${product.brandName} ${product.name}`}
+                          className="size-full object-contain select-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-            {/* Quick Value Bar below image on Desktop */}
-            <div className="hidden grid-cols-2 gap-2 border border-slate-200 bg-[#f8fafc] p-3.5 text-xs sm:grid">
-              <div>
-                <p className="font-bold text-ink uppercase">Size / Pack</p>
-                <p className="mt-0.5 text-neutral-600">{activeVolumeLabel}</p>
+                <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 sm:top-4 sm:left-4">
+                  {product.isNewArrival && (
+                    <span className="bg-brand px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
+                      NEW
+                    </span>
+                  )}
+                  {product.packCount && product.packCount > 1 && (
+                    <span className="bg-ink px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
+                      {product.packCount} PACK
+                    </span>
+                  )}
+                  {savingsPercent > 0 && (
+                    <span className="bg-brand px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
+                      SAVE {savingsPercent}%
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
+                  aria-pressed={isSaved}
+                  onClick={() => toggleSaved(product)}
+                  className={`inline-flex size-9 items-center justify-center absolute top-3 right-3 sm:top-4 sm:right-4 transition-colors hover:text-brand ${
+                    isSaved ? 'text-brand [&_svg]:fill-current' : ''
+                  }`}
+                >
+                  <Icon name="heart" size={18} />
+                </button>
               </div>
-              <div>
-                <p className="font-bold text-ink uppercase">Dispatch</p>
-                <p className="mt-0.5 text-neutral-600">Ships within 24–48 hrs</p>
-              </div>
+
+              {/* Secondary Thumbnails: bottom on mobile, left on desktop */}
+              {gallery.length > 1 && !product.packCount && (
+                <div className="grid grid-cols-4 gap-2 md:order-first md:w-20 md:shrink-0 md:grid-cols-1">
+                  {gallery.map((url, idx) => (
+                    <button
+                      key={`${url}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveIndex(idx)}
+                      className={`border bg-white p-1 transition-colors ${
+                        safeIndex === idx
+                          ? 'border-brand ring-1 ring-brand'
+                          : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <Photo
+                        src={toOptimizedProductWebpUrl(url, 400)}
+                        alt=""
+                        className="aspect-square w-full object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Right: Purchase & Spec Column */}
           <div
             style={{ animationDelay: '80ms' }}
-            className="animate-fade-up flex flex-col lg:col-span-7"
+            className="animate-fade-up flex min-w-0 flex-col"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
@@ -214,12 +235,7 @@ export function ProductDetailClient({
                 <div className="flex flex-wrap gap-2">
                   {sizeVariants.map((sv) => {
                     const isSelected = activeVariant?.id === sv.id
-                    function handleBuyNow() {
-    updateBag(product, qty, activeVariant)
-    router.push('/checkout')
-  }
-
-  return (
+                    return (
                       <button
                         key={sv.id}
                         type="button"
@@ -260,12 +276,7 @@ export function ProductDetailClient({
                     const label = variant.packCount
                       ? `${variant.packCount === 2 ? 'Duo' : 'Trio'} (${variant.packCount}×)`
                       : 'Single (1×)'
-                    function handleBuyNow() {
-    updateBag(product, qty, activeVariant)
-    router.push('/checkout')
-  }
-
-  return (
+                    return (
                       <Link
                         key={variant.id}
                         href={`/products/${variant.slug}`}
@@ -310,29 +321,29 @@ export function ProductDetailClient({
               </span>
             </div>
 
-            {/* Quantity & Action Buttons */}
-            <div className="mt-5 space-y-2.5">
-              <div className="flex gap-2">
-                <div className="inline-flex items-center border border-neutral-300 bg-white">
-                  <button
-                    type="button"
-                    aria-label="Decrease quantity"
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className={ICON_BTN}
-                  >
-                    <Icon name="minus" size={16} />
-                  </button>
-                  <span className="min-w-9 text-center text-sm font-bold">{qty}</span>
-                  <button
-                    type="button"
-                    aria-label="Increase quantity"
-                    onClick={() => setQty((q) => Math.min(Math.max(1, activeStockQty), q + 1))}
-                    className={ICON_BTN}
-                  >
-                    <Icon name="plus" size={16} />
-                  </button>
-                </div>
+            {/* Quantity & Action Buttons (same line) */}
+            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="inline-flex w-fit items-center border border-neutral-300 bg-white">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  className={ICON_BTN}
+                >
+                  <Icon name="minus" size={16} />
+                </button>
+                <span className="min-w-9 text-center text-sm font-bold">{qty}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  onClick={() => setQty((q) => Math.min(Math.max(1, activeStockQty), q + 1))}
+                  className={ICON_BTN}
+                >
+                  <Icon name="plus" size={16} />
+                </button>
+              </div>
 
+              <div className="grid flex-1 grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={activeStockQty <= 0}
@@ -340,27 +351,21 @@ export function ProductDetailClient({
                     updateBag(product, qty, activeVariant)
                     setPanel('bag')
                   }}
-                  className={`${DARK_BTN} flex-1`}
+                  className={`${DARK_BTN} w-full px-3`}
                 >
-                  {activeStockQty > 0 ? (
-                    <>
-                      Add to Bag <Icon name="arrow" size={17} />
-                    </>
-                  ) : (
-                    'Out of stock'
-                  )}
+                  {activeStockQty > 0 ? 'Add to Cart' : 'Out of stock'}
                 </button>
-              </div>
 
-              {activeStockQty > 0 && (
-                <button
-                  type="button"
-                  onClick={handleBuyNow}
-                  className="flex min-h-12 w-full items-center justify-center gap-2 border border-brand bg-brand text-sm font-semibold text-white transition-colors hover:bg-navy"
-                >
-                  <Icon name="shield" size={16} /> Buy Now
-                </button>
-              )}
+                {activeStockQty > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleBuyNow}
+                    className="flex min-h-12 w-full items-center justify-center gap-2 border border-brand bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-navy"
+                  >
+                    <Icon name="shield" size={16} /> Buy Now
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Technical Tabs */}
@@ -392,19 +397,19 @@ export function ProductDetailClient({
 
               {activeTab === 'specs' && (
                 <dl key="specs" className="grid animate-fade-in grid-cols-1 gap-3 pt-4 text-sm sm:grid-cols-2">
-                  <div className="border border-slate-200 bg-[#f8fafc] p-3">
+                  <div className="bg-[#f8fafc] p-3">
                     <dt className="text-xs text-neutral-500 uppercase">Brand</dt>
                     <dd className="font-semibold">{product.brandName}</dd>
                   </div>
-                  <div className="border border-slate-200 bg-[#f8fafc] p-3">
+                  <div className="bg-[#f8fafc] p-3">
                     <dt className="text-xs text-neutral-500 uppercase">Volume / Pack</dt>
                     <dd className="font-semibold">{activeVolumeLabel}</dd>
                   </div>
-                  <div className="border border-slate-200 bg-[#f8fafc] p-3">
+                  <div className="bg-[#f8fafc] p-3">
                     <dt className="text-xs text-neutral-500 uppercase">Category</dt>
                     <dd className="font-semibold">{product.categoryName}</dd>
                   </div>
-                  <div className="border border-slate-200 bg-[#f8fafc] p-3">
+                  <div className="bg-[#f8fafc] p-3">
                     <dt className="text-xs text-neutral-500 uppercase">SKU</dt>
                     <dd className="font-mono text-xs font-semibold">{activeSku}</dd>
                   </div>
@@ -435,7 +440,7 @@ export function ProductDetailClient({
                   </p>
                   <p>
                     Both <strong>Guest Checkout</strong> and <strong>Registered Accounts</strong>{' '}
-                    receive live order tracking links via Brevo email.
+                    receive live order tracking links via email.
                   </p>
                 </div>
               )}
@@ -461,69 +466,19 @@ export function ProductDetailClient({
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:gap-5">
-              {related.map((item) => {
-                const itemSaved = savedIds.includes(item.id)
-                function handleBuyNow() {
-    updateBag(product, qty, activeVariant)
-    router.push('/checkout')
-  }
-
-  return (
-                  <article key={item.id} className="flex min-w-0 flex-col">
-                    <div className="relative">
-                      <Link
-                        href={`/products/${item.slug}`}
-                        className="block overflow-hidden border border-slate-200 bg-white transition-colors duration-200 hover:border-brand"
-                      >
-                        <ProductPhoto
-                          product={item}
-                          className="aspect-square w-full"
-                        />
-                      </Link>
-                      <button
-                        type="button"
-                        aria-label={`Save ${item.name}`}
-                        aria-pressed={itemSaved}
-                        onClick={() => toggleSaved(item)}
-                        className={`${ICON_BTN} absolute top-1 right-1 bg-white/90 sm:top-2 sm:right-2 ${
-                          itemSaved ? 'text-brand [&_svg]:fill-current' : ''
-                        }`}
-                      >
-                        <Icon name="heart" size={19} />
-                      </button>
-                    </div>
-                    <div className="flex flex-1 flex-col pt-3">
-                      <p className="text-sm font-medium text-brand">{item.brandName}</p>
-                      <h3>
-                        <Link
-                          href={`/products/${item.slug}`}
-                          className="inline-flex min-h-11 items-center text-base leading-tight font-bold tracking-tight hover:text-brand sm:text-lg"
-                        >
-                          {item.name}
-                        </Link>
-                      </h3>
-                      <p className="line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600">
-                        {item.subtitle}
-                      </p>
-                      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-                        <span className="text-sm font-bold sm:text-base">{money(item.price)}</span>
-                        <button
-                          type="button"
-                          disabled={item.stockQty <= 0}
-                          className={`${ICON_BTN} border border-neutral-300 hover:border-brand disabled:opacity-40`}
-                          aria-label={`Add ${item.name} to bag`}
-                          onClick={() => {
-                            updateBag(item, 1)
-                            setPanel('bag')
-                          }}
-                        >
-                          <Icon name="plus" size={18} />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                )
-              })}
+              {related.map((item) => (
+                <ProductCard
+                  key={item.id}
+                  product={item}
+                  badge={
+                    item.packCount && item.packCount > 1
+                      ? `${item.packCount} PACK`
+                      : item.isNewArrival
+                        ? 'NEW'
+                        : null
+                  }
+                />
+              ))}
             </div>
           </section>
           </RevealOnScroll>

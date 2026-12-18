@@ -17,7 +17,13 @@ const checkoutSchema = z.object({
   saveAddress: z.boolean().optional().default(false),
   addressLabel: z.string().trim().max(40).optional(),
   customerName: z.string().trim().min(2, 'Full name is required.'),
-  customerEmail: z.string().trim().email('Valid email address is required.'),
+  customerEmail: z
+    .string()
+    .trim()
+    .email('Please enter a valid email address.')
+    .or(z.literal(''))
+    .optional()
+    .default(''),
   customerPhone: z.string().trim().min(7, 'Valid phone number is required.'),
   shippingLine1: z.string().trim().min(3, 'Street address is required.'),
   shippingLine2: z.string().trim().optional().nullable(),
