@@ -16,9 +16,9 @@ export const SHELL =
 export const ICON_BTN =
   'inline-flex size-11 shrink-0 items-center justify-center transition-colors hover:bg-neutral-100'
 export const DARK_BTN =
-  'inline-flex min-h-12 items-center justify-center gap-3 bg-ink px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-brand active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-ink px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-brand active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50'
 export const LIGHT_BTN =
-  'inline-flex min-h-12 w-fit items-center gap-5 bg-white px-5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-neutral-200 active:translate-y-px'
+  'inline-flex min-h-12 w-fit items-center gap-5 rounded-lg bg-white px-5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-neutral-200 active:translate-y-px'
 
 const MENU_LINK =
   'flex min-h-12 w-full items-center justify-center py-2.5 text-center font-display text-xl font-extrabold tracking-tight hover:text-brand sm:min-h-14 sm:py-3 sm:text-[26px]'
@@ -68,6 +68,7 @@ export function SiteShell({
   } = useStore()
 
   const [query, setQuery] = useState('')
+  const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [searchFocused, setSearchFocused] = useState(false)
   const searchBoxRef = useRef<HTMLDivElement>(null)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
@@ -137,6 +138,20 @@ export function SiteShell({
   )
 
   const searchResults = useMemo(() => searchProducts(products, query), [products, query])
+
+  const placeholderNames = useMemo(() => {
+    const names = products.slice(0, 6).map((p) => p.name)
+    return names.length > 0 ? names : ['Rupes BigFoot', 'Menzerna 2500', 'Finishing Polish']
+  }, [products])
+
+  useEffect(() => {
+    if (query.length > 0 || placeholderNames.length <= 1) return
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      setPlaceholderIndex((i) => (i + 1) % placeholderNames.length)
+    }, 2500)
+    return () => window.clearInterval(timer)
+  }, [query.length, placeholderNames.length])
 
   const savedProducts = useMemo(
     () => products.filter((p) => savedIds.includes(p.id)),
@@ -262,12 +277,12 @@ export function SiteShell({
     <>
       {/* Top Announcement Bar */}
       <div className="flex min-h-9 items-center justify-center overflow-hidden bg-navy px-4 text-white">
-        <a
+        <Link
           href="/#offers"
           className="inline-flex min-h-9 items-center justify-center text-center text-xs font-medium tracking-wide whitespace-nowrap hover:text-[#c6dfff] motion-safe:animate-announcement-slide"
         >
           Free shipping on orders above ₹1,000
-        </a>
+        </Link>
       </div>
 
       {/* Main Sticky Header */}
@@ -315,27 +330,48 @@ export function SiteShell({
                 setSearchFocused(false)
                 setPanel('search')
               }}
-              className="flex w-full min-w-0 border border-slate-300 bg-[#f8fafc] text-ink transition-colors focus-within:border-brand focus-within:bg-white"
+              className="flex w-full min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-[#f8fafc] text-ink transition-colors focus-within:border-brand focus-within:bg-white"
             >
               <label htmlFor="header-search" className="sr-only">
                 Search Moto Master products
               </label>
-              <input
-                id="header-search"
-                type="search"
-                autoComplete="off"
-                value={query}
-                onFocus={() => setSearchFocused(true)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setSearchFocused(false)
-                }}
-                onChange={(event) => {
-                  setQuery(event.target.value)
-                  setSearchFocused(true)
-                }}
-                placeholder="Search Rupes, Menzerna, polishes..."
-                className="min-w-0 flex-1 bg-transparent px-3.5 text-sm placeholder:text-neutral-500 focus-visible:-outline-offset-4"
-              />
+              <div className="relative flex min-w-0 flex-1 items-center">
+                <input
+                  id="header-search"
+                  type="search"
+                  autoComplete="off"
+                  value={query}
+                  onFocus={() => setSearchFocused(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchFocused(false)
+                  }}
+                  onChange={(event) => {
+                    setQuery(event.target.value)
+                    setSearchFocused(true)
+                  }}
+                  className="min-w-0 w-full flex-1 bg-transparent px-3.5 text-xs focus-visible:-outline-offset-4 sm:text-[13px]"
+                />
+                {!query && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center overflow-hidden px-3.5 text-xs text-neutral-500"
+                  >
+                    <span className="shrink-0">Search&nbsp;</span>
+                    <div className="h-6 min-w-0 flex-1 overflow-hidden">
+                      <div
+                        className="transition-transform duration-400 ease-out"
+                        style={{ transform: `translateY(-${placeholderIndex * 24}px)` }}
+                      >
+                        {placeholderNames.map((name, idx) => (
+                          <div key={`${name}-${idx}`} className="flex h-6 items-center">
+                            <span className="truncate">{name}...</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
               <button
                 type="submit"
                 aria-label="Search products"
@@ -514,13 +550,15 @@ export function SiteShell({
               aria-label={`Shopping bag, ${bagCount} items`}
               onClick={() => setPanel('bag')}
             >
-              <Icon name="bag" size={20} />
+              <span className="relative inline-flex">
+                <Icon name="bag" size={20} />
+                {bagCount > 0 && (
+                  <span className="absolute -top-2 -right-2 text-[11px] leading-none font-bold text-ink">
+                    {bagCount}
+                  </span>
+                )}
+              </span>
               <span className="hidden lg:inline">Bag</span>
-              {bagCount > 0 && (
-                <span className="grid min-h-4 min-w-4 place-items-center bg-brand px-1 text-xs text-white">
-                  {bagCount}
-                </span>
-              )}
             </button>
           </div>
         </div>
@@ -532,7 +570,7 @@ export function SiteShell({
         ref={(el) => {
           navDropdownRef.current = el
         }}
-        className="relative z-30 hidden border-b border-slate-200 bg-[#f4f6f9] md:block"
+        className="relative z-30 hidden bg-[#f4f6f9] md:block"
       >
         <nav
           aria-label="Shop navigation"
@@ -726,7 +764,7 @@ export function SiteShell({
       <main className="bg-white">{children}</main>
 
       <footer
-        className={`border-t border-neutral-200 bg-[#f8f8f8] ${
+        className={` bg-[#f8f8f8] ${
           bagCount > 0 ? 'pb-18 md:pb-0' : ''
         }`}
       >

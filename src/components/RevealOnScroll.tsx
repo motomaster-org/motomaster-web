@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+let hasRevealedSession = false
+
 export function RevealOnScroll({
   children,
   delayMs = 0,
@@ -12,18 +14,21 @@ export function RevealOnScroll({
   className?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
+  const [visible, setVisible] = useState(hasRevealedSession)
 
   useEffect(() => {
+    if (visible) return
     const el = ref.current
     if (!el) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      hasRevealedSession = true
       setVisible(true)
       return
     }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
+          hasRevealedSession = true
           setVisible(true)
           observer.disconnect()
         }
@@ -32,7 +37,7 @@ export function RevealOnScroll({
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [visible])
 
   return (
     <div

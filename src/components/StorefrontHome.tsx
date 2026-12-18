@@ -164,9 +164,9 @@ function CategoryShelf({
           <Link
             key={item.id}
             href={`/category/${item.slug}`}
-            className="group relative flex min-w-0 snap-start flex-col overflow-hidden border border-slate-200 bg-white transition-colors hover:border-brand"
+            className="group relative flex min-w-0 snap-start flex-col overflow-hidden transition-colors md:border md:border-slate-200 md:hover:border-brand"
           >
-            <div className="relative h-36 w-full overflow-hidden bg-white p-2.5 pb-9 sm:h-40 sm:p-3 sm:pb-10">
+            <div className="relative h-36 w-full overflow-hidden p-2.5 pb-9 sm:h-40 sm:p-3 sm:pb-10">
               {item.imageUrl ? (
                 <Photo
                   src={item.imageUrl}
@@ -291,12 +291,9 @@ export function StorefrontHome({
     jump('catalog')
   }
 
-  function renderProductCard(product: Product, isArrival = false) {
-    const badge = isArrival
-      ? 'NEW'
-      : product.packCount && product.packCount > 1
-        ? `${product.packCount} PACK`
-        : null
+  function renderProductCard(product: Product) {
+    const badge =
+      product.packCount && product.packCount > 1 ? `${product.packCount} PACK` : null
 
     return <ProductCard key={product.id} product={product} badge={badge} />
   }
@@ -406,7 +403,7 @@ export function StorefrontHome({
         </div>
         <div
           aria-hidden="true"
-          className="group overflow-hidden border-y border-slate-200 bg-[#fafafa]"
+          className="group overflow-hidden"
         >
           <div className="flex w-max motion-safe:animate-brand-slide group-hover:[animation-play-state:paused]">
             {Array.from({ length: 6 }, (_, index) =>
@@ -414,7 +411,7 @@ export function StorefrontHome({
                 <Link
                   key={`${index}-${item.id}`}
                   href={`/brand/${item.slug}`}
-                  className="grid min-h-20 w-40 shrink-0 place-items-center border-r border-slate-200 px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:bg-white hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl"
+                  className="grid min-h-20 w-40 shrink-0 place-items-center px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl"
                 >
                   {item.logoUrl ? (
                     <Photo
@@ -448,13 +445,13 @@ export function StorefrontHome({
         <ShelfHeading id="new-arrivals-heading" index="01 / Just in" title="New Arrivals">
           <Link
             href="/new-arrivals"
-            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase transition-colors hover:underline sm:min-h-10 sm:gap-2 sm:border sm:border-ink sm:bg-white sm:px-4 sm:text-ink sm:no-underline sm:hover:bg-ink sm:hover:text-white sm:hover:no-underline"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase transition-colors hover:underline sm:min-h-10 sm:gap-2 sm:rounded-lg sm:border sm:border-ink sm:bg-white sm:px-4 sm:text-ink sm:no-underline sm:hover:bg-ink sm:hover:text-white sm:hover:no-underline"
           >
             View More <Icon name="arrow" size={14} />
           </Link>
         </ShelfHeading>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:gap-5">
-          {arrivals.map((product) => renderProductCard(product, true))}
+          {arrivals.map((product) => renderProductCard(product))}
         </div>
       </section>
       </RevealOnScroll>
@@ -464,7 +461,7 @@ export function StorefrontHome({
       <section
         id="best-sellers"
         aria-labelledby="best-sellers-heading"
-        className="w-full scroll-mt-20 bg-[#f1f4f8] px-4 py-8 sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:px-8 lg:w-[calc(100%-112px)] lg:px-10 lg:py-10"
+        className="w-full scroll-mt-20 px-4 py-8 sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:px-8 lg:w-[calc(100%-112px)] lg:px-10 lg:py-10"
       >
         <ShelfHeading id="best-sellers-heading" index="02 / The edit" title="Best Sellers">
           <div className="flex shrink-0 items-center gap-1.5 md:hidden">
@@ -495,13 +492,13 @@ export function StorefrontHome({
             return (
               <li
                 key={product.id}
-                className="flex min-w-0 snap-start flex-col transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md md:grid md:grid-cols-[38%_minmax(0,1fr)] md:border md:border-slate-200 md:bg-white"
+                className="flex min-w-0 snap-start flex-col border border-slate-200 p-2.5 transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md md:grid md:grid-cols-[38%_minmax(0,1fr)] md:p-0"
               >
                 <div className="relative">
                   <Link
                     href={`/products/${product.slug}`}
                     aria-label={`View ${product.name} details`}
-                    className="group relative block w-full overflow-hidden border border-slate-200 bg-white focus-visible:-outline-offset-2 md:h-full md:min-h-48 md:border-0 md:border-r md:border-slate-100 md:bg-white lg:min-h-56"
+                    className="group relative block w-full overflow-hidden focus-visible:-outline-offset-2 md:h-full md:min-h-48 lg:min-h-56"
                   >
                     <ProductPhoto
                       product={product}
@@ -619,7 +616,7 @@ export function StorefrontHome({
         <div className="mt-8 flex justify-center">
           <Link
             href="/shop"
-            className="inline-flex min-h-11 items-center gap-2 border border-ink bg-white px-6 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:bg-ink hover:text-white"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ink bg-white px-6 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:bg-ink hover:text-white"
           >
             View All <Icon name="arrow" size={14} />
           </Link>
@@ -643,7 +640,7 @@ export function StorefrontHome({
             </button>
             <Link
               href="/checkout"
-              className="inline-flex min-h-11 items-center gap-2 bg-brand px-4 text-sm font-semibold text-white"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white"
             >
               Checkout <Icon name="arrow" size={16} />
             </Link>
