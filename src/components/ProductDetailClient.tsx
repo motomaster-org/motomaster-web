@@ -124,11 +124,6 @@ export function ProductDetailClient({
                 )}
 
                 <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 sm:top-4 sm:left-4">
-                  {product.isNewArrival && (
-                    <span className="bg-brand px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
-                      NEW
-                    </span>
-                  )}
                   {product.packCount && product.packCount > 1 && (
                     <span className="bg-ink px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
                       {product.packCount} PACK
@@ -471,11 +466,7 @@ export function ProductDetailClient({
                   key={item.id}
                   product={item}
                   badge={
-                    item.packCount && item.packCount > 1
-                      ? `${item.packCount} PACK`
-                      : item.isNewArrival
-                        ? 'NEW'
-                        : null
+                    item.packCount && item.packCount > 1 ? `${item.packCount} PACK` : null
                   }
                 />
               ))}
