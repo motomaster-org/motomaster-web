@@ -5,11 +5,25 @@ import type {
   CurrencyCode,
   Product,
   ProductSizeVariant,
+  ShippingType,
   StoreSettings,
+  WeightPricingMode,
+  WeightShippingSlab,
+  WeightUnit,
 } from '@/types/store'
+import {
+  DEFAULT_NON_WEIGHT_FIXED_CHARGE,
+  DEFAULT_NON_WEIGHT_FREE_THRESHOLD,
+  DEFAULT_WEIGHT_ADDITIONAL_KG_CHARGE,
+  DEFAULT_WEIGHT_BASE_CHARGE,
+  DEFAULT_WEIGHT_BASE_GRAMS,
+  DEFAULT_WEIGHT_SHIPPING_SLABS,
+  normalizeWeightSlabs,
+} from '@/lib/shipping'
 import { dbExecute, dbQuery } from './pool'
 
 let ensuredSizeVariantsCol = false
+let ensuredHybridShippingCols = false
 
 async function ensureProductSizeVariantsColumn(): Promise<void> {
   if (ensuredSizeVariantsCol) return
@@ -22,6 +36,77 @@ async function ensureProductSizeVariantsColumn(): Promise<void> {
   } catch (err) {
     console.warn('[ensureProductSizeVariantsColumn warning]', err)
   }
+}
+
+async function ensureHybridShippingColumns(): Promise<void> {
+  if (ensuredHybridShippingCols) return
+  try {
+    const productCols = await dbQuery<RowDataPacket[]>('SHOW COLUMNS FROM products')
+    const pColNames = new Set(productCols.map((c) => String(c.Field)))
+    if (!pColNames.has('shipping_type')) {
+      await dbExecute(
+        "ALTER TABLE products ADD COLUMN shipping_type ENUM('weight_based', 'non_weight_based') NOT NULL DEFAULT 'non_weight_based'"
+      )
+    }
+    if (!pColNames.has('weight')) {
+      await dbExecute('ALTER TABLE products ADD COLUMN weight DECIMAL(10,3) NULL')
+    }
+    if (!pColNames.has('weight_unit')) {
+      await dbExecute("ALTER TABLE products ADD COLUMN weight_unit ENUM('g', 'kg') NOT NULL DEFAULT 'g'")
+    }
+    if (!pColNames.has('shipping_review_required')) {
+      await dbExecute('ALTER TABLE products ADD COLUMN shipping_review_required TINYINT(1) NOT NULL DEFAULT 0')
+      await dbExecute('UPDATE products SET shipping_review_required = 1 WHERE weight IS NULL')
+    }
+
+    const settingsCols = await dbQuery<RowDataPacket[]>('SHOW COLUMNS FROM store_settings')
+    const sColNames = new Set(settingsCols.map((c) => String(c.Field)))
+    if (!sColNames.has('non_weight_shipping_enabled')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN non_weight_shipping_enabled TINYINT(1) NOT NULL DEFAULT 1')
+    }
+    if (!sColNames.has('non_weight_fixed_charge')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN non_weight_fixed_charge DECIMAL(10,2) NOT NULL DEFAULT 149.00')
+    }
+    if (!sColNames.has('non_weight_free_shipping_threshold')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN non_weight_free_shipping_threshold DECIMAL(10,2) NOT NULL DEFAULT 1000.00')
+    }
+    if (!sColNames.has('weight_pricing_mode')) {
+      await dbExecute("ALTER TABLE store_settings ADD COLUMN weight_pricing_mode ENUM('per_kg', 'slabs') NOT NULL DEFAULT 'per_kg'")
+    }
+    if (!sColNames.has('weight_base_grams')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_base_grams INT UNSIGNED NOT NULL DEFAULT 1000')
+    }
+    if (!sColNames.has('weight_base_charge')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_base_charge DECIMAL(10,2) NOT NULL DEFAULT 99.00')
+    }
+    if (!sColNames.has('weight_additional_kg_charge')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_additional_kg_charge DECIMAL(10,2) NOT NULL DEFAULT 50.00')
+    }
+    if (!sColNames.has('weight_shipping_slabs')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_shipping_slabs JSON NULL')
+    }
+
+    ensuredHybridShippingCols = true
+  } catch (err) {
+    console.warn('[ensureHybridShippingColumns warning]', err)
+  }
+}
+
+function parseWeightSlabs(raw: unknown): WeightShippingSlab[] {
+  if (Array.isArray(raw)) {
+    return normalizeWeightSlabs(raw as WeightShippingSlab[])
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return normalizeWeightSlabs(parsed as WeightShippingSlab[])
+      }
+    } catch {
+      // ignore invalid json
+    }
+  }
+  return DEFAULT_WEIGHT_SHIPPING_SLABS
 }
 
 export function parseSizeVariants(raw: unknown): ProductSizeVariant[] {
@@ -106,11 +191,16 @@ function mapProductRow(row: RowDataPacket): Product {
     bestSellerRank: row.best_seller_rank != null ? Number(row.best_seller_rank) : null,
     isFeatured: Boolean(row.is_featured),
     isActive: Boolean(row.is_active),
+    shippingType: (row.shipping_type === 'weight_based' ? 'weight_based' : 'non_weight_based') as ShippingType,
+    weight: row.weight != null && Number(row.weight) > 0 ? Number(row.weight) : null,
+    weightUnit: (row.weight_unit === 'kg' ? 'kg' : 'g') as WeightUnit,
+    shippingReviewRequired: Boolean(row.shipping_review_required),
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
   }
 }
 
 export async function getStoreSettings(): Promise<StoreSettings> {
+  await ensureHybridShippingColumns()
   const rows = await dbQuery<RowDataPacket[]>('SELECT * FROM store_settings WHERE id = 1 LIMIT 1')
   const row = rows[0]
   if (!row) {
@@ -124,6 +214,30 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     currencySymbol: String(row.currency_symbol),
     freeShippingThreshold: Number(row.free_shipping_threshold),
     shippingFee: Number(row.shipping_fee),
+    nonWeightShippingEnabled:
+      row.non_weight_shipping_enabled !== undefined ? Boolean(row.non_weight_shipping_enabled) : true,
+    nonWeightFixedCharge:
+      row.non_weight_fixed_charge != null
+        ? Number(row.non_weight_fixed_charge)
+        : DEFAULT_NON_WEIGHT_FIXED_CHARGE,
+    nonWeightFreeShippingThreshold:
+      row.non_weight_free_shipping_threshold != null
+        ? Number(row.non_weight_free_shipping_threshold)
+        : DEFAULT_NON_WEIGHT_FREE_THRESHOLD,
+    weightPricingMode: (row.weight_pricing_mode === 'slabs' ? 'slabs' : 'per_kg') as WeightPricingMode,
+    weightBaseGrams:
+      row.weight_base_grams != null && Number(row.weight_base_grams) > 0
+        ? Number(row.weight_base_grams)
+        : DEFAULT_WEIGHT_BASE_GRAMS,
+    weightBaseCharge:
+      row.weight_base_charge != null
+        ? Number(row.weight_base_charge)
+        : DEFAULT_WEIGHT_BASE_CHARGE,
+    weightAdditionalKgCharge:
+      row.weight_additional_kg_charge != null
+        ? Number(row.weight_additional_kg_charge)
+        : DEFAULT_WEIGHT_ADDITIONAL_KG_CHARGE,
+    weightShippingSlabs: parseWeightSlabs(row.weight_shipping_slabs),
     announcementText: String(row.announcement_text),
     headerBadgeText: String(row.header_badge_text || ''),
     heroEyebrow: String(row.hero_eyebrow),
@@ -143,12 +257,25 @@ export async function getStoreSettings(): Promise<StoreSettings> {
 }
 
 export async function updateStoreSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
+  await ensureHybridShippingColumns()
   const current = await getStoreSettings()
-  const next = { ...current, ...patch }
+  const next: StoreSettings = {
+    ...current,
+    ...patch,
+    weightShippingSlabs:
+      patch.weightShippingSlabs !== undefined
+        ? normalizeWeightSlabs(patch.weightShippingSlabs)
+        : current.weightShippingSlabs,
+  }
   await dbExecute(
     `UPDATE store_settings SET
       store_name = ?, tagline = ?, currency_code = ?, currency_symbol = ?,
-      free_shipping_threshold = ?, shipping_fee = ?, announcement_text = ?,
+      free_shipping_threshold = ?, shipping_fee = ?,
+      non_weight_shipping_enabled = ?, non_weight_fixed_charge = ?,
+      non_weight_free_shipping_threshold = ?, weight_pricing_mode = ?,
+      weight_base_grams = ?, weight_base_charge = ?, weight_additional_kg_charge = ?,
+      weight_shipping_slabs = ?,
+      announcement_text = ?,
       header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?,
       offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?,
       logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?
@@ -160,6 +287,14 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.currencySymbol,
       next.freeShippingThreshold,
       next.shippingFee,
+      next.nonWeightShippingEnabled ? 1 : 0,
+      next.nonWeightFixedCharge,
+      next.nonWeightFreeShippingThreshold,
+      next.weightPricingMode,
+      next.weightBaseGrams,
+      next.weightBaseCharge,
+      next.weightAdditionalKgCharge,
+      JSON.stringify(next.weightShippingSlabs),
       next.announcementText,
       next.headerBadgeText,
       next.heroEyebrow,
@@ -292,6 +427,7 @@ const PRODUCT_SELECT = `
 
 export async function getProducts(options?: { includeInactive?: boolean }): Promise<Product[]> {
   await ensureProductSizeVariantsColumn()
+  await ensureHybridShippingColumns()
   const includeInactive = options?.includeInactive ?? false
   const sql = includeInactive
     ? `${PRODUCT_SELECT} ORDER BY p.id ASC`
@@ -302,12 +438,14 @@ export async function getProducts(options?: { includeInactive?: boolean }): Prom
 
 export async function getProductById(id: number): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
+  await ensureHybridShippingColumns()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.id = ? LIMIT 1`, [id])
   return rows[0] ? mapProductRow(rows[0]) : null
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
+  await ensureHybridShippingColumns()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.slug = ? LIMIT 1`, [slug])
   return rows[0] ? mapProductRow(rows[0]) : null
 }
@@ -336,17 +474,23 @@ export interface ProductWriteInput {
   bestSellerRank: number | null
   isFeatured: boolean
   isActive: boolean
+  shippingType: ShippingType
+  weight: number | null
+  weightUnit: WeightUnit
+  shippingReviewRequired?: boolean
 }
 
 export async function createProduct(input: ProductWriteInput): Promise<Product> {
   await ensureProductSizeVariantsColumn()
+  await ensureHybridShippingColumns()
+  const isWeightBased = input.shippingType === 'weight_based'
   const res = await dbExecute(
     `INSERT INTO products (
       slug, sku, name, subtitle, brand_id, category_id, price, compare_at_price,
       pack_count, volume_label, size_variants, cut_level, gloss_level, description, how_to_use,
       primary_image_url, gallery_urls, stock_qty, is_new_arrival, is_best_seller,
-      best_seller_rank, is_featured, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      best_seller_rank, is_featured, is_active, shipping_type, weight, weight_unit, shipping_review_required
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.slug,
       input.sku,
@@ -371,6 +515,10 @@ export async function createProduct(input: ProductWriteInput): Promise<Product> 
       input.bestSellerRank,
       input.isFeatured ? 1 : 0,
       input.isActive ? 1 : 0,
+      input.shippingType,
+      isWeightBased ? input.weight : null,
+      input.weightUnit || 'g',
+      input.shippingReviewRequired ? 1 : 0,
     ]
   )
   const created = await getProductById(res.insertId)
@@ -383,8 +531,11 @@ export async function updateProduct(
   input: Partial<ProductWriteInput>
 ): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
+  await ensureHybridShippingColumns()
   const current = await getProductById(id)
   if (!current) return null
+  const nextShippingType = input.shippingType ?? current.shippingType
+  const isWeightBased = nextShippingType === 'weight_based'
   const merged: ProductWriteInput = {
     slug: input.slug ?? current.slug,
     sku: input.sku ?? current.sku,
@@ -411,6 +562,13 @@ export async function updateProduct(
       input.bestSellerRank !== undefined ? input.bestSellerRank : current.bestSellerRank,
     isFeatured: input.isFeatured ?? current.isFeatured,
     isActive: input.isActive ?? current.isActive,
+    shippingType: nextShippingType,
+    weight: isWeightBased
+      ? (input.weight !== undefined ? input.weight : current.weight)
+      : null,
+    weightUnit: input.weightUnit ?? current.weightUnit ?? 'g',
+    shippingReviewRequired:
+      input.shippingReviewRequired !== undefined ? input.shippingReviewRequired : false,
   }
 
   await dbExecute(
@@ -420,7 +578,8 @@ export async function updateProduct(
       cut_level = ?, gloss_level = ?, description = ?, how_to_use = ?,
       primary_image_url = ?, gallery_urls = ?, stock_qty = ?,
       is_new_arrival = ?, is_best_seller = ?, best_seller_rank = ?,
-      is_featured = ?, is_active = ?
+      is_featured = ?, is_active = ?, shipping_type = ?, weight = ?, weight_unit = ?,
+      shipping_review_required = ?
      WHERE id = ?`,
     [
       merged.slug,
@@ -446,6 +605,10 @@ export async function updateProduct(
       merged.bestSellerRank,
       merged.isFeatured ? 1 : 0,
       merged.isActive ? 1 : 0,
+      merged.shippingType,
+      merged.weight,
+      merged.weightUnit,
+      merged.shippingReviewRequired ? 1 : 0,
       id,
     ]
   )

@@ -5,11 +5,12 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Category, Product } from '@/types/store'
 import { searchProducts } from '@/lib/search'
+import { formatWeightFromGrams } from '@/lib/shipping'
 import { Drawer } from './Drawer'
 import { Icon } from './Icons'
 import { LoginModal } from './LoginModal'
 import { Logo, ProductPhoto } from './ProductVisuals'
-import { resolveBagLines, useStore } from './StoreContext'
+import { calculateBagShipping, resolveBagLines, useStore } from './StoreContext'
 import { TrackOrderDrawer } from './TrackOrderDrawer'
 
 export const SHELL =
@@ -223,11 +224,20 @@ export function SiteShell({
     terms: 'Terms & Conditions',
   }
 
-  const freeShippingRemaining = Math.max(0, settings.freeShippingThreshold - subtotal)
-  const freeShippingProgress = Math.min(
-    100,
-    Math.round((subtotal / Math.max(1, settings.freeShippingThreshold)) * 100)
+  const shippingCalc = useMemo(
+    () => calculateBagShipping(bagLines, settings),
+    [bagLines, settings]
   )
+  const freeShippingRemaining = shippingCalc.amountToFreeNonWeightShipping
+  const freeShippingProgress =
+    shippingCalc.hasNonWeightBasedItems && shippingCalc.nonWeightShippingEnabled
+      ? Math.min(
+          100,
+          Math.round(
+            (subtotal / Math.max(1, shippingCalc.nonWeightFreeShippingThreshold)) * 100
+          )
+        )
+      : 0
 
   function renderSaveButton(product: Product) {
     const isSaved = savedIds.includes(product.id)
@@ -997,22 +1007,32 @@ export function SiteShell({
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-5 sm:px-7">
               {bagCount > 0 ? (
                 <>
-                  <div className="mb-4 shrink-0 rounded-lg bg-white p-4">
-                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-neutral-700">
-                      <span>
-                        {freeShippingRemaining === 0
-                          ? 'Your bag qualifies for complimentary shipping.'
-                          : `Add ${money(freeShippingRemaining)} more for complimentary shipping.`}
-                      </span>
-                      <span className="shrink-0 font-bold text-brand">{freeShippingProgress}%</span>
+                  {shippingCalc.hasNonWeightBasedItems && shippingCalc.nonWeightShippingEnabled ? (
+                    <div className="mb-4 shrink-0 rounded-lg bg-white p-4">
+                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-neutral-700">
+                        <span>
+                          {shippingCalc.nonWeightShippingFree
+                            ? 'Non-weight items qualify for FREE shipping.'
+                            : `Add ${money(freeShippingRemaining)} more for FREE non-weight shipping.`}
+                        </span>
+                        <span className="shrink-0 font-bold text-brand">{freeShippingProgress}%</span>
+                      </div>
+                      <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-slate-200">
+                        <div
+                          className="h-full bg-brand transition-all duration-300"
+                          style={{ width: `${freeShippingProgress}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-slate-200">
-                      <div
-                        className="h-full bg-brand transition-all duration-300"
-                        style={{ width: `${freeShippingProgress}%` }}
-                      />
+                  ) : shippingCalc.hasWeightBasedItems ? (
+                    <div className="mb-4 shrink-0 rounded-lg bg-white p-3.5 text-xs font-medium text-neutral-600">
+                      Weight-based shipping calculated for{' '}
+                      <strong className="text-ink">
+                        {formatWeightFromGrams(shippingCalc.totalWeightGrams)}
+                      </strong>
+                      .
                     </div>
-                  </div>
+                  ) : null}
 
                   <ul className="min-h-0 flex-1 space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {bagLines.map((line) => (
@@ -1085,20 +1105,34 @@ export function SiteShell({
                   <div className="mt-4 shrink-0 space-y-2.5 rounded-lg bg-white p-4 text-sm">
                     <div className="flex justify-between">
                       <span className="text-neutral-600">Subtotal</span>
-                      <span className="font-bold text-ink">{money(subtotal)}</span>
+                      <span className="font-bold text-ink">{money(shippingCalc.subtotal)}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-neutral-600">Estimated Shipping</span>
-                      <span className="font-semibold text-ink">
-                        {freeShippingRemaining === 0 ? 'Complimentary' : money(settings.shippingFee)}
-                      </span>
-                    </div>
+                    {shippingCalc.hasWeightBasedItems && (
+                      <div className="flex justify-between">
+                        <span className="text-neutral-600">
+                          Weight Shipping ({formatWeightFromGrams(shippingCalc.totalWeightGrams)})
+                        </span>
+                        <span className="font-semibold text-ink">
+                          {shippingCalc.weightShippingFee === 0
+                            ? 'FREE'
+                            : money(shippingCalc.weightShippingFee)}
+                        </span>
+                      </div>
+                    )}
+                    {shippingCalc.hasNonWeightBasedItems && (
+                      <div className="flex justify-between">
+                        <span className="text-neutral-600">Standard Shipping</span>
+                        <span className="font-semibold text-ink">
+                          {shippingCalc.nonWeightShippingFree
+                            ? 'FREE'
+                            : money(shippingCalc.nonWeightShippingFee)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between pt-1.5 text-base">
                       <span className="font-bold text-ink">Total</span>
                       <span className="font-bold text-brand">
-                        {money(
-                          subtotal + (freeShippingRemaining === 0 ? 0 : settings.shippingFee)
-                        )}
+                        {money(shippingCalc.totalAmount)}
                       </span>
                     </div>
                   </div>

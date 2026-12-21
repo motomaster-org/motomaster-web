@@ -129,6 +129,34 @@ async function run() {
     await ensureColumn(conn, dbName, 'store_settings', 'dispatch_hours', "VARCHAR(160) NOT NULL DEFAULT 'Mon – Sat, 9:30 AM – 6:30 PM IST'")
     await ensureColumn(conn, dbName, 'store_settings', 'footer_badge_text', "VARCHAR(160) NOT NULL DEFAULT 'Rupes & Menzerna Paint Correction Specialists'")
     await ensureColumn(conn, dbName, 'store_settings', 'about_text', 'TEXT NULL')
+    await ensureColumn(conn, dbName, 'store_settings', 'non_weight_shipping_enabled', 'TINYINT(1) NOT NULL DEFAULT 1')
+    await ensureColumn(conn, dbName, 'store_settings', 'non_weight_fixed_charge', 'DECIMAL(10,2) NOT NULL DEFAULT 149.00')
+    await ensureColumn(conn, dbName, 'store_settings', 'non_weight_free_shipping_threshold', 'DECIMAL(10,2) NOT NULL DEFAULT 1000.00')
+    await ensureColumn(conn, dbName, 'store_settings', 'weight_pricing_mode', "ENUM('per_kg', 'slabs') NOT NULL DEFAULT 'per_kg'")
+    await ensureColumn(conn, dbName, 'store_settings', 'weight_base_grams', 'INT UNSIGNED NOT NULL DEFAULT 1000')
+    await ensureColumn(conn, dbName, 'store_settings', 'weight_base_charge', 'DECIMAL(10,2) NOT NULL DEFAULT 99.00')
+    await ensureColumn(conn, dbName, 'store_settings', 'weight_additional_kg_charge', 'DECIMAL(10,2) NOT NULL DEFAULT 50.00')
+    await ensureColumn(conn, dbName, 'store_settings', 'weight_shipping_slabs', 'JSON NULL')
+
+    await ensureColumn(conn, dbName, 'products', 'shipping_type', "ENUM('weight_based', 'non_weight_based') NOT NULL DEFAULT 'non_weight_based'")
+    await ensureColumn(conn, dbName, 'products', 'weight', 'DECIMAL(10,3) NULL')
+    await ensureColumn(conn, dbName, 'products', 'weight_unit', "ENUM('g', 'kg') NOT NULL DEFAULT 'g'")
+    const [reviewColRows] = await conn.query(
+      `SELECT COUNT(*) AS cnt FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'products' AND COLUMN_NAME = 'shipping_review_required'`,
+      [dbName]
+    )
+    if (Number(reviewColRows[0]?.cnt || 0) === 0) {
+      await conn.query(`ALTER TABLE \`products\` ADD COLUMN \`shipping_review_required\` TINYINT(1) NOT NULL DEFAULT 0`)
+      await conn.query(`UPDATE \`products\` SET shipping_review_required = 1 WHERE weight IS NULL`)
+    }
+
+    await ensureColumn(conn, dbName, 'orders', 'weight_shipping_fee', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00')
+    await ensureColumn(conn, dbName, 'orders', 'non_weight_shipping_fee', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00')
+    await ensureColumn(conn, dbName, 'orders', 'total_shipping_weight_grams', 'DECIMAL(12,2) NOT NULL DEFAULT 0.00')
+    await ensureColumn(conn, dbName, 'orders', 'non_weight_shipping_free', 'TINYINT(1) NOT NULL DEFAULT 0')
+
+    await ensureColumn(conn, dbName, 'order_items', 'shipping_type', "ENUM('weight_based', 'non_weight_based') NOT NULL DEFAULT 'non_weight_based'")
+    await ensureColumn(conn, dbName, 'order_items', 'unit_weight_grams', 'DECIMAL(10,2) NULL')
 
     console.log('Seeding store_settings...')
     await conn.execute(

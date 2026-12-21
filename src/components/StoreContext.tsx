@@ -11,6 +11,7 @@ import {
 } from 'react'
 import type { Category, Product, ProductSizeVariant, StoreSettings, User } from '@/types/store'
 import { formatMoney } from '@/lib/format'
+import { calculateHybridShipping, type ShippingCalculationResult } from '@/lib/shipping'
 
 export type StoreDrawerPanel =
   | null
@@ -64,6 +65,22 @@ export function resolveBagLines(
     })
   }
   return lines
+}
+
+export function calculateBagShipping(
+  bagLines: ResolvedBagLine[],
+  settings: StoreSettings
+): ShippingCalculationResult {
+  return calculateHybridShipping(
+    bagLines.map((line) => ({
+      unitPrice: line.unitPrice,
+      quantity: line.quantity,
+      shippingType: line.product.shippingType,
+      weight: line.product.weight,
+      weightUnit: line.product.weightUnit,
+    })),
+    settings
+  )
 }
 
 interface StoreContextValue {

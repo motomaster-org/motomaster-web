@@ -90,7 +90,10 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className={`${barlow.variable} ${chakraPetch.variable}`}>
-      <body className="min-h-dvh bg-white font-sans text-ink antialiased">
+      <body
+        className="min-h-dvh bg-white font-sans text-ink antialiased"
+        suppressHydrationWarning
+      >
         <StoreProvider
           initialSettings={settings}
           initialCategories={categories}

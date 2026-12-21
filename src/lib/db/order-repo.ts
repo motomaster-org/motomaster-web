@@ -8,10 +8,50 @@ import type {
   OrderItem,
   OrderStatus,
   PaymentStatus,
+  ShippingType,
+  WeightUnit,
 } from '@/types/store'
 import { destroyFromCloudinary, extractCloudinaryPublicId } from '@/lib/cloudinary'
+import { calculateHybridShipping, toGrams, type ShippingLineInput } from '@/lib/shipping'
 import { dbExecute, dbQuery, withTransaction } from './pool'
 import { getStoreSettings, parseSizeVariants } from './catalog-repo'
+
+let ensuredOrderHybridCols = false
+
+async function ensureOrderHybridShippingColumns(): Promise<void> {
+  if (ensuredOrderHybridCols) return
+  try {
+    const orderCols = await dbQuery<RowDataPacket[]>('SHOW COLUMNS FROM orders')
+    const oNames = new Set(orderCols.map((c) => String(c.Field)))
+    if (!oNames.has('weight_shipping_fee')) {
+      await dbExecute('ALTER TABLE orders ADD COLUMN weight_shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00')
+    }
+    if (!oNames.has('non_weight_shipping_fee')) {
+      await dbExecute('ALTER TABLE orders ADD COLUMN non_weight_shipping_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00')
+    }
+    if (!oNames.has('total_shipping_weight_grams')) {
+      await dbExecute('ALTER TABLE orders ADD COLUMN total_shipping_weight_grams DECIMAL(12,2) NOT NULL DEFAULT 0.00')
+    }
+    if (!oNames.has('non_weight_shipping_free')) {
+      await dbExecute('ALTER TABLE orders ADD COLUMN non_weight_shipping_free TINYINT(1) NOT NULL DEFAULT 0')
+    }
+
+    const itemCols = await dbQuery<RowDataPacket[]>('SHOW COLUMNS FROM order_items')
+    const iNames = new Set(itemCols.map((c) => String(c.Field)))
+    if (!iNames.has('shipping_type')) {
+      await dbExecute(
+        "ALTER TABLE order_items ADD COLUMN shipping_type ENUM('weight_based', 'non_weight_based') NOT NULL DEFAULT 'non_weight_based'"
+      )
+    }
+    if (!iNames.has('unit_weight_grams')) {
+      await dbExecute('ALTER TABLE order_items ADD COLUMN unit_weight_grams DECIMAL(10,2) NULL')
+    }
+
+    ensuredOrderHybridCols = true
+  } catch (err) {
+    console.warn('[ensureOrderHybridShippingColumns warning]', err)
+  }
+}
 
 function mapOrderItemRow(r: RowDataPacket): OrderItem {
   return {
@@ -26,6 +66,8 @@ function mapOrderItemRow(r: RowDataPacket): OrderItem {
     unitPrice: Number(r.unit_price),
     quantity: Number(r.quantity),
     lineTotal: Number(r.line_total),
+    shippingType: (r.shipping_type === 'weight_based' ? 'weight_based' : 'non_weight_based') as ShippingType,
+    unitWeightGrams: r.unit_weight_grams != null ? Number(r.unit_weight_grams) : null,
   }
 }
 
@@ -49,6 +91,10 @@ function mapOrderRow(r: RowDataPacket, items: OrderItem[]): Order {
     currencyCode: (r.currency_code === 'USD' ? 'USD' : 'INR') as CurrencyCode,
     subtotal: Number(r.subtotal),
     shippingFee: Number(r.shipping_fee),
+    weightShippingFee: Number(r.weight_shipping_fee ?? 0),
+    nonWeightShippingFee: Number(r.non_weight_shipping_fee ?? 0),
+    totalShippingWeightGrams: Number(r.total_shipping_weight_grams ?? 0),
+    nonWeightShippingFree: Boolean(r.non_weight_shipping_free),
     discountAmount: Number(r.discount_amount),
     totalAmount: Number(r.total_amount),
     paymentProvider: r.payment_provider === 'razorpay_demo' ? 'razorpay_demo' : 'razorpay',
@@ -88,13 +134,14 @@ export interface CreateOrderInput {
 }
 
 export async function createOrderDraft(input: CreateOrderInput): Promise<Order> {
+  await ensureOrderHybridShippingColumns()
   const settings = await getStoreSettings()
   const orderNumber = generateOrderNumber()
   const trackingToken = crypto.randomBytes(20).toString('hex')
 
   return withTransaction(async (conn) => {
     const resolvedItems: Array<Omit<OrderItem, 'id' | 'orderId'>> = []
-    let subtotal = 0
+    const shippingInputs: ShippingLineInput[] = []
 
     for (const reqItem of input.items) {
       const [rows] = await conn.query<RowDataPacket[]>(
@@ -120,7 +167,21 @@ export async function createOrderDraft(input: CreateOrderInput): Promise<Order> 
       }
       const unitPrice = matchedVariant ? matchedVariant.price : Number(p.price)
       const lineTotal = Number((unitPrice * reqItem.quantity).toFixed(2))
-      subtotal += lineTotal
+      const shippingType: ShippingType =
+        p.shipping_type === 'weight_based' ? 'weight_based' : 'non_weight_based'
+      const weight = p.weight != null && Number(p.weight) > 0 ? Number(p.weight) : null
+      const weightUnit: WeightUnit = p.weight_unit === 'kg' ? 'kg' : 'g'
+      const unitWeightGrams =
+        shippingType === 'weight_based' && weight != null ? toGrams(weight, weightUnit) : null
+
+      shippingInputs.push({
+        unitPrice,
+        quantity: reqItem.quantity,
+        shippingType,
+        weight,
+        weightUnit,
+      })
+
       resolvedItems.push({
         productId: Number(p.id),
         productName: displayName,
@@ -131,19 +192,24 @@ export async function createOrderDraft(input: CreateOrderInput): Promise<Order> 
         unitPrice,
         quantity: reqItem.quantity,
         lineTotal,
+        shippingType,
+        unitWeightGrams,
       })
     }
 
-    const shippingFee = subtotal >= settings.freeShippingThreshold ? 0 : settings.shippingFee
-    const totalAmount = Number((subtotal + shippingFee).toFixed(2))
+    const shippingCalc = calculateHybridShipping(shippingInputs, settings)
+    const subtotal = shippingCalc.subtotal
+    const shippingFee = shippingCalc.totalShippingFee
+    const totalAmount = shippingCalc.totalAmount
 
     const [orderResult] = await conn.execute<ResultSetHeader>(
       `INSERT INTO orders (
         order_number, tracking_token, user_id, checkout_type, customer_name, customer_email,
         customer_phone, shipping_line1, shipping_line2, shipping_city, shipping_state,
         shipping_postal_code, shipping_country, order_notes, currency_code, subtotal,
-        shipping_fee, discount_amount, total_amount, payment_provider, payment_status, order_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'pending', 'pending_payment')`,
+        shipping_fee, weight_shipping_fee, non_weight_shipping_fee, total_shipping_weight_grams,
+        non_weight_shipping_free, discount_amount, total_amount, payment_provider, payment_status, order_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'pending', 'pending_payment')`,
       [
         orderNumber,
         trackingToken,
@@ -160,8 +226,12 @@ export async function createOrderDraft(input: CreateOrderInput): Promise<Order> 
         input.shippingCountry.trim() || 'India',
         input.orderNotes?.trim() || null,
         settings.currencyCode,
-        Number(subtotal.toFixed(2)),
+        subtotal,
         shippingFee,
+        shippingCalc.weightShippingFee,
+        shippingCalc.nonWeightShippingFee,
+        shippingCalc.totalWeightGrams,
+        shippingCalc.nonWeightShippingFree ? 1 : 0,
         totalAmount,
         input.paymentProvider,
       ]
@@ -172,8 +242,8 @@ export async function createOrderDraft(input: CreateOrderInput): Promise<Order> 
       await conn.execute(
         `INSERT INTO order_items (
           order_id, product_id, product_name, brand_name, sku, pack_count, image_url,
-          unit_price, quantity, line_total
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          unit_price, quantity, line_total, shipping_type, unit_weight_grams
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           orderId,
           item.productId,
@@ -185,6 +255,8 @@ export async function createOrderDraft(input: CreateOrderInput): Promise<Order> 
           item.unitPrice,
           item.quantity,
           item.lineTotal,
+          item.shippingType || 'non_weight_based',
+          item.unitWeightGrams ?? null,
         ]
       )
     }

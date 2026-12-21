@@ -37,6 +37,9 @@ const patchSchema = z.object({
   bestSellerRank: z.number().int().min(1).max(99).nullable().optional(),
   isFeatured: z.boolean().optional(),
   isActive: z.boolean().optional(),
+  shippingType: z.enum(['weight_based', 'non_weight_based']).optional(),
+  weight: z.number().positive('Product weight must be greater than 0.').max(100000).nullable().optional(),
+  weightUnit: z.enum(['g', 'kg']).optional(),
 })
 
 export async function PATCH(
@@ -86,8 +89,20 @@ export async function PATCH(
               ),
           }))
         : undefined
+    const effectiveShippingType = parsed.data.shippingType ?? previous.shippingType
+    const effectiveWeight =
+      parsed.data.weight !== undefined ? parsed.data.weight : previous.weight
+    if (effectiveShippingType === 'weight_based' && (effectiveWeight == null || effectiveWeight <= 0)) {
+      return NextResponse.json(
+        { error: 'Product weight must be a positive number for weight-based shipping.' },
+        { status: 400 }
+      )
+    }
+
     const patchPayload = {
       ...restParsed,
+      ...(effectiveShippingType === 'non_weight_based' ? { weight: null } : {}),
+      shippingReviewRequired: false,
       ...(normalizedVariants !== undefined ? { sizeVariants: normalizedVariants } : {}),
       ...(rawGallery !== undefined
         ? {

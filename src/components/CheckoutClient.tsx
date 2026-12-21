@@ -4,11 +4,12 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { INDIA_STATES, INDIA_STATES_DISTRICTS } from '@/lib/india-locations'
+import { formatWeightFromGrams } from '@/lib/shipping'
 import type { Category, CustomerAddress, Product } from '@/types/store'
 import { Icon } from './Icons'
 import { ProductPhoto } from './ProductVisuals'
 import { DARK_BTN, SHELL, SiteShell } from './SiteHeaderFooter'
-import { resolveBagLines, useStore } from './StoreContext'
+import { calculateBagShipping, resolveBagLines, useStore } from './StoreContext'
 
 declare global {
   interface Window {
@@ -142,12 +143,12 @@ export function CheckoutClient({
 
   const bagItems = useMemo(() => resolveBagLines(bag, products), [products, bag])
 
-  const subtotal = useMemo(
-    () => bagItems.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
-    [bagItems]
+  const shippingCalc = useMemo(
+    () => calculateBagShipping(bagItems, settings),
+    [bagItems, settings]
   )
-  const shippingFee = subtotal >= settings.freeShippingThreshold || subtotal === 0 ? 0 : settings.shippingFee
-  const total = subtotal + shippingFee
+  const subtotal = shippingCalc.subtotal
+  const total = shippingCalc.totalAmount
 
   async function verifyAndFinish(payload: {
     orderId: number
@@ -725,12 +726,37 @@ export function CheckoutClient({
                     <dt className="text-neutral-600">Subtotal</dt>
                     <dd className="font-semibold">{money(subtotal)}</dd>
                   </div>
-                  <div className="flex justify-between">
-                    <dt className="text-neutral-600">Shipping</dt>
-                    <dd className="font-semibold">
-                      {shippingFee === 0 ? 'Complimentary' : money(shippingFee)}
-                    </dd>
-                  </div>
+                  {shippingCalc.hasWeightBasedItems && (
+                    <div className="flex justify-between">
+                      <dt className="text-neutral-600">
+                        Weight-Based Shipping ({formatWeightFromGrams(shippingCalc.totalWeightGrams)})
+                      </dt>
+                      <dd className="font-semibold">
+                        {shippingCalc.weightShippingFee === 0
+                          ? 'FREE'
+                          : money(shippingCalc.weightShippingFee)}
+                      </dd>
+                    </div>
+                  )}
+                  {shippingCalc.hasNonWeightBasedItems && (
+                    <div className="flex justify-between">
+                      <dt className="text-neutral-600">
+                        Standard Shipping
+                        {shippingCalc.nonWeightShippingFree && shippingCalc.nonWeightShippingEnabled
+                          ? ` (${money(shippingCalc.nonWeightFreeShippingThreshold)}+ order)`
+                          : ''}
+                      </dt>
+                      <dd className="font-semibold text-emerald-700">
+                        {shippingCalc.nonWeightShippingFree ? (
+                          'FREE'
+                        ) : (
+                          <span className="text-ink">
+                            {money(shippingCalc.nonWeightShippingFee)}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t border-slate-300 pt-3 text-base font-bold">
                     <dt>Total</dt>
                     <dd>{money(total)}</dd>
