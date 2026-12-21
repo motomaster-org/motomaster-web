@@ -111,6 +111,10 @@ export async function POST(req: Request) {
         notes: {
           orderNumber: order.orderNumber,
           checkoutType: order.checkoutType,
+          subtotal: String(order.subtotal),
+          shippingFee: String(order.shippingFee),
+          weightShippingFee: String(order.weightShippingFee),
+          nonWeightShippingFee: String(order.nonWeightShippingFee),
         },
       })
       await attachRazorpayOrderId(order.id, rpOrder.id)

@@ -13,10 +13,14 @@ import type {
   PaymentStatus,
   Product,
   ProductSizeVariant,
+  ShippingType,
   StoreSettings,
   User,
+  WeightPricingMode,
+  WeightUnit,
 } from '@/types/store'
 import { formatMoney } from '@/lib/format'
+import { calculateWeightChargeForGrams } from '@/lib/shipping'
 import { Icon, type IconName } from './Icons'
 import { Logo, Photo } from './ProductVisuals'
 import { DARK_BTN } from './SiteHeaderFooter'
@@ -32,6 +36,7 @@ type AdminTab =
   | 'orders'
   | 'payments'
   | 'customers'
+  | 'shipping'
   | 'settings'
 
 interface IntegrationStatus {
@@ -72,6 +77,9 @@ interface ProductFormState {
   bestSellerRank: string
   isFeatured: boolean
   isActive: boolean
+  shippingType: ShippingType
+  weight: string
+  weightUnit: WeightUnit
 }
 
 function generateAutoSku(
@@ -130,6 +138,9 @@ function emptyProductForm(brands: Brand[], categories: Category[]): ProductFormS
     bestSellerRank: '',
     isFeatured: false,
     isActive: true,
+    shippingType: 'non_weight_based',
+    weight: '',
+    weightUnit: 'g',
   }
 }
 
@@ -181,6 +192,9 @@ function toProductForm(p: Product): ProductFormState {
     bestSellerRank: p.bestSellerRank ? String(p.bestSellerRank) : '',
     isFeatured: p.isFeatured,
     isActive: p.isActive,
+    shippingType: p.shippingType ?? 'non_weight_based',
+    weight: p.weight != null && p.weight > 0 ? String(p.weight) : '',
+    weightUnit: p.weightUnit ?? 'g',
   }
 }
 
@@ -288,6 +302,7 @@ export function AdminClient({
   const { setSettings: setStoreSettings, setUser } = useStore()
   const [tab, setTab] = useState<AdminTab>('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [testWeightKg, setTestWeightKg] = useState('2.5')
   const [settings, setSettings] = useState<StoreSettings>(initialSettings)
   const [products, setProducts] = useState<Product[]>(initialProducts)
   const [brands, setBrands] = useState<Brand[]>(initialBrands)
@@ -596,8 +611,18 @@ export function AdminClient({
   async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault()
     if (!editingProduct) return
-    setSavingProduct(true)
     setErrorMsg('')
+
+    const parsedWeight = editingProduct.weight.trim() ? Number(editingProduct.weight) : null
+    if (
+      editingProduct.shippingType === 'weight_based' &&
+      (parsedWeight === null || !Number.isFinite(parsedWeight) || parsedWeight <= 0)
+    ) {
+      setErrorMsg('Please enter a positive product weight for Weight-Based Shipping.')
+      return
+    }
+
+    setSavingProduct(true)
 
     const payload = {
       name: editingProduct.name,
@@ -635,6 +660,9 @@ export function AdminClient({
         : null,
       isFeatured: editingProduct.isFeatured,
       isActive: editingProduct.isActive,
+      shippingType: editingProduct.shippingType,
+      weight: editingProduct.shippingType === 'weight_based' ? parsedWeight : null,
+      weightUnit: editingProduct.weightUnit,
     }
 
     try {
@@ -801,6 +829,14 @@ export function AdminClient({
           currencySymbol: settings.currencySymbol,
           freeShippingThreshold: settings.freeShippingThreshold,
           shippingFee: settings.shippingFee,
+          nonWeightShippingEnabled: settings.nonWeightShippingEnabled,
+          nonWeightFixedCharge: settings.nonWeightFixedCharge,
+          nonWeightFreeShippingThreshold: settings.nonWeightFreeShippingThreshold,
+          weightPricingMode: settings.weightPricingMode,
+          weightBaseGrams: settings.weightBaseGrams,
+          weightBaseCharge: settings.weightBaseCharge,
+          weightAdditionalKgCharge: settings.weightAdditionalKgCharge,
+          weightShippingSlabs: settings.weightShippingSlabs,
           announcementText: settings.announcementText,
           headerBadgeText: settings.headerBadgeText,
           supportEmail: settings.supportEmail,
@@ -1191,7 +1227,7 @@ export function AdminClient({
 
   const navItems: Array<{ key: AdminTab; label: string; icon: IconName; badge?: number }> = [
     { key: 'overview', label: 'Overview', icon: 'shield' },
-    { key: 'products', label: 'Catalog', icon: 'box', badge: products.length },
+    { key: 'products', label: 'Products', icon: 'box', badge: products.length },
     { key: 'categories', label: 'Categories', icon: 'filter', badge: categories.length },
     { key: 'brands', label: 'Shop by Brand', icon: 'heart', badge: brands.length },
     { key: 'banners', label: 'Hero & Offer Banners', icon: 'upload' },
@@ -1209,6 +1245,7 @@ export function AdminClient({
       badge: stats.pendingPaymentCount > 0 ? stats.pendingPaymentCount : undefined,
     },
     { key: 'customers', label: 'Customers & Email', icon: 'user', badge: usersList.length },
+    { key: 'shipping', label: 'Shipping & Weight', icon: 'box' },
     { key: 'settings', label: 'Settings', icon: 'filter' },
   ]
 
@@ -1541,7 +1578,7 @@ export function AdminClient({
 
                 <div className="border-t-2 border-t-emerald-600 border border-slate-200 bg-white p-4">
                   <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
-                    Active Catalog
+                    Active Products
                   </p>
                   <p className="mt-1.5 font-display text-2xl font-bold sm:text-3xl">
                     {stats.activeProducts}
@@ -1625,7 +1662,7 @@ export function AdminClient({
                       onClick={() => setTab('products')}
                       className="text-xs font-bold text-brand hover:underline"
                     >
-                      Open catalog →
+                      Open products →
                     </button>
                   </div>
                   {stats.lowStockList.length === 0 ? (
@@ -1885,7 +1922,17 @@ export function AdminClient({
                             />
                             <div>
                               <p className="font-bold">{p.name}</p>
-                              <p className="text-xs text-neutral-500">{p.volumeLabel}</p>
+                              <p className="text-xs text-neutral-500">
+                                {p.volumeLabel} ·{' '}
+                                {p.shippingType === 'weight_based'
+                                  ? `Weight (${p.weight ?? 0} ${p.weightUnit})`
+                                  : 'Non-Weight Shipping'}
+                              </p>
+                              {p.shippingReviewRequired && (
+                                <span className="mt-1 inline-block bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  Needs Shipping Review
+                                </span>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -3488,6 +3535,361 @@ export function AdminClient({
             </div>
           )}
 
+          {/* TAB: SHIPPING & WEIGHT SETTINGS */}
+          {tab === 'shipping' && (
+            <div className="max-w-4xl space-y-6">
+              <form
+                onSubmit={handleSaveSettings}
+                className="space-y-6 border border-slate-200 bg-white p-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+                  <div>
+                    <h2 className="font-display text-xl font-bold">Shipping &amp; Weight Pricing</h2>
+                    <p className="text-xs text-neutral-500">
+                      Configure weight-based delivery charges (base weight + per additional kg) and non-weight shipping rules.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="min-h-10 bg-brand px-5 text-xs font-bold text-white hover:bg-navy disabled:opacity-50"
+                  >
+                    {savingSettings ? 'Saving...' : 'Save Shipping Settings'}
+                  </button>
+                </div>
+
+                {/* Weight-Based Shipping Section */}
+                <div className="space-y-4 border border-slate-200 bg-[#f8fafc] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-ink">Weight-Based Shipping Rate</h3>
+                      <p className="text-xs text-neutral-500">
+                        Set the base charge up to a weight limit (e.g. 1 kg) and the extra charge for every additional kg.
+                      </p>
+                    </div>
+                    <select
+                      value={settings.weightPricingMode}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          weightPricingMode: e.target.value as WeightPricingMode,
+                        })
+                      }
+                      className="min-h-9 border border-slate-300 bg-white px-3 text-xs font-semibold"
+                    >
+                      <option value="per_kg">Up to Base KG + Per Additional KG (Recommended)</option>
+                      <option value="slabs">Custom Weight Slabs</option>
+                    </select>
+                  </div>
+
+                  {settings.weightPricingMode === 'per_kg' ? (
+                    <div className="space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-3">
+                        <label className="block text-sm">
+                          <span className="mb-1 block font-semibold">Base Weight Limit (kg)</span>
+                          <input
+                            type="number"
+                            min={0.1}
+                            step="0.1"
+                            value={Number((settings.weightBaseGrams / 1000).toFixed(2))}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                weightBaseGrams: Math.max(
+                                  100,
+                                  Math.round(Number(e.target.value || 1) * 1000)
+                                ),
+                              })
+                            }
+                            className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                          />
+                          <span className="mt-1 block text-[11px] text-neutral-500">
+                            e.g. 1 = Up to 1 kg ({settings.weightBaseGrams} g)
+                          </span>
+                        </label>
+                        <label className="block text-sm">
+                          <span className="mb-1 block font-semibold">
+                            Base Price up to {Number((settings.weightBaseGrams / 1000).toFixed(2))} kg ({settings.currencySymbol})
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={settings.weightBaseCharge}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                weightBaseCharge: Number(e.target.value),
+                              })
+                            }
+                            className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                          />
+                        </label>
+                        <label className="block text-sm">
+                          <span className="mb-1 block font-semibold">
+                            Additional Every 1 kg Price ({settings.currencySymbol})
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={settings.weightAdditionalKgCharge}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                weightAdditionalKgCharge: Number(e.target.value),
+                              })
+                            }
+                            className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                          />
+                        </label>
+                      </div>
+
+                      {/* Live Weight Breakdown & Test Calculator */}
+                      <div className="grid gap-4 border border-slate-200 bg-white p-4 sm:grid-cols-2">
+                        <div className="text-xs text-neutral-600">
+                          <p className="mb-2 font-bold text-ink">Rate Schedule Preview</p>
+                          <ul className="space-y-1">
+                            {[1, 2, 3, 4].map((kg) => {
+                              const grams = kg * 1000
+                              const { weightShippingFee } = calculateWeightChargeForGrams(grams, settings)
+                              const baseKg = Number((settings.weightBaseGrams / 1000).toFixed(2))
+                              return (
+                                <li key={kg} className="flex justify-between border-b border-slate-100 pb-1">
+                                  <span>
+                                    {kg === 1 ? `Up to ${baseKg} kg` : `Up to ${baseKg + (kg - 1)} kg`}
+                                  </span>
+                                  <strong className="text-ink">{money(weightShippingFee)}</strong>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </div>
+                        <div className="space-y-2 border-t border-slate-100 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+                          <p className="text-xs font-bold text-ink">Test Weight Delivery Calculator</p>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min={0.1}
+                              step="0.1"
+                              value={testWeightKg}
+                              onChange={(e) => setTestWeightKg(e.target.value)}
+                              className="min-h-9 w-28 border border-slate-300 px-2.5 text-xs"
+                            />
+                            <span className="text-xs font-semibold text-neutral-600">kg</span>
+                            <span className="ml-auto text-sm font-bold text-brand">
+                              {money(
+                                calculateWeightChargeForGrams(
+                                  Math.max(0, Number(testWeightKg || 0) * 1000),
+                                  settings
+                                ).weightShippingFee
+                              )}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-neutral-500">
+                            Cart &amp; Checkout automatically sum all weight-based product quantities and apply this rate.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSettings({
+                              ...settings,
+                              weightShippingSlabs: [
+                                ...settings.weightShippingSlabs,
+                                {
+                                  id: `slab-${Date.now().toString(36)}`,
+                                  label: 'Custom Slab',
+                                  minGrams: 0,
+                                  maxGrams: null,
+                                  charge: 149,
+                                },
+                              ],
+                            })
+                          }
+                          className="border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-ink hover:border-brand hover:text-brand"
+                        >
+                          + Add Slab
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {settings.weightShippingSlabs.map((slab, idx) => (
+                          <div
+                            key={slab.id}
+                            className="grid grid-cols-2 gap-2 border border-slate-200 bg-white p-2.5 sm:grid-cols-5 sm:items-end"
+                          >
+                            <label className="col-span-2 block text-xs sm:col-span-1">
+                              <span className="mb-1 block font-semibold">Label</span>
+                              <input
+                                value={slab.label}
+                                onChange={(e) => {
+                                  const next = [...settings.weightShippingSlabs]
+                                  next[idx] = { ...slab, label: e.target.value }
+                                  setSettings({ ...settings, weightShippingSlabs: next })
+                                }}
+                                className="min-h-9 w-full border border-slate-300 px-2 text-xs"
+                              />
+                            </label>
+                            <label className="block text-xs">
+                              <span className="mb-1 block font-semibold">Min (g)</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={slab.minGrams}
+                                onChange={(e) => {
+                                  const next = [...settings.weightShippingSlabs]
+                                  next[idx] = { ...slab, minGrams: Number(e.target.value) }
+                                  setSettings({ ...settings, weightShippingSlabs: next })
+                                }}
+                                className="min-h-9 w-full border border-slate-300 px-2 text-xs"
+                              />
+                            </label>
+                            <label className="block text-xs">
+                              <span className="mb-1 block font-semibold">Max (g, blank = ∞)</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={slab.maxGrams ?? ''}
+                                placeholder="∞"
+                                onChange={(e) => {
+                                  const next = [...settings.weightShippingSlabs]
+                                  next[idx] = {
+                                    ...slab,
+                                    maxGrams: e.target.value === '' ? null : Number(e.target.value),
+                                  }
+                                  setSettings({ ...settings, weightShippingSlabs: next })
+                                }}
+                                className="min-h-9 w-full border border-slate-300 px-2 text-xs"
+                              />
+                            </label>
+                            <label className="block text-xs">
+                              <span className="mb-1 block font-semibold">
+                                Charge ({settings.currencySymbol})
+                              </span>
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={slab.charge}
+                                onChange={(e) => {
+                                  const next = [...settings.weightShippingSlabs]
+                                  next[idx] = { ...slab, charge: Number(e.target.value) }
+                                  setSettings({ ...settings, weightShippingSlabs: next })
+                                }}
+                                className="min-h-9 w-full border border-slate-300 px-2 text-xs"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              disabled={settings.weightShippingSlabs.length <= 1}
+                              onClick={() =>
+                                setSettings({
+                                  ...settings,
+                                  weightShippingSlabs: settings.weightShippingSlabs.filter(
+                                    (s) => s.id !== slab.id
+                                  ),
+                                })
+                              }
+                              className="min-h-9 border border-red-200 px-2 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Non-Weight-Based Shipping Section */}
+                <div className="space-y-4 border border-slate-200 bg-[#f8fafc] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-ink">Non-Weight-Based Shipping</h3>
+                      <p className="text-xs text-neutral-500">
+                        Fixed shipping charge for non-weight products; free when eligible cart subtotal reaches threshold.
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={settings.nonWeightShippingEnabled}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            nonWeightShippingEnabled: e.target.checked,
+                          })
+                        }
+                      />
+                      Enable Non-Weight Shipping
+                    </label>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">
+                        Fixed Shipping Charge ({settings.currencySymbol})
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        disabled={!settings.nonWeightShippingEnabled}
+                        value={settings.nonWeightFixedCharge}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            nonWeightFixedCharge: Number(e.target.value),
+                          })
+                        }
+                        className="min-h-10 w-full border border-slate-300 bg-white px-3 disabled:bg-slate-100"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">
+                        Free Shipping Threshold ({settings.currencySymbol})
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        disabled={!settings.nonWeightShippingEnabled}
+                        value={settings.nonWeightFreeShippingThreshold}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            nonWeightFreeShippingThreshold: Number(e.target.value),
+                          })
+                        }
+                        className="min-h-10 w-full border border-slate-300 bg-white px-3 disabled:bg-slate-100"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="border border-slate-200 bg-white p-3 text-xs text-neutral-600">
+                    <p className="font-semibold text-ink">Policy Preview:</p>
+                    <p className="mt-1">
+                      Below {settings.currencySymbol}
+                      {settings.nonWeightFreeShippingThreshold}:{' '}
+                      <strong>
+                        {settings.nonWeightShippingEnabled
+                          ? `${settings.currencySymbol}${settings.nonWeightFixedCharge}`
+                          : 'FREE (Disabled)'}
+                      </strong>{' '}
+                      · {settings.currencySymbol}
+                      {settings.nonWeightFreeShippingThreshold} or above: <strong>FREE</strong>
+                    </p>
+                  </div>
+                </div>
+              </form>
+            </div>
+          )}
+
           {/* TAB 5: SETTINGS & TAXONOMY */}
           {tab === 'settings' && (
             <div className="max-w-4xl">
@@ -3549,6 +3951,22 @@ export function AdminClient({
                       className="min-h-10 w-full border border-slate-300 px-3"
                     />
                   </label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-[#f8fafc] p-4">
+                  <div>
+                    <p className="text-sm font-bold text-ink">Weight &amp; Shipping Rates</p>
+                    <p className="text-xs text-neutral-500">
+                      Manage base kg rate, per-additional-kg price, and non-weight shipping rules on the dedicated Shipping &amp; Weight page.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('shipping')}
+                    className="border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-ink hover:border-brand hover:text-brand"
+                  >
+                    Open Shipping &amp; Weight →
+                  </button>
                 </div>
 
                 <label className="block text-sm">
@@ -3754,7 +4172,7 @@ export function AdminClient({
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
                 <p className="text-[11px] font-bold tracking-widest text-brand uppercase">
-                  Catalog Editor
+                  Product Editor
                 </p>
                 <h2 className="font-display text-2xl font-bold">
                   {editingProduct.id ? 'Edit Product' : 'Add New Product'}
@@ -3980,6 +4398,80 @@ export function AdminClient({
                     className="min-h-10 w-full border border-slate-300 px-3"
                   />
                 </label>
+              </div>
+
+              {/* Shipping Type & Weight Configuration */}
+              <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                <div>
+                  <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                    Shipping Configuration
+                  </p>
+                  <p className="text-[11px] text-neutral-500">
+                    Choose whether shipping for this product is calculated by weight or flat non-weight rules.
+                  </p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <label className="block">
+                    <span className="mb-1 block font-semibold">Shipping Type *</span>
+                    <select
+                      value={editingProduct.shippingType}
+                      onChange={(e) => {
+                        const nextType = e.target.value as ShippingType
+                        setEditingProduct({
+                          ...editingProduct,
+                          shippingType: nextType,
+                          weight: nextType === 'non_weight_based' ? '' : editingProduct.weight,
+                        })
+                      }}
+                      className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                    >
+                      <option value="non_weight_based">Non-Weight-Based Shipping</option>
+                      <option value="weight_based">Weight-Based Shipping</option>
+                    </select>
+                  </label>
+
+                  {editingProduct.shippingType === 'weight_based' ? (
+                    <>
+                      <label className="block">
+                        <span className="mb-1 block font-semibold">Product Weight *</span>
+                        <input
+                          required
+                          type="number"
+                          min="0.001"
+                          step="0.001"
+                          placeholder="e.g. 500 or 1.5"
+                          value={editingProduct.weight}
+                          onChange={(e) =>
+                            setEditingProduct({ ...editingProduct, weight: e.target.value })
+                          }
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block font-semibold">Weight Unit *</span>
+                        <select
+                          value={editingProduct.weightUnit}
+                          onChange={(e) =>
+                            setEditingProduct({
+                              ...editingProduct,
+                              weightUnit: e.target.value as WeightUnit,
+                            })
+                          }
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                        >
+                          <option value="g">Grams (g)</option>
+                          <option value="kg">Kilograms (kg)</option>
+                        </select>
+                      </label>
+                    </>
+                  ) : (
+                    <div className="flex items-center border border-slate-200 bg-white px-3 py-2 text-xs text-neutral-600 sm:col-span-2">
+                      Product weight is not required. Eligible for non-weight fixed shipping (free above{' '}
+                      {settings.currencySymbol}
+                      {settings.nonWeightFreeShippingThreshold}).
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Sub-Variants for different ml / Litre sizes */}

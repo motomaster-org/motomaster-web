@@ -73,7 +73,9 @@ export function ProductDetailClient({
   }
 
   const lineTotal = activePrice * qty
-  const qualifiesFreeShipping = lineTotal >= settings.freeShippingThreshold
+  const qualifiesFreeShipping =
+    product.shippingType === 'non_weight_based' &&
+    (!settings.nonWeightShippingEnabled || lineTotal >= settings.nonWeightFreeShippingThreshold)
   const savingsPercent =
     activeCompareAtPrice && activeCompareAtPrice > activePrice
       ? Math.round(((activeCompareAtPrice - activePrice) / activeCompareAtPrice) * 100)
@@ -302,15 +304,17 @@ export function ProductDetailClient({
                 <Icon name="box" size={16} />
               </span>
               <span>
-                {qualifiesFreeShipping ? (
-                  <strong className="text-ink">Qualifies for complimentary shipping.</strong>
+                {product.shippingType === 'weight_based' ? (
+                  <span>Shipping calculated by order weight at checkout. Dispatches in 24–48 hrs.</span>
+                ) : qualifiesFreeShipping ? (
+                  <strong className="text-ink">Qualifies for FREE standard shipping.</strong>
                 ) : (
                   <>
                     Add{' '}
                     <strong className="text-ink">
-                      {money(settings.freeShippingThreshold - lineTotal)}
+                      {money(Math.max(0, settings.nonWeightFreeShippingThreshold - lineTotal))}
                     </strong>{' '}
-                    more for complimentary shipping.
+                    more for FREE standard shipping.
                   </>
                 )}
               </span>
@@ -428,11 +432,24 @@ export function ProductDetailClient({
                     Orders are packed securely to prevent leakage and dispatched within 24–48
                     business hours.
                   </p>
-                  <p>
-                    Complimentary shipping applies automatically on orders of{' '}
-                    <strong>{money(settings.freeShippingThreshold)}+</strong>; standard shipping is{' '}
-                    {money(settings.shippingFee)} below that threshold.
-                  </p>
+                  {product.shippingType === 'weight_based' ? (
+                    <p>
+                      Shipping for this item is calculated at checkout based on total order weight.
+                    </p>
+                  ) : (
+                    <p>
+                      {settings.nonWeightShippingEnabled ? (
+                        <>
+                          Complimentary shipping applies automatically on orders of{' '}
+                          <strong>{money(settings.nonWeightFreeShippingThreshold)}+</strong>;
+                          standard shipping is {money(settings.nonWeightFixedCharge)} below that
+                          threshold.
+                        </>
+                      ) : (
+                        'Complimentary standard shipping applies to this product.'
+                      )}
+                    </p>
+                  )}
                   <p>
                     Both <strong>Guest Checkout</strong> and <strong>Registered Accounts</strong>{' '}
                     receive live order tracking links via email.

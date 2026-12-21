@@ -4,6 +4,14 @@ import { z } from 'zod'
 import { requireAdminUser } from '@/lib/auth'
 import { getStoreSettings, updateStoreSettings } from '@/lib/db/catalog-repo'
 
+const weightSlabSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  label: z.string().trim().min(1).max(80),
+  minGrams: z.number().min(0),
+  maxGrams: z.number().min(0).nullable(),
+  charge: z.number().min(0),
+})
+
 const settingsSchema = z.object({
   storeName: z.string().trim().min(2).optional(),
   tagline: z.string().trim().min(2).optional(),
@@ -11,6 +19,14 @@ const settingsSchema = z.object({
   currencySymbol: z.string().trim().min(1).max(5).optional(),
   freeShippingThreshold: z.number().min(0).optional(),
   shippingFee: z.number().min(0).optional(),
+  nonWeightShippingEnabled: z.boolean().optional(),
+  nonWeightFixedCharge: z.number().min(0).optional(),
+  nonWeightFreeShippingThreshold: z.number().min(0).optional(),
+  weightPricingMode: z.enum(['per_kg', 'slabs']).optional(),
+  weightBaseGrams: z.number().int().min(100).max(100000).optional(),
+  weightBaseCharge: z.number().min(0).optional(),
+  weightAdditionalKgCharge: z.number().min(0).optional(),
+  weightShippingSlabs: z.array(weightSlabSchema).min(1).max(20).optional(),
   announcementText: z.string().trim().min(2).optional(),
   headerBadgeText: z.string().trim().optional(),
   heroEyebrow: z.string().trim().optional(),
