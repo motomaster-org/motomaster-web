@@ -1,5 +1,17 @@
 export type CurrencyCode = 'INR' | 'USD'
 
+export type ShippingType = 'weight_based' | 'non_weight_based'
+export type WeightUnit = 'g' | 'kg'
+export type WeightPricingMode = 'per_kg' | 'slabs'
+
+export interface WeightShippingSlab {
+  id: string
+  label: string
+  minGrams: number
+  maxGrams: number | null
+  charge: number
+}
+
 export interface StoreSettings {
   id: number
   storeName: string
@@ -8,6 +20,14 @@ export interface StoreSettings {
   currencySymbol: string
   freeShippingThreshold: number
   shippingFee: number
+  nonWeightShippingEnabled: boolean
+  nonWeightFixedCharge: number
+  nonWeightFreeShippingThreshold: number
+  weightPricingMode: WeightPricingMode
+  weightBaseGrams: number
+  weightBaseCharge: number
+  weightAdditionalKgCharge: number
+  weightShippingSlabs: WeightShippingSlab[]
   announcementText: string
   headerBadgeText: string
   heroEyebrow: string
@@ -83,6 +103,10 @@ export interface Product {
   bestSellerRank: number | null
   isFeatured: boolean
   isActive: boolean
+  shippingType: ShippingType
+  weight: number | null
+  weightUnit: WeightUnit
+  shippingReviewRequired?: boolean
   createdAt?: string
 }
 
@@ -132,6 +156,8 @@ export interface OrderItem {
   unitPrice: number
   quantity: number
   lineTotal: number
+  shippingType?: ShippingType
+  unitWeightGrams?: number | null
 }
 
 export interface Order {
@@ -153,6 +179,10 @@ export interface Order {
   currencyCode: CurrencyCode
   subtotal: number
   shippingFee: number
+  weightShippingFee: number
+  nonWeightShippingFee: number
+  totalShippingWeightGrams: number
+  nonWeightShippingFree: boolean
   discountAmount: number
   totalAmount: number
   paymentProvider: 'razorpay' | 'razorpay_demo'

@@ -37,7 +37,19 @@ const productSchema = z.object({
   bestSellerRank: z.number().int().min(1).max(99).nullable().optional(),
   isFeatured: z.boolean().default(false),
   isActive: z.boolean().default(true),
+  shippingType: z.enum(['weight_based', 'non_weight_based']).default('non_weight_based'),
+  weight: z.number().positive('Product weight must be greater than 0.').max(100000).nullable().optional(),
+  weightUnit: z.enum(['g', 'kg']).default('g'),
 })
+  .superRefine((val, ctx) => {
+    if (val.shippingType === 'weight_based' && (val.weight == null || val.weight <= 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Product weight must be a positive number for weight-based shipping.',
+        path: ['weight'],
+      })
+    }
+  })
 
 export async function GET() {
   try {
@@ -142,6 +154,10 @@ export async function POST(req: Request) {
       bestSellerRank: d.bestSellerRank ?? null,
       isFeatured: d.isFeatured,
       isActive: d.isActive,
+      shippingType: d.shippingType,
+      weight: d.shippingType === 'weight_based' ? (d.weight ?? null) : null,
+      weightUnit: d.weightUnit,
+      shippingReviewRequired: false,
     })
 
     return NextResponse.json({ product }, { status: 201 })
