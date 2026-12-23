@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { INDIA_STATES, INDIA_STATES_DISTRICTS } from '@/lib/india-locations'
 import type { Category, CustomerAddress, Order, Product, User } from '@/types/store'
 import { formatMoney } from '@/lib/format'
+import { ConfirmModal } from './ConfirmModal'
 import { Icon } from './Icons'
 import { ProductPhoto } from './ProductVisuals'
 import { DARK_BTN, SHELL, SiteShell } from './SiteHeaderFooter'
@@ -35,6 +36,8 @@ export function AccountClient({
   const [newPassword, setNewPassword] = useState('')
   const [profileMsg, setProfileMsg] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
 
   const [label, setLabel] = useState('Home')
   const [fullName, setFullName] = useState(user.name)
@@ -186,7 +189,7 @@ export function AccountClient({
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 pb-2">
           <div>
             <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
-              {user.role === 'admin' ? 'Admin Account' : 'Customer Account'}
+              Customer Account
             </p>
             <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
               Welcome, {user.name}
@@ -194,14 +197,9 @@ export function AccountClient({
             <p className="mt-1 text-sm text-neutral-600">{user.email}</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            {user.role === 'admin' && (
-              <Link href="/admin" className={`${DARK_BTN} bg-brand hover:bg-navy`}>
-                Open Admin Panel
-              </Link>
-            )}
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setSignOutConfirmOpen(true)}
               className="min-h-12 rounded-lg bg-[#f8fafc] px-5 text-sm font-semibold text-ink transition-colors hover:bg-slate-200"
             >
               Sign out
@@ -629,6 +627,27 @@ export function AccountClient({
           </section>
         </div>
       </div>
+
+      <ConfirmModal
+        open={signOutConfirmOpen}
+        title="Sign Out?"
+        message="Are you sure you want to sign out of your Moto Master account?"
+        confirmLabel="Sign Out"
+        tone="danger"
+        loading={signingOut}
+        onCancel={() => {
+          if (!signingOut) setSignOutConfirmOpen(false)
+        }}
+        onConfirm={async () => {
+          setSigningOut(true)
+          try {
+            await handleLogout()
+          } finally {
+            setSigningOut(false)
+            setSignOutConfirmOpen(false)
+          }
+        }}
+      />
     </SiteShell>
   )
 }

@@ -35,6 +35,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'No image file provided.' }, { status: 400 })
     }
 
+    const MAX_BANNER_BYTES = 5 * 1024 * 1024
+    if (folder.includes('banners') && file.size > MAX_BANNER_BYTES) {
+      return NextResponse.json(
+        { error: 'Banner image must be 5 MB or smaller.' },
+        { status: 400 }
+      )
+    }
+
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
     const uploaded = await uploadBufferToCloudinary(buffer, folder)

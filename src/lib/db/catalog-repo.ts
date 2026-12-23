@@ -24,6 +24,25 @@ import { dbExecute, dbQuery } from './pool'
 
 let ensuredSizeVariantsCol = false
 let ensuredHybridShippingCols = false
+let ensuredCategoryHierarchyCols = false
+
+async function ensureCategoryHierarchyColumns(): Promise<void> {
+  if (ensuredCategoryHierarchyCols) return
+  try {
+    const catCols = await dbQuery<RowDataPacket[]>('SHOW COLUMNS FROM categories')
+    const cNames = new Set(catCols.map((c) => String(c.Field)))
+    if (!cNames.has('parent_id')) {
+      await dbExecute('ALTER TABLE categories ADD COLUMN parent_id INT UNSIGNED NULL')
+    }
+    const prodCols = await dbQuery<RowDataPacket[]>("SHOW COLUMNS FROM products LIKE 'category_id'")
+    if (prodCols[0] && String(prodCols[0].Null).toUpperCase() === 'NO') {
+      await dbExecute('ALTER TABLE products MODIFY COLUMN category_id INT UNSIGNED NULL')
+    }
+    ensuredCategoryHierarchyCols = true
+  } catch (err) {
+    console.warn('[ensureCategoryHierarchyColumns warning]', err)
+  }
+}
 
 async function ensureProductSizeVariantsColumn(): Promise<void> {
   if (ensuredSizeVariantsCol) return
@@ -84,6 +103,12 @@ async function ensureHybridShippingColumns(): Promise<void> {
     }
     if (!sColNames.has('weight_shipping_slabs')) {
       await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_shipping_slabs JSON NULL')
+    }
+    if (!sColNames.has('hero_mobile_image_url')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN hero_mobile_image_url TEXT NULL')
+    }
+    if (!sColNames.has('offer_mobile_image_url')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN offer_mobile_image_url TEXT NULL')
     }
 
     ensuredHybridShippingCols = true
@@ -171,9 +196,12 @@ function mapProductRow(row: RowDataPacket): Product {
     brandId: Number(row.brand_id),
     brandName: String(row.brand_name),
     brandSlug: String(row.brand_slug),
-    categoryId: Number(row.category_id),
-    categoryName: String(row.category_name),
-    categorySlug: String(row.category_slug),
+    categoryId: row.category_id != null ? Number(row.category_id) : null,
+    categoryName: row.category_name ? String(row.category_name) : 'Uncategorized',
+    categorySlug: row.category_slug ? String(row.category_slug) : '',
+    parentCategoryId: row.parent_category_id != null ? Number(row.parent_category_id) : null,
+    parentCategoryName: row.parent_category_name ? String(row.parent_category_name) : null,
+    parentCategorySlug: row.parent_category_slug ? String(row.parent_category_slug) : null,
     price: Number(row.price),
     compareAtPrice: row.compare_at_price != null ? Number(row.compare_at_price) : null,
     packCount: row.pack_count != null ? Number(row.pack_count) : null,
@@ -244,10 +272,12 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     heroTitle: String(row.hero_title),
     heroSubtitle: String(row.hero_subtitle),
     heroImageUrl: String(row.hero_image_url),
+    heroMobileImageUrl: row.hero_mobile_image_url ? String(row.hero_mobile_image_url) : null,
     offerEyebrow: String(row.offer_eyebrow),
     offerTitle: String(row.offer_title),
     offerSubtitle: String(row.offer_subtitle),
     offerImageUrl: String(row.offer_image_url),
+    offerMobileImageUrl: row.offer_mobile_image_url ? String(row.offer_mobile_image_url) : null,
     logoUrl: String(row.logo_url),
     supportEmail: String(row.support_email || ''),
     dispatchHours: String(row.dispatch_hours || ''),
@@ -276,8 +306,8 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       weight_base_grams = ?, weight_base_charge = ?, weight_additional_kg_charge = ?,
       weight_shipping_slabs = ?,
       announcement_text = ?,
-      header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?,
-      offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?,
+      header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?,
+      offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?,
       logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?
      WHERE id = 1`,
     [
@@ -301,10 +331,12 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.heroTitle,
       next.heroSubtitle,
       next.heroImageUrl,
+      next.heroMobileImageUrl?.trim() || null,
       next.offerEyebrow,
       next.offerTitle,
       next.offerSubtitle,
       next.offerImageUrl,
+      next.offerMobileImageUrl?.trim() || null,
       next.logoUrl,
       next.supportEmail,
       next.dispatchHours,
@@ -366,68 +398,121 @@ export async function deleteBrand(id: number): Promise<boolean> {
 }
 
 export async function getCategories(includeInactive = false): Promise<Category[]> {
+  await ensureCategoryHierarchyColumns()
   const sql = includeInactive
-    ? 'SELECT * FROM categories ORDER BY sort_order ASC, id ASC'
-    : 'SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'
+    ? `SELECT c.*, p.name AS parent_name
+       FROM categories c
+       LEFT JOIN categories p ON p.id = c.parent_id
+       ORDER BY COALESCE(c.parent_id, c.id) ASC, (c.parent_id IS NOT NULL) ASC, c.sort_order ASC, c.id ASC`
+    : `SELECT c.*, p.name AS parent_name
+       FROM categories c
+       LEFT JOIN categories p ON p.id = c.parent_id
+       WHERE c.is_active = 1 AND (c.parent_id IS NULL OR p.is_active = 1)
+       ORDER BY COALESCE(c.parent_id, c.id) ASC, (c.parent_id IS NOT NULL) ASC, c.sort_order ASC, c.id ASC`
   const rows = await dbQuery<RowDataPacket[]>(sql)
   return rows.map((r) => ({
     id: Number(r.id),
+    parentId: r.parent_id != null ? Number(r.parent_id) : null,
+    parentName: r.parent_name ? String(r.parent_name) : null,
     name: String(r.name),
     slug: String(r.slug),
     description: r.description ? String(r.description) : null,
-    imageUrl: r.image_url ? String(r.image_url) : null,
+    imageUrl: r.parent_id != null ? null : r.image_url ? String(r.image_url) : null,
     sortOrder: Number(r.sort_order),
     isActive: Boolean(r.is_active),
   }))
 }
 
-export async function createCategory(input: Omit<Category, 'id'>): Promise<Category> {
+export async function createCategory(
+  input: Omit<Category, 'id' | 'parentName'>
+): Promise<Category> {
+  await ensureCategoryHierarchyColumns()
+  const parentId = input.parentId ?? null
+  const imageUrl = parentId !== null ? null : input.imageUrl
   const res = await dbExecute(
-    'INSERT INTO categories (name, slug, description, image_url, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?)',
-    [input.name, input.slug, input.description, input.imageUrl, input.sortOrder, input.isActive ? 1 : 0]
+    'INSERT INTO categories (parent_id, name, slug, description, image_url, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [parentId, input.name, input.slug, input.description, imageUrl, input.sortOrder, input.isActive ? 1 : 0]
   )
-  return { ...input, id: res.insertId }
+  let parentName: string | null = null
+  if (parentId !== null) {
+    const pRows = await dbQuery<RowDataPacket[]>('SELECT name FROM categories WHERE id = ? LIMIT 1', [
+      parentId,
+    ])
+    parentName = pRows[0]?.name ? String(pRows[0].name) : null
+  }
+  return { ...input, parentId, parentName, imageUrl, id: res.insertId }
 }
 
 export async function updateCategory(
   id: number,
-  patch: Partial<Omit<Category, 'id'>>
+  patch: Partial<Omit<Category, 'id' | 'parentName'>>
 ): Promise<Category | null> {
+  await ensureCategoryHierarchyColumns()
   const rows = await dbQuery<RowDataPacket[]>('SELECT * FROM categories WHERE id = ? LIMIT 1', [id])
   const r = rows[0]
   if (!r) return null
+  const nextParentId =
+    patch.parentId !== undefined ? patch.parentId : r.parent_id != null ? Number(r.parent_id) : null
+  const nextImageUrl =
+    nextParentId !== null
+      ? null
+      : patch.imageUrl !== undefined
+        ? patch.imageUrl
+        : r.image_url
+          ? String(r.image_url)
+          : null
   const next: Category = {
     id,
+    parentId: nextParentId,
     name: patch.name ?? String(r.name),
     slug: patch.slug ?? String(r.slug),
     description:
       patch.description !== undefined ? patch.description : r.description ? String(r.description) : null,
-    imageUrl: patch.imageUrl !== undefined ? patch.imageUrl : r.image_url ? String(r.image_url) : null,
+    imageUrl: nextImageUrl,
     sortOrder: patch.sortOrder ?? Number(r.sort_order),
     isActive: patch.isActive !== undefined ? patch.isActive : Boolean(r.is_active),
   }
   await dbExecute(
-    'UPDATE categories SET name = ?, slug = ?, description = ?, image_url = ?, sort_order = ?, is_active = ? WHERE id = ?',
-    [next.name, next.slug, next.description, next.imageUrl, next.sortOrder, next.isActive ? 1 : 0, id]
+    'UPDATE categories SET parent_id = ?, name = ?, slug = ?, description = ?, image_url = ?, sort_order = ?, is_active = ? WHERE id = ?',
+    [
+      next.parentId,
+      next.name,
+      next.slug,
+      next.description,
+      next.imageUrl,
+      next.sortOrder,
+      next.isActive ? 1 : 0,
+      id,
+    ]
   )
   return next
 }
 
 export async function deleteCategory(id: number): Promise<boolean> {
+  await dbExecute('UPDATE products SET category_id = NULL WHERE category_id = ?', [id])
+  await dbExecute(
+    'UPDATE products SET category_id = NULL WHERE category_id IN (SELECT id FROM (SELECT id FROM categories WHERE parent_id = ?) AS sub)',
+    [id]
+  )
+  await dbExecute('DELETE FROM categories WHERE parent_id = ?', [id])
   const res = await dbExecute('DELETE FROM categories WHERE id = ?', [id])
   return res.affectedRows > 0
 }
 
 const PRODUCT_SELECT = `
-  SELECT p.*, b.name AS brand_name, b.slug AS brand_slug, c.name AS category_name, c.slug AS category_slug
+  SELECT p.*, b.name AS brand_name, b.slug AS brand_slug,
+         c.name AS category_name, c.slug AS category_slug,
+         pc.id AS parent_category_id, pc.name AS parent_category_name, pc.slug AS parent_category_slug
   FROM products p
   JOIN brands b ON b.id = p.brand_id
-  JOIN categories c ON c.id = p.category_id
+  LEFT JOIN categories c ON c.id = p.category_id
+  LEFT JOIN categories pc ON pc.id = c.parent_id
 `
 
 export async function getProducts(options?: { includeInactive?: boolean }): Promise<Product[]> {
   await ensureProductSizeVariantsColumn()
   await ensureHybridShippingColumns()
+  await ensureCategoryHierarchyColumns()
   const includeInactive = options?.includeInactive ?? false
   const sql = includeInactive
     ? `${PRODUCT_SELECT} ORDER BY p.id ASC`
@@ -439,6 +524,7 @@ export async function getProducts(options?: { includeInactive?: boolean }): Prom
 export async function getProductById(id: number): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
   await ensureHybridShippingColumns()
+  await ensureCategoryHierarchyColumns()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.id = ? LIMIT 1`, [id])
   return rows[0] ? mapProductRow(rows[0]) : null
 }
@@ -446,6 +532,7 @@ export async function getProductById(id: number): Promise<Product | null> {
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
   await ensureHybridShippingColumns()
+  await ensureCategoryHierarchyColumns()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.slug = ? LIMIT 1`, [slug])
   return rows[0] ? mapProductRow(rows[0]) : null
 }
@@ -456,7 +543,7 @@ export interface ProductWriteInput {
   name: string
   subtitle: string
   brandId: number
-  categoryId: number
+  categoryId: number | null
   price: number
   compareAtPrice: number | null
   packCount: number | null

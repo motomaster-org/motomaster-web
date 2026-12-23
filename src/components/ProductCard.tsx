@@ -54,7 +54,6 @@ export function ProductCard({
       </div>
 
       <div className="flex flex-1 flex-col pt-3">
-        <p className="text-sm font-medium text-brand">{product.brandName}</p>
         <h3>
           <Link
             href={`/products/${product.slug}`}

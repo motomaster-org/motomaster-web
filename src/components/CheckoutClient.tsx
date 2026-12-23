@@ -738,7 +738,7 @@ export function CheckoutClient({
                       </dd>
                     </div>
                   )}
-                  {shippingCalc.hasNonWeightBasedItems && (
+                  {shippingCalc.hasNonWeightBasedItems && !shippingCalc.hasWeightBasedItems && (
                     <div className="flex justify-between">
                       <dt className="text-neutral-600">
                         Standard Shipping
