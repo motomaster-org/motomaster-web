@@ -192,7 +192,7 @@ async function run() {
         'Free shipping on orders ₹4,999+',
         'Mix and match polishes and compounds. No code needed.',
         '/assets/moto-offer.webp',
-        '/assets/moto-master-logo.webp',
+        '/moto-master-logo.png',
         'orders@motomaster.in',
         'Mon – Sat, 9:30 AM – 6:30 PM IST',
         'Rupes & Menzerna Paint Correction Specialists',

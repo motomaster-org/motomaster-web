@@ -318,37 +318,31 @@ export function SiteShell({
 
   return (
     <>
-      {/* Top Announcement Bar */}
-      <div className="flex min-h-9 items-center justify-center overflow-hidden bg-navy px-4 text-white">
-        <Link
-          href="/#offers"
-          className="inline-flex min-h-9 items-center justify-center text-center text-xs font-medium tracking-wide whitespace-nowrap hover:text-[#c6dfff] motion-safe:animate-announcement-slide"
-        >
-          Free shipping on orders above ₹1,000
-        </Link>
-      </div>
 
       {/* Main Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-white/15 bg-brand text-white shadow-[0_2px_12px_rgba(16,27,42,0.14)]">
         <div
-          className={`${SHELL} flex items-center justify-between gap-3 py-2.5 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:py-3 lg:gap-x-10`}
+          className={`${SHELL} flex items-center justify-between gap-3 py-2 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:py-2 lg:gap-x-10`}
         >
           <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               type="button"
-              className="hidden size-11 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:inline-flex"
+              className="hidden size-10 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:inline-flex"
               aria-label="Open navigation menu"
               aria-haspopup="dialog"
               onClick={() => setPanel('menu')}
             >
-              <Icon name="menu" size={22} />
+              <Icon name="menu" size={21} />
             </button>
             <Link
               href="/"
               className="inline-flex min-h-9 w-fit items-center md:min-h-10"
               aria-label="Moto Master home"
             >
-              <Logo src={settings.logoUrl} />
+              <Logo
+                src={settings.logoUrl}
+                className="h-12 w-[68px] rounded-lg object-contain sm:h-[54px] sm:w-[84px]"
+              />
             </Link>
           </div>
 
@@ -409,7 +403,7 @@ export function SiteShell({
               <button
                 type="submit"
                 aria-label="Search products"
-                className="flex min-h-10 min-w-11 shrink-0 items-center justify-center bg-navy text-white transition-colors hover:bg-ink focus-visible:-outline-offset-4 sm:min-h-11 sm:min-w-14"
+                className="flex min-h-10 min-w-11 shrink-0 items-center justify-center bg-navy text-white transition-colors hover:bg-ink focus-visible:-outline-offset-4 sm:min-h-10 sm:min-w-13"
               >
                 <Icon name="search" size={19} />
               </button>
@@ -504,7 +498,7 @@ export function SiteShell({
               aria-haspopup="dialog"
               onClick={() => setPanel('menu')}
             >
-              <Icon name="menu" size={22} />
+              <Icon name="menu" size={21} />
             </button>
             {user ? (
               <div ref={profileMenuRef} className="relative hidden md:block">
@@ -514,7 +508,7 @@ export function SiteShell({
                   aria-expanded={profileMenuOpen}
                   aria-haspopup="menu"
                   aria-label={`Account menu: ${user.name}`}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15"
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15"
                 >
                   <Icon name="user" size={20} />
                   <span className="hidden lg:inline">
@@ -578,7 +572,7 @@ export function SiteShell({
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 md:inline-flex"
+                className="hidden min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 md:inline-flex"
                 aria-label="Customer login"
               >
                 <Icon name="user" size={20} />
@@ -588,7 +582,7 @@ export function SiteShell({
 
             <button
               type="button"
-              className="relative hidden size-11 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:inline-flex"
+              className="relative hidden size-10 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:inline-flex"
               aria-label={`Wishlist, ${savedIds.length} saved`}
               onClick={() => setPanel('saved')}
             >
@@ -602,7 +596,7 @@ export function SiteShell({
 
             <button
               type="button"
-              className="relative hidden min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-bold text-white transition-colors hover:bg-white/15 sm:px-2.5 md:inline-flex"
+              className="relative hidden min-h-10 min-w-10 items-center justify-center gap-2 rounded-md px-2 text-sm font-bold text-white transition-colors hover:bg-white/15 sm:px-2.5 md:inline-flex"
               aria-label={`Shopping bag, ${bagCount} items`}
               onClick={() => setPanel('bag')}
             >
@@ -1085,7 +1079,7 @@ export function SiteShell({
           <Link
             href="/"
             aria-label="Moto Master home"
-            className="inline-flex min-h-11 w-fit items-center mix-blend-multiply"
+            className="inline-flex min-h-11 w-fit items-center rounded-lg bg-brand px-2 py-1"
           >
             <Logo src={settings.logoUrl} />
           </Link>
@@ -1093,13 +1087,12 @@ export function SiteShell({
           <div className="flex flex-col items-start gap-2 md:items-center">
             <p className="text-sm text-neutral-700">{settings.tagline}</p>
             <nav aria-label="Footer links" className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <button
-                type="button"
-                className="min-h-9 text-sm font-semibold text-ink hover:text-brand hover:underline"
-                onClick={() => setPanel('about')}
+              <Link
+                href="/about"
+                className="inline-flex min-h-9 items-center text-sm font-semibold text-ink hover:text-brand hover:underline"
               >
                 About Moto Master
-              </button>
+              </Link>
               <button
                 type="button"
                 className="min-h-9 text-sm font-semibold text-ink hover:text-brand hover:underline"
@@ -1602,13 +1595,13 @@ export function SiteShell({
                       Sign Out
                     </button>
                   )}
-                  <button
-                    type="button"
+                  <Link
+                    href="/about"
                     className={MENU_LINK}
-                    onClick={() => setPanel('about')}
+                    onClick={() => setPanel(null)}
                   >
                     About Moto Master
-                  </button>
+                  </Link>
               </div>
             </nav>
           )}
@@ -1709,93 +1702,95 @@ export function SiteShell({
         </Drawer>
       )}
 
-      {/* Mobile Bottom Navigation Bar (mobile only) */}
+      {/* Mobile Bottom Navigation Bar (floating transparent glass pill, mobile only) */}
       {pathname !== '/checkout' && (
         <nav
           aria-label="Mobile bottom navigation"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 shadow-[0_-4px_20px_rgba(16,27,42,0.08)] backdrop-blur md:hidden"
+          className="fixed inset-x-3 bottom-3 z-40 rounded-full border border-white/25 bg-navy/55 p-1 shadow-[0_12px_32px_rgba(10,15,28,0.28)] backdrop-blur-2xl md:hidden"
         >
-          <div className="grid h-16 grid-cols-5 items-center px-1">
-            {/* 1: Category */}
+          <div className="grid h-11 grid-cols-5 items-center gap-1">
+            {/* 1: Home */}
+            <Link
+              href="/"
+              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+                pathname === '/'
+                  ? 'bg-white/25 text-white shadow-inner'
+                  : 'text-white/80 hover:bg-white/15 hover:text-white'
+              }`}
+            >
+              <Icon name="home" size={17} />
+              <span>Home</span>
+            </Link>
+
+            {/* 2: Category */}
             <button
               type="button"
               onClick={() => setMobileCategoriesOpen(true)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
+              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
                 pathname.startsWith('/category/') || mobileCategoriesOpen
-                  ? 'text-brand'
-                  : 'text-neutral-600 hover:text-brand'
+                  ? 'bg-white/25 text-white shadow-inner'
+                  : 'text-white/80 hover:bg-white/15 hover:text-white'
               }`}
             >
-              <Icon name="filter" size={19} />
+              <Icon name="filter" size={17} />
               <span>Category</span>
             </button>
-
-            {/* 2: Shop */}
-            <Link
-              href="/shop"
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
-                pathname === '/shop' ? 'text-brand' : 'text-neutral-600 hover:text-brand'
-              }`}
-            >
-              <Icon name="box" size={19} />
-              <span>Shop</span>
-            </Link>
 
             {/* 3: Cart (Center) */}
             <button
               type="button"
               onClick={() => setPanel('bag')}
               aria-label={`Shopping bag, ${bagCount} items`}
-              className="flex flex-col items-center justify-center"
+              className={`relative flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+                panel === 'bag'
+                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.45)]'
+                  : 'bg-white/15 text-white hover:bg-white/25'
+              }`}
             >
-              <span className="relative -mt-4 grid size-12 place-items-center rounded-full bg-brand text-white shadow-[0_6px_16px_rgba(35,70,255,0.35)] ring-4 ring-white transition-transform active:scale-95">
-                <Icon name="bag" size={20} />
+              <span className="relative inline-flex">
+                <Icon name="bag" size={17} />
                 {bagCount > 0 && (
-                  <span className="absolute -top-1 -right-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-navy px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                  <span className="absolute -top-1.5 -right-2.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white ring-1 ring-white/50">
                     {bagCount}
                   </span>
                 )}
               </span>
-              <span className="mt-0.5 text-[10px] font-bold text-brand">Cart</span>
+              <span>Cart</span>
             </button>
 
-            {/* 4: Favourite */}
-            <button
-              type="button"
-              onClick={() => setPanel('saved')}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
-                panel === 'saved' ? 'text-brand' : 'text-neutral-600 hover:text-brand'
+            {/* 4: Shop */}
+            <Link
+              href="/shop"
+              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+                pathname === '/shop'
+                  ? 'bg-white/25 text-white shadow-inner'
+                  : 'text-white/80 hover:bg-white/15 hover:text-white'
               }`}
             >
-              <span className="relative inline-flex">
-                <Icon name="heart" size={19} />
-                {savedIds.length > 0 && (
-                  <span className="absolute -top-1.5 -right-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">
-                    {savedIds.length}
-                  </span>
-                )}
-              </span>
-              <span>Favourite</span>
-            </button>
+              <Icon name="box" size={17} />
+              <span>Shop</span>
+            </Link>
 
             {/* 5: Account */}
             {user ? (
               <Link
                 href="/account"
-                className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
-                  pathname === '/account' ? 'text-brand' : 'text-neutral-600 hover:text-brand'
+                className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+                  pathname === '/account'
+                    ? 'bg-white/25 text-white shadow-inner'
+                    : 'text-white/80 hover:bg-white/15 hover:text-white'
                 }`}
               >
-                <Icon name="user" size={19} />
-                <span className="max-w-[56px] truncate">{user.name.split(' ')[0]}</span>
+                <Icon name="user" size={17} />
+                <span className="max-w-[52px] truncate">{user.name.split(' ')[0]}</span>
               </Link>
             ) : (
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-neutral-600 transition-colors hover:text-brand"
+                className="flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold text-white/80 transition-all hover:bg-white/15 hover:text-white"
               >
-                <Icon name="user" size={19} />
+                <Icon name="user" size={17} />
                 <span>Account</span>
               </button>
             )}

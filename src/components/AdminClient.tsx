@@ -584,7 +584,7 @@ export function AdminClient({
     setUploadingImage(true)
     setErrorMsg('')
     try {
-      const uploadFile = folder.includes('products')
+      const uploadFile = folder.includes('products') || folder.includes('about')
         ? await compressProductImageToWebp(file, 1200)
         : folder.includes('categories')
           ? await compressProductImageToWebp(file, 800)
@@ -883,6 +883,7 @@ export function AdminClient({
           dispatchHours: settings.dispatchHours,
           footerBadgeText: settings.footerBadgeText,
           aboutText: settings.aboutText,
+          aboutImageUrl: settings.aboutImageUrl?.trim() || null,
         }),
       })
       const data = (await res.json()) as { settings?: StoreSettings; error?: string }
@@ -1336,7 +1337,7 @@ export function AdminClient({
       {/* Desktop Left Sidebar */}
       <aside className="hidden bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-white/10">
         <div className="shrink-0 border-b border-white/10 px-5 py-4">
-          <Link href="/" aria-label="View storefront" className="inline-block bg-white px-2.5 py-1">
+          <Link href="/" aria-label="View storefront" className="inline-block">
             <Logo src={settings.logoUrl} />
           </Link>
           <p className="mt-2.5 text-[11px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
@@ -4465,6 +4466,74 @@ export function AdminClient({
                     className="w-full border border-slate-300 p-3"
                   />
                 </label>
+
+                <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-ink">About Page Image</p>
+                      <p className="text-xs text-neutral-600">
+                        Displayed on the About Moto Master page alongside your store story.
+                      </p>
+                    </div>
+                    {settings.aboutImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettings((prev) => ({ ...prev, aboutImageUrl: null }))
+                          void persistBannerPatch(
+                            { aboutImageUrl: null },
+                            'About page image cleared.'
+                          )
+                        }}
+                        className="border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
+                      >
+                        Remove Image
+                      </button>
+                    )}
+                  </div>
+
+                  {settings.aboutImageUrl && (
+                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white p-2">
+                      <img
+                        src={settings.aboutImageUrl}
+                        alt="About page preview"
+                        className="h-44 w-full rounded object-cover"
+                      />
+                    </div>
+                  )}
+
+                  <ImageDropzone
+                    label="Drag & drop About Page image"
+                    hint="Compressed to WebP & uploaded to Cloudinary automatically"
+                    disabled={uploadingImage || savingSettings}
+                    onFiles={(files) => {
+                      if (files[0]) {
+                        void handleCloudinaryUpload(files[0], 'motomaster/about', (url) => {
+                          setSettings((prev) => ({ ...prev, aboutImageUrl: url }))
+                          void persistBannerPatch(
+                            { aboutImageUrl: url },
+                            'About page image uploaded and saved.'
+                          )
+                        })
+                      }
+                    }}
+                  />
+
+                  <label className="block text-xs">
+                    <span className="mb-1 block font-semibold">About Image URL</span>
+                    <input
+                      value={settings.aboutImageUrl ?? ''}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          aboutImageUrl: e.target.value || null,
+                        })
+                      }
+                      placeholder="https://res.cloudinary.com/..."
+                      className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                    />
+                  </label>
+                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-[#f8fafc] p-4 text-sm">
                   <div>

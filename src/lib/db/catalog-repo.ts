@@ -107,6 +107,9 @@ async function ensureHybridShippingColumns(): Promise<void> {
     if (!sColNames.has('hero_mobile_image_url')) {
       await dbExecute('ALTER TABLE store_settings ADD COLUMN hero_mobile_image_url TEXT NULL')
     }
+    if (!sColNames.has('about_image_url')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN about_image_url TEXT NULL')
+    }
     if (!sColNames.has('offer_mobile_image_url')) {
       await dbExecute('ALTER TABLE store_settings ADD COLUMN offer_mobile_image_url TEXT NULL')
     }
@@ -283,6 +286,7 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     dispatchHours: String(row.dispatch_hours || ''),
     footerBadgeText: String(row.footer_badge_text || ''),
     aboutText: String(row.about_text || ''),
+    aboutImageUrl: row.about_image_url ? String(row.about_image_url) : null,
   }
 }
 
@@ -308,7 +312,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       announcement_text = ?,
       header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?,
       offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?,
-      logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?
+      logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?
      WHERE id = 1`,
     [
       next.storeName,
@@ -342,6 +346,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.dispatchHours,
       next.footerBadgeText,
       next.aboutText,
+      next.aboutImageUrl?.trim() || null,
     ]
   )
   return next
