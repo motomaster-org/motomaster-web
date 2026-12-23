@@ -39,21 +39,31 @@ export async function uploadBufferToCloudinary(
   configureCloudinary()
 
   const isProductFolder = folder.includes('products')
+  const isCategoryFolder = folder.includes('categories')
+  const isBannerFolder = folder.includes('banners')
+
+  const uploadOptions: Record<string, unknown> = {
+    folder,
+    resource_type: 'image',
+  }
+
+  if (isProductFolder) {
+    uploadOptions.format = 'webp'
+    uploadOptions.transformation = [
+      { width: 1200, height: 1200, crop: 'limit', quality: 'auto:good' },
+    ]
+  } else if (isCategoryFolder) {
+    uploadOptions.format = 'webp'
+    uploadOptions.transformation = [
+      { width: 800, height: 800, crop: 'limit', quality: 'auto:good' },
+    ]
+  } else if (!isBannerFolder) {
+    uploadOptions.transformation = [{ quality: 'auto', fetch_format: 'auto' }]
+  }
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        resource_type: 'image',
-        ...(isProductFolder
-          ? {
-              format: 'webp',
-              transformation: [{ width: 1400, height: 1400, crop: 'limit', quality: 'auto:good' }],
-            }
-          : {
-              transformation: [{ quality: 'auto', fetch_format: 'auto' }],
-            }),
-      },
+      uploadOptions,
       (error, result) => {
         if (error || !result) {
           reject(error || new Error('Cloudinary upload failed'))

@@ -19,7 +19,7 @@ const productSchema = z.object({
   sku: z.string().trim().max(80, 'SKU must be 80 characters or fewer.').optional(),
   subtitle: z.string().trim().min(2, 'Subtitle must be at least 2 characters.').max(255, 'Subtitle must be 255 characters or fewer.'),
   brandId: z.number().int().positive('Please select a valid brand.'),
-  categoryId: z.number().int().positive('Please select a valid category.'),
+  categoryId: z.number().int().positive('Please select a valid category.').nullable().optional().default(null),
   price: z.number().positive('Price must be greater than 0.').max(9999999, 'Price is too large.'),
   compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
   packCount: z.number().int().min(1).max(12).nullable().optional(),
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
         { status: 400 }
       )
     }
-    if (!categories.some((c) => c.id === d.categoryId)) {
+    if (d.categoryId != null && !categories.some((c) => c.id === d.categoryId)) {
       return NextResponse.json(
         { error: 'Selected category no longer exists. Please refresh and choose another category.' },
         { status: 400 }
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
       name: d.name,
       subtitle: d.subtitle,
       brandId: d.brandId,
-      categoryId: d.categoryId,
+      categoryId: d.categoryId ?? null,
       price: d.price,
       compareAtPrice: d.compareAtPrice ?? null,
       packCount: d.packCount ?? null,

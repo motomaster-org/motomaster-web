@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Category, Product } from '@/types/store'
 import { searchProducts } from '@/lib/search'
 import { formatWeightFromGrams } from '@/lib/shipping'
+import { ConfirmModal } from './ConfirmModal'
 import { Drawer } from './Drawer'
 import { Icon } from './Icons'
 import { LoginModal } from './LoginModal'
@@ -29,7 +30,7 @@ export function matchesFilterCategory(product: Product, category: string): boole
   if (category === 'All products') return true
   if (category === 'Duos') return product.packCount === 2
   if (category === 'Trios') return product.packCount === 3
-  return product.categoryName === category
+  return product.categoryName === category || product.parentCategoryName === category
 }
 
 export function SiteShell({
@@ -54,6 +55,7 @@ export function SiteShell({
   const {
     settings,
     categories: storeCategories,
+    brands: storeBrands,
     user,
     setUser,
     bag,
@@ -70,8 +72,23 @@ export function SiteShell({
   } = useStore()
 
   const [query, setQuery] = useState('')
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false)
+  const [mobileCatClosing, setMobileCatClosing] = useState(false)
+
+  function closeMobileCategories() {
+    if (mobileCatClosing) return
+    setMobileCatClosing(true)
+    window.setTimeout(() => {
+      setMobileCategoriesOpen(false)
+      setMobileCatClosing(false)
+    }, 220)
+  }
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [searchFocused, setSearchFocused] = useState(false)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null)
   const searchBoxRef = useRef<HTMLDivElement>(null)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement>(null)
@@ -100,6 +117,7 @@ export function SiteShell({
         setOpenNavDropdown(null)
         setProfileMenuOpen(false)
         setSearchFocused(false)
+        setMobileSearchOpen(false)
       }
     }
     document.addEventListener('mousedown', handleOutsideClick)
@@ -124,13 +142,16 @@ export function SiteShell({
   )
 
   const navBrands = useMemo(() => {
-    const map = new Map<string, { id: number; name: string; slug: string }>()
+    if (storeBrands && storeBrands.length > 0) {
+      return storeBrands
+    }
+    const map = new Map<string, { id: number; name: string; slug: string; logoUrl: string | null }>()
     for (const p of products) {
       if (!p.brandSlug || map.has(p.brandSlug)) continue
-      map.set(p.brandSlug, { id: p.brandId, name: p.brandName, slug: p.brandSlug })
+      map.set(p.brandSlug, { id: p.brandId, name: p.brandName, slug: p.brandSlug, logoUrl: null })
     }
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name))
-  }, [products])
+  }, [storeBrands, products])
 
   const bagLines = useMemo(() => resolveBagLines(bag, products), [products, bag])
 
@@ -230,7 +251,9 @@ export function SiteShell({
   )
   const freeShippingRemaining = shippingCalc.amountToFreeNonWeightShipping
   const freeShippingProgress =
-    shippingCalc.hasNonWeightBasedItems && shippingCalc.nonWeightShippingEnabled
+    shippingCalc.hasNonWeightBasedItems &&
+    !shippingCalc.hasWeightBasedItems &&
+    shippingCalc.nonWeightShippingEnabled
       ? Math.min(
           100,
           Math.round(
@@ -265,19 +288,27 @@ export function SiteShell({
             <Link
               href={`/products/${product.slug}`}
               onClick={() => setPanel(null)}
-              className="flex w-full items-center gap-4 rounded-lg bg-white p-3 text-left transition-colors hover:text-brand"
+              className="group flex w-full items-center gap-3.5 rounded-xl border border-slate-100 bg-white p-3 text-left shadow-xs transition-all hover:border-brand/40"
             >
               <ProductPhoto
                 product={product}
-                className="size-[68px] shrink-0 rounded-md bg-[#f8fafc] p-2"
+                className="size-16 shrink-0 rounded-lg bg-[#f8fafc] p-1.5"
               />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{product.name}</span>
-                <span className="line-clamp-2 block text-sm text-neutral-600">
-                  {product.brandName} · {product.subtitle}
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="block truncate text-[11px] font-semibold text-brand">
+                  {product.brandName}
+                  {product.categoryName && product.categoryName !== 'Uncategorized'
+                    ? ` · ${product.categoryName}`
+                    : ''}
+                </span>
+                <span className="block truncate text-sm font-bold text-ink group-hover:text-brand">
+                  {product.name}
+                </span>
+                <span className="line-clamp-1 text-xs text-neutral-500">
+                  {product.subtitle}
                 </span>
               </span>
-              <span className="text-sm font-bold">{money(product.price)}</span>
+              <span className="shrink-0 text-sm font-bold text-ink">{money(product.price)}</span>
             </Link>
           </li>
         ))}
@@ -298,23 +329,14 @@ export function SiteShell({
       </div>
 
       {/* Main Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white shadow-[0_1px_8px_rgba(16,27,42,0.05)]">
+      <header className="sticky top-0 z-40 border-b border-white/15 bg-brand text-white shadow-[0_2px_12px_rgba(16,27,42,0.14)]">
         <div
-          className={`${SHELL} grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 py-2.5 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:py-3 lg:gap-x-10`}
+          className={`${SHELL} flex items-center justify-between gap-3 py-2.5 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:py-3 lg:gap-x-10`}
         >
           <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               type="button"
-              className="inline-flex size-10 shrink-0 items-center justify-center transition-colors hover:bg-neutral-100 md:hidden"
-              aria-label="Open navigation menu"
-              aria-haspopup="dialog"
-              onClick={() => setPanel('menu')}
-            >
-              <Icon name="menu" size={22} />
-            </button>
-            <button
-              type="button"
-              className="hidden size-11 shrink-0 items-center justify-center transition-colors hover:bg-neutral-100 md:inline-flex"
+              className="hidden size-11 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:inline-flex"
               aria-label="Open navigation menu"
               aria-haspopup="dialog"
               onClick={() => setPanel('menu')}
@@ -323,7 +345,7 @@ export function SiteShell({
             </button>
             <Link
               href="/"
-              className="inline-flex min-h-10 w-fit items-center bg-white"
+              className="inline-flex min-h-9 w-fit items-center md:min-h-10"
               aria-label="Moto Master home"
             >
               <Logo src={settings.logoUrl} />
@@ -332,7 +354,7 @@ export function SiteShell({
 
           <div
             ref={searchBoxRef}
-            className="relative col-span-2 col-start-1 row-start-2 mx-auto w-full min-w-0 max-w-[680px] md:col-span-1 md:col-start-2 md:row-start-1"
+            className="relative col-start-2 row-start-1 mx-auto hidden w-full min-w-0 max-w-[680px] md:block"
           >
             <form
               role="search"
@@ -342,7 +364,7 @@ export function SiteShell({
                 setSearchFocused(false)
                 setPanel('search')
               }}
-              className="flex w-full min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-[#f8fafc] text-ink transition-colors focus-within:border-brand focus-within:bg-white"
+              className="flex w-full min-w-0 overflow-hidden rounded-lg bg-white text-ink shadow-xs transition-shadow focus-within:ring-2 focus-within:ring-white/60"
             >
               <label htmlFor="header-search" className="sr-only">
                 Search Moto Master products
@@ -387,7 +409,7 @@ export function SiteShell({
               <button
                 type="submit"
                 aria-label="Search products"
-                className="flex min-h-10 min-w-11 shrink-0 items-center justify-center bg-brand text-white transition-colors hover:bg-navy focus-visible:-outline-offset-4 sm:min-h-11 sm:min-w-14"
+                className="flex min-h-10 min-w-11 shrink-0 items-center justify-center bg-navy text-white transition-colors hover:bg-ink focus-visible:-outline-offset-4 sm:min-h-11 sm:min-w-14"
               >
                 <Icon name="search" size={19} />
               </button>
@@ -457,7 +479,33 @@ export function SiteShell({
             )}
           </div>
 
-          <div className="col-start-2 row-start-1 flex items-center justify-end gap-0.5 sm:gap-1.5 md:col-start-3">
+          <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 sm:gap-1.5">
+            <button
+              type="button"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:hidden"
+              aria-label={mobileSearchOpen ? 'Close search' : 'Search products'}
+              aria-expanded={mobileSearchOpen}
+              onClick={() => {
+                setMobileSearchOpen((prev) => {
+                  const next = !prev
+                  if (next) {
+                    window.setTimeout(() => mobileSearchInputRef.current?.focus(), 40)
+                  }
+                  return next
+                })
+              }}
+            >
+              <Icon name={mobileSearchOpen ? 'close' : 'search'} size={20} />
+            </button>
+            <button
+              type="button"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:hidden"
+              aria-label="Open navigation menu"
+              aria-haspopup="dialog"
+              onClick={() => setPanel('menu')}
+            >
+              <Icon name="menu" size={22} />
+            </button>
             {user ? (
               <div ref={profileMenuRef} className="relative hidden md:block">
                 <button
@@ -466,11 +514,11 @@ export function SiteShell({
                   aria-expanded={profileMenuOpen}
                   aria-haspopup="menu"
                   aria-label={`Account menu: ${user.name}`}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15"
                 >
                   <Icon name="user" size={20} />
                   <span className="hidden lg:inline">
-                    {user.role === 'admin' ? 'Account' : user.name.split(' ')[0]}
+                    {user.name.split(' ')[0]}
                   </span>
                 </button>
                 {profileMenuOpen && (
@@ -512,20 +560,13 @@ export function SiteShell({
                     >
                       Switch Account
                     </button>
-                    {user.role === 'admin' && (
-                      <Link
-                        href="/admin"
-                        role="menuitem"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="block border-t border-slate-100 px-4 py-2.5 text-sm font-semibold text-brand hover:bg-slate-50"
-                      >
-                        Admin Console
-                      </Link>
-                    )}
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => void handleSignOut()}
+                      onClick={() => {
+                        setProfileMenuOpen(false)
+                        setSignOutConfirmOpen(true)
+                      }}
                       className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-semibold text-red-700 hover:bg-red-50"
                     >
                       Sign Out
@@ -537,7 +578,7 @@ export function SiteShell({
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-ink transition-colors hover:bg-neutral-100 md:inline-flex"
+                className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 md:inline-flex"
                 aria-label="Customer login"
               >
                 <Icon name="user" size={20} />
@@ -547,13 +588,13 @@ export function SiteShell({
 
             <button
               type="button"
-              className="relative inline-flex size-11 shrink-0 items-center justify-center text-ink transition-colors hover:bg-neutral-100"
+              className="relative hidden size-11 shrink-0 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 md:inline-flex"
               aria-label={`Wishlist, ${savedIds.length} saved`}
               onClick={() => setPanel('saved')}
             >
               <Icon name="heart" size={20} />
               {savedIds.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 grid min-h-4 min-w-4 place-items-center bg-brand px-1 text-[10px] font-bold text-white">
+                <span className="absolute top-1.5 right-1.5 grid min-h-4 min-w-4 place-items-center rounded-xs bg-white px-1 text-[10px] font-bold text-brand">
                   {savedIds.length}
                 </span>
               )}
@@ -561,14 +602,14 @@ export function SiteShell({
 
             <button
               type="button"
-              className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 px-2 text-sm font-bold text-ink transition-colors hover:bg-neutral-100 sm:px-2.5"
+              className="relative hidden min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-bold text-white transition-colors hover:bg-white/15 sm:px-2.5 md:inline-flex"
               aria-label={`Shopping bag, ${bagCount} items`}
               onClick={() => setPanel('bag')}
             >
               <span className="relative inline-flex">
                 <Icon name="bag" size={20} />
                 {bagCount > 0 && (
-                  <span className="absolute -top-2 -right-2 text-[11px] leading-none font-bold text-ink">
+                  <span className="absolute -top-2 -right-2 text-[11px] leading-none font-bold text-white">
                     {bagCount}
                   </span>
                 )}
@@ -578,6 +619,139 @@ export function SiteShell({
           </div>
         </div>
       </header>
+
+      {/* Mobile Search Popup Overlay (mobile only) */}
+      {mobileSearchOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex flex-col bg-black/55 p-4 pt-14 backdrop-blur-[2px] animate-fade-in md:hidden"
+          onClick={() => setMobileSearchOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search Moto Master"
+            onClick={(e) => e.stopPropagation()}
+            className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <form
+              role="search"
+              aria-label="Mobile store search"
+              onSubmit={(e) => {
+                e.preventDefault()
+                mobileSearchInputRef.current?.focus()
+              }}
+              className="flex w-full items-center border-b border-slate-100 bg-white p-2 text-ink"
+            >
+              <label htmlFor="mobile-header-search" className="sr-only">
+                Search Moto Master products
+              </label>
+              <span className="pl-2 text-neutral-400">
+                <Icon name="search" size={18} />
+              </span>
+              <div className="relative flex min-w-0 flex-1 items-center">
+                <input
+                  ref={mobileSearchInputRef}
+                  id="mobile-header-search"
+                  type="text"
+                  inputMode="search"
+                  autoComplete="off"
+                  value={query}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setMobileSearchOpen(false)
+                  }}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="min-h-10 min-w-0 w-full flex-1 bg-transparent px-2.5 text-sm text-ink focus:outline-none"
+                />
+                {!query && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center overflow-hidden px-2.5 text-xs text-neutral-500"
+                  >
+                    <span className="shrink-0">Search&nbsp;</span>
+                    <div className="h-6 min-w-0 flex-1 overflow-hidden">
+                      <div
+                        className="transition-transform duration-400 ease-out"
+                        style={{ transform: `translateY(-${placeholderIndex * 24}px)` }}
+                      >
+                        {placeholderNames.map((name, idx) => (
+                          <div key={`m-${name}-${idx}`} className="flex h-6 items-center">
+                            <span className="truncate">{name}...</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Close search popup"
+                onClick={() => {
+                  setQuery('')
+                  setMobileSearchOpen(false)
+                }}
+                className="ml-1 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#f4f6f9] text-ink hover:bg-slate-200"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </form>
+
+            {query.trim().length > 0 && (
+              <div
+                role="listbox"
+                aria-label="Related search products"
+                className="max-h-[58dvh] overflow-y-auto bg-white text-ink"
+              >
+                {searchResults.length > 0 ? (
+                  <>
+                    <div className="border-b border-slate-100 bg-[#f8fafc] px-4 py-2 text-[11px] font-bold tracking-wider text-neutral-600 uppercase">
+                      {searchResults.length}{' '}
+                      {searchResults.length === 1 ? 'related product' : 'related products'}
+                    </div>
+                    <ul className="divide-y divide-slate-100">
+                      {searchResults.map((product) => (
+                        <li key={product.id}>
+                          <Link
+                            href={`/products/${product.slug}`}
+                            onClick={() => setMobileSearchOpen(false)}
+                            className="flex items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-slate-50"
+                          >
+                            <ProductPhoto
+                              product={product}
+                              className="size-12 shrink-0 rounded-md border border-slate-100 bg-[#f8fafc] p-1"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[11px] font-semibold text-brand">
+                                {product.brandName}
+                                {product.categoryName && product.categoryName !== 'Uncategorized'
+                                  ? ` · ${product.categoryName}`
+                                  : ''}
+                              </span>
+                              <span className="block truncate text-sm font-bold text-ink">
+                                {product.name}
+                              </span>
+                              <span className="line-clamp-1 text-xs text-neutral-500">
+                                {product.subtitle}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-sm font-bold text-ink">
+                              {money(product.price)}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="px-4 py-5 text-center text-sm text-neutral-600">
+                    No matching products found for &ldquo;{query.trim()}&rdquo;.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Responsive Sub-Navbar */}
       {pathname === '/' && (
@@ -630,27 +804,9 @@ export function SiteShell({
 
             {openNavDropdown === 'category' && (
               <div
-                role="menu"
-                className="animate-dropdown-open hidden md:block md:absolute md:left-0 md:top-full md:z-50 md:w-60 border border-slate-200 bg-white py-1.5 shadow-xl"
-              >
-                {navCategories.map((cat) => {
-                  const href = `/category/${cat.slug}`
-                  const isActive = pathname === href
-                  return (
-                    <Link
-                      key={cat.id}
-                      href={href}
-                      role="menuitem"
-                      onClick={() => setOpenNavDropdown(null)}
-                      className={`block px-4 py-2.5 text-sm font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
-                        isActive ? 'bg-slate-50 font-semibold text-brand' : 'text-ink'
-                      }`}
-                    >
-                      {cat.name}
-                    </Link>
-                  )
-                })}
-              </div>
+                aria-hidden="true"
+                className="hidden md:block md:absolute md:inset-x-0 md:top-full md:h-3"
+              />
             )}
           </div>
 
@@ -683,27 +839,9 @@ export function SiteShell({
 
             {openNavDropdown === 'brand' && (
               <div
-                role="menu"
-                className="animate-dropdown-open drawer-scroll-y hidden md:block md:absolute md:left-0 md:top-full md:z-50 md:max-h-72 md:w-56 overflow-y-auto border border-slate-200 bg-white py-1.5 shadow-xl"
-              >
-                {navBrands.map((b) => {
-                  const href = `/brand/${b.slug}`
-                  const isActive = pathname === href
-                  return (
-                    <Link
-                      key={b.slug}
-                      href={href}
-                      role="menuitem"
-                      onClick={() => setOpenNavDropdown(null)}
-                      className={`block px-4 py-2.5 text-sm font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
-                        isActive ? 'bg-slate-50 font-semibold text-brand' : 'text-ink'
-                      }`}
-                    >
-                      {b.name}
-                    </Link>
-                  )
-                })}
-              </div>
+                aria-hidden="true"
+                className="hidden md:block md:absolute md:inset-x-0 md:top-full md:h-3"
+              />
             )}
           </div>
 
@@ -721,36 +859,194 @@ export function SiteShell({
           >
             Best Sellers
           </Link>
-          {user?.role === 'admin' && (
-            <Link
-              href="/admin"
-              onClick={() => setOpenNavDropdown(null)}
-              className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-2.5 text-xs font-bold tracking-wide text-brand uppercase hover:underline md:px-1 md:text-[13px]"
-            >
-              Admin
-            </Link>
-          )}
         </nav>
+
+        {/* Desktop Brand Mega-Menu */}
+        {openNavDropdown === 'brand' && (
+          <div
+            role="menu"
+            onMouseEnter={() => setOpenNavDropdown('brand')}
+            onMouseLeave={() => setOpenNavDropdown((cur) => (cur === 'brand' ? null : cur))}
+            className="animate-dropdown-open absolute inset-x-0 top-full z-50 min-h-[340px] max-h-[80vh] overflow-y-auto bg-white shadow-[0_22px_50px_rgba(16,27,42,0.14)]"
+          >
+            <div className={`${SHELL} py-10 lg:py-12`}>
+              <div className="grid grid-cols-3 gap-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+                {navBrands.map((b) => {
+                  const href = `/brand/${b.slug}`
+                  const isActive = pathname === href
+                  return (
+                    <Link
+                      key={b.slug}
+                      href={href}
+                      role="menuitem"
+                      onClick={() => setOpenNavDropdown(null)}
+                      className={`group flex min-h-[124px] flex-col items-center justify-between rounded-xl p-4 text-center transition-all hover:bg-white hover:shadow-[0_6px_20px_rgba(16,27,42,0.08)] ${
+                        isActive
+                          ? 'bg-brand/5 ring-1 ring-brand'
+                          : 'bg-[#f8fafc]'
+                      }`}
+                    >
+                      {b.logoUrl ? (
+                        <img
+                          src={b.logoUrl}
+                          alt={b.name}
+                          className="h-16 w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : (
+                        <span className="grid h-16 w-full place-items-center font-display text-base font-extrabold tracking-wider text-navy uppercase transition-colors group-hover:text-brand">
+                          {b.name}
+                        </span>
+                      )}
+                      <span
+                        className={`mt-2.5 w-full truncate text-xs font-semibold transition-colors group-hover:text-brand ${
+                          isActive ? 'text-brand' : 'text-neutral-700'
+                        }`}
+                      >
+                        {b.name}
+                      </span>
+                    </Link>
+                  )
+                })}
+                <div className="flex items-center justify-start">
+                  <Link
+                    href="/shop"
+                    role="menuitem"
+                    onClick={() => setOpenNavDropdown(null)}
+                    className="group inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-xs font-bold tracking-wide text-white shadow-xs transition-all hover:bg-navy"
+                  >
+                    <span>View all brands</span>
+                    <span className="transition-transform duration-200 group-hover:translate-x-0.5">
+                      <Icon name="arrow" size={14} />
+                    </span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Desktop Category Mega-Menu */}
+        {openNavDropdown === 'category' && (
+          <div
+            role="menu"
+            onMouseEnter={() => setOpenNavDropdown('category')}
+            onMouseLeave={() => setOpenNavDropdown((cur) => (cur === 'category' ? null : cur))}
+            className="animate-dropdown-open absolute inset-x-0 top-full z-50 min-h-[340px] max-h-[80vh] overflow-y-auto bg-white shadow-[0_22px_50px_rgba(16,27,42,0.14)]"
+          >
+            <div className={`${SHELL} py-10 lg:py-12`}>
+              {navCategories.filter((c) => c.parentId === null).length === 0 ? (
+                <p className="text-sm text-neutral-500">No categories configured yet.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
+                  {navCategories
+                    .filter((c) => c.parentId === null)
+                    .map((main) => {
+                      const href = `/category/${main.slug}`
+                      const isActive = pathname === href
+                      const subs = navCategories.filter((s) => s.parentId === main.id)
+                      return (
+                        <div key={main.id} className="min-w-0">
+                          <Link
+                            href={href}
+                            role="menuitem"
+                            onClick={() => setOpenNavDropdown(null)}
+                            className={`group flex items-center justify-between gap-2.5 rounded-xl bg-[#f4f6f9] px-3.5 py-3 font-display text-sm font-bold tracking-tight transition-colors hover:bg-brand/10 hover:text-brand ${
+                              isActive ? 'bg-brand/10 text-brand' : 'text-ink'
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              {main.imageUrl && (
+                                <img
+                                  src={main.imageUrl}
+                                  alt=""
+                                  className="size-8 shrink-0 rounded-md bg-white object-contain p-0.5"
+                                />
+                              )}
+                              <span className="truncate">{main.name}</span>
+                            </span>
+                            <span className="shrink-0 text-neutral-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand">
+                              <Icon name="arrow" size={14} />
+                            </span>
+                          </Link>
+                          {subs.length > 0 && (
+                            <ul className="mt-3 space-y-1.5">
+                              {subs.map((sub) => {
+                                const subHref = `/category/${sub.slug}`
+                                const subActive = pathname === subHref
+                                return (
+                                  <li key={sub.id}>
+                                    <Link
+                                      href={subHref}
+                                      role="menuitem"
+                                      onClick={() => setOpenNavDropdown(null)}
+                                      className={`block rounded-lg px-3 py-2 text-[13px] leading-snug transition-all hover:bg-[#f4f6f9] hover:pl-4 hover:text-brand ${
+                                        subActive
+                                          ? 'bg-[#f4f6f9] font-semibold text-brand'
+                                          : 'font-normal text-neutral-600'
+                                      }`}
+                                    >
+                                      {sub.name}
+                                    </Link>
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          )}
+                        </div>
+                      )
+                    })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Mobile Dropdown Panel (outside horizontal scroll container so it is never clipped) */}
         {openNavDropdown === 'category' && (
           <div
             role="menu"
-            className="animate-dropdown-open absolute inset-x-4 top-full z-50 border border-slate-200 bg-white py-1.5 shadow-xl md:hidden"
+            className="animate-dropdown-open drawer-scroll-y absolute inset-x-4 top-full z-50 max-h-72 overflow-y-auto border border-slate-200 bg-white py-1.5 shadow-xl md:hidden"
           >
-            {navCategories.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/category/${cat.slug}`}
-                role="menuitem"
-                onClick={() => setOpenNavDropdown(null)}
-                className={`block px-4 py-2.5 text-sm font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
-                  pathname === `/category/${cat.slug}` ? 'bg-slate-50 font-semibold text-brand' : 'text-ink'
-                }`}
-              >
-                {cat.name}
-              </Link>
-            ))}
+            {navCategories.length === 0 ? (
+              <p className="px-4 py-2.5 text-xs text-neutral-500">No categories yet</p>
+            ) : (
+              navCategories
+                .filter((c) => c.parentId === null)
+                .map((main) => {
+                  const subs = navCategories.filter((s) => s.parentId === main.id)
+                  return (
+                    <div key={main.id}>
+                      <Link
+                        href={`/category/${main.slug}`}
+                        role="menuitem"
+                        onClick={() => setOpenNavDropdown(null)}
+                        className={`block px-4 py-2 text-sm font-semibold transition-colors hover:bg-slate-50 hover:text-brand ${
+                          pathname === `/category/${main.slug}`
+                            ? 'bg-slate-50 text-brand'
+                            : 'text-ink'
+                        }`}
+                      >
+                        {main.name}
+                      </Link>
+                      {subs.map((sub) => (
+                        <Link
+                          key={sub.id}
+                          href={`/category/${sub.slug}`}
+                          role="menuitem"
+                          onClick={() => setOpenNavDropdown(null)}
+                          className={`block py-1.5 pl-7 pr-4 text-xs font-medium transition-colors hover:bg-slate-50 hover:text-brand ${
+                            pathname === `/category/${sub.slug}`
+                              ? 'bg-slate-50 font-semibold text-brand'
+                              : 'text-neutral-600'
+                          }`}
+                        >
+                          ↳ {sub.name}
+                        </Link>
+                      ))}
+                    </div>
+                  )
+                })
+            )}
           </div>
         )}
         {openNavDropdown === 'brand' && (
@@ -779,8 +1075,8 @@ export function SiteShell({
       <main className="bg-white">{children}</main>
 
       <footer
-        className={` bg-[#f8f8f8] ${
-          bagCount > 0 ? 'pb-18 md:pb-0' : ''
+        className={`bg-[#f8f8f8] ${
+          pathname === '/checkout' ? 'pb-18 md:pb-0' : 'pb-20 md:pb-0'
         }`}
       >
         <div
@@ -1007,7 +1303,9 @@ export function SiteShell({
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-5 sm:px-7">
               {bagCount > 0 ? (
                 <>
-                  {shippingCalc.hasNonWeightBasedItems && shippingCalc.nonWeightShippingEnabled ? (
+                  {shippingCalc.hasNonWeightBasedItems &&
+                  !shippingCalc.hasWeightBasedItems &&
+                  shippingCalc.nonWeightShippingEnabled ? (
                     <div className="mb-4 shrink-0 rounded-lg bg-white p-4">
                       <div className="flex items-center justify-between gap-2 text-xs font-semibold text-neutral-700">
                         <span>
@@ -1119,7 +1417,7 @@ export function SiteShell({
                         </span>
                       </div>
                     )}
-                    {shippingCalc.hasNonWeightBasedItems && (
+                    {shippingCalc.hasNonWeightBasedItems && !shippingCalc.hasWeightBasedItems && (
                       <div className="flex justify-between">
                         <span className="text-neutral-600">Standard Shipping</span>
                         <span className="font-semibold text-ink">
@@ -1172,20 +1470,35 @@ export function SiteShell({
           )}
 
           {panel === 'search' && (
-            <div className="px-5 py-6 sm:px-7">
-              <label htmlFor="product-search" className="mb-2 block text-sm font-semibold">
+            <div className="px-5 py-5 sm:px-7">
+              <label htmlFor="product-search" className="mb-2 block text-xs font-bold tracking-wider text-neutral-500 uppercase">
                 Find a product
               </label>
-              <input
-                id="product-search"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Try Rupes, Menzerna, or finishing polish"
-                className="mb-3 min-h-12 w-full rounded-lg bg-white px-3"
-              />
-              <p role="status" className="text-sm text-neutral-700">
-                {searchResults.length} {searchResults.length === 1 ? 'result' : 'results'}
+              <div className="mb-3 flex items-center overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+                <span className="pl-3.5 text-neutral-400">
+                  <Icon name="search" size={18} />
+                </span>
+                <input
+                  id="product-search"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Try Rupes, Menzerna, or polish..."
+                  className="min-h-11 w-full flex-1 bg-transparent px-3 text-sm text-ink focus:outline-none"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setQuery('')}
+                    className="pr-3 text-neutral-400 hover:text-ink"
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                )}
+              </div>
+              <p role="status" className="text-xs font-semibold text-neutral-500">
+                {searchResults.length} {searchResults.length === 1 ? 'related product' : 'related products'}
               </p>
               {renderResultList(searchResults, 'No products match your search.')}
             </div>
@@ -1217,8 +1530,11 @@ export function SiteShell({
           )}
 
           {panel === 'menu' && (
-            <nav aria-label="Store navigation" className="px-5 pb-3 pt-0 text-center sm:px-7">
-              <div className="space-y-2">
+            <nav
+              aria-label="Store navigation"
+              className="flex flex-1 flex-col items-center justify-center px-5 py-6 text-center sm:px-7"
+            >
+              <div className="w-full space-y-2">
                   <Link
                     href="/shop"
                     onClick={() => setPanel(null)}
@@ -1277,7 +1593,10 @@ export function SiteShell({
                   {user && (
                     <button
                       type="button"
-                      onClick={() => void handleSignOut()}
+                      onClick={() => {
+                        setPanel(null)
+                        setSignOutConfirmOpen(true)
+                      }}
                       className={`${MENU_LINK} text-red-700`}
                     >
                       Sign Out
@@ -1390,7 +1709,203 @@ export function SiteShell({
         </Drawer>
       )}
 
+      {/* Mobile Bottom Navigation Bar (mobile only) */}
+      {pathname !== '/checkout' && (
+        <nav
+          aria-label="Mobile bottom navigation"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 shadow-[0_-4px_20px_rgba(16,27,42,0.08)] backdrop-blur md:hidden"
+        >
+          <div className="grid h-16 grid-cols-5 items-center px-1">
+            {/* 1: Category */}
+            <button
+              type="button"
+              onClick={() => setMobileCategoriesOpen(true)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
+                pathname.startsWith('/category/') || mobileCategoriesOpen
+                  ? 'text-brand'
+                  : 'text-neutral-600 hover:text-brand'
+              }`}
+            >
+              <Icon name="filter" size={19} />
+              <span>Category</span>
+            </button>
+
+            {/* 2: Shop */}
+            <Link
+              href="/shop"
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
+                pathname === '/shop' ? 'text-brand' : 'text-neutral-600 hover:text-brand'
+              }`}
+            >
+              <Icon name="box" size={19} />
+              <span>Shop</span>
+            </Link>
+
+            {/* 3: Cart (Center) */}
+            <button
+              type="button"
+              onClick={() => setPanel('bag')}
+              aria-label={`Shopping bag, ${bagCount} items`}
+              className="flex flex-col items-center justify-center"
+            >
+              <span className="relative -mt-4 grid size-12 place-items-center rounded-full bg-brand text-white shadow-[0_6px_16px_rgba(35,70,255,0.35)] ring-4 ring-white transition-transform active:scale-95">
+                <Icon name="bag" size={20} />
+                {bagCount > 0 && (
+                  <span className="absolute -top-1 -right-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-navy px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                    {bagCount}
+                  </span>
+                )}
+              </span>
+              <span className="mt-0.5 text-[10px] font-bold text-brand">Cart</span>
+            </button>
+
+            {/* 4: Favourite */}
+            <button
+              type="button"
+              onClick={() => setPanel('saved')}
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
+                panel === 'saved' ? 'text-brand' : 'text-neutral-600 hover:text-brand'
+              }`}
+            >
+              <span className="relative inline-flex">
+                <Icon name="heart" size={19} />
+                {savedIds.length > 0 && (
+                  <span className="absolute -top-1.5 -right-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">
+                    {savedIds.length}
+                  </span>
+                )}
+              </span>
+              <span>Favourite</span>
+            </button>
+
+            {/* 5: Account */}
+            {user ? (
+              <Link
+                href="/account"
+                className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition-colors ${
+                  pathname === '/account' ? 'text-brand' : 'text-neutral-600 hover:text-brand'
+                }`}
+              >
+                <Icon name="user" size={19} />
+                <span className="max-w-[56px] truncate">{user.name.split(' ')[0]}</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-neutral-600 transition-colors hover:text-brand"
+              >
+                <Icon name="user" size={19} />
+                <span>Account</span>
+              </button>
+            )}
+          </div>
+        </nav>
+      )}
+
+      {/* Mobile Bottom-to-Top Categories Sheet */}
+      {mobileCategoriesOpen && (
+        <div
+          className={`fixed inset-0 z-[60] md:hidden ${
+            mobileCatClosing ? 'animate-fade-out' : 'animate-fade-in'
+          }`}
+        >
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={closeMobileCategories}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-label="Browse Categories"
+            className={`fixed inset-x-0 bottom-0 flex max-h-[80%] flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl ${
+              mobileCatClosing ? 'animate-sheet-down' : 'animate-sheet-up'
+            }`}
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <span className="font-display text-base font-bold uppercase text-ink">
+                Shop by Category
+              </span>
+              <button
+                type="button"
+                onClick={closeMobileCategories}
+                aria-label="Close categories"
+                className="inline-flex size-9 items-center justify-center text-ink hover:bg-neutral-100"
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {navCategories.filter((c) => c.parentId === null).length === 0 ? (
+                <p className="text-sm text-neutral-500">No categories configured yet.</p>
+              ) : (
+                navCategories
+                  .filter((c) => c.parentId === null)
+                  .map((main) => {
+                    const subs = navCategories.filter((s) => s.parentId === main.id)
+                    return (
+                      <div key={main.id} className="space-y-2">
+                        <Link
+                          href={`/category/${main.slug}`}
+                          onClick={closeMobileCategories}
+                          className="flex items-center justify-between rounded-xl bg-[#f4f6f9] px-3.5 py-2.5 font-display text-sm font-bold text-ink hover:text-brand"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            {main.imageUrl && (
+                              <img
+                                src={main.imageUrl}
+                                alt=""
+                                className="size-7 rounded-md bg-white object-contain p-0.5"
+                              />
+                            )}
+                            <span>{main.name}</span>
+                          </span>
+                          <Icon name="arrow" size={14} />
+                        </Link>
+                        {subs.length > 0 && (
+                          <div className="grid grid-cols-2 gap-1.5 pl-2">
+                            {subs.map((sub) => (
+                              <Link
+                                key={sub.id}
+                                href={`/category/${sub.slug}`}
+                                onClick={closeMobileCategories}
+                                className="rounded-lg bg-[#f8fafc] px-3 py-2 text-xs font-medium text-neutral-700 hover:text-brand"
+                              >
+                                {sub.name}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+      <ConfirmModal
+        open={signOutConfirmOpen}
+        title="Sign Out?"
+        message="Are you sure you want to sign out of your Moto Master account?"
+        confirmLabel="Sign Out"
+        tone="danger"
+        loading={signingOut}
+        onCancel={() => {
+          if (!signingOut) setSignOutConfirmOpen(false)
+        }}
+        onConfirm={async () => {
+          setSigningOut(true)
+          try {
+            await handleSignOut()
+          } finally {
+            setSigningOut(false)
+            setSignOutConfirmOpen(false)
+          }
+        }}
+      />
     </>
   )
 }

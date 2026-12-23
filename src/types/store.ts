@@ -34,10 +34,12 @@ export interface StoreSettings {
   heroTitle: string
   heroSubtitle: string
   heroImageUrl: string
+  heroMobileImageUrl: string | null
   offerEyebrow: string
   offerTitle: string
   offerSubtitle: string
   offerImageUrl: string
+  offerMobileImageUrl: string | null
   logoUrl: string
   supportEmail: string
   dispatchHours: string
@@ -57,6 +59,8 @@ export interface Brand {
 
 export interface Category {
   id: number
+  parentId: number | null
+  parentName?: string | null
   name: string
   slug: string
   description: string | null
@@ -83,9 +87,12 @@ export interface Product {
   brandId: number
   brandName: string
   brandSlug: string
-  categoryId: number
+  categoryId: number | null
   categoryName: string
   categorySlug: string
+  parentCategoryId?: number | null
+  parentCategoryName?: string | null
+  parentCategorySlug?: string | null
   price: number
   compareAtPrice: number | null
   packCount: number | null

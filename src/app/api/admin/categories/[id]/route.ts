@@ -14,6 +14,7 @@ import { slugify } from '@/lib/format'
 
 const patchSchema = z.object({
   name: z.string().trim().min(2).optional(),
+  parentId: z.number().int().positive().nullable().optional(),
   description: z.string().trim().nullable().optional(),
   imageUrl: z.string().trim().nullable().optional(),
   isActive: z.boolean().optional(),
@@ -80,8 +81,11 @@ export async function DELETE(
       return NextResponse.json({ error: 'Category not found' }, { status: 404 })
     }
 
+    const subIds = new Set(allCats.filter((c) => c.parentId === catId).map((c) => c.id))
     const allProducts = await getProducts({ includeInactive: true })
-    const linkedProducts = allProducts.filter((p) => p.categoryId === catId)
+    const linkedProducts = allProducts.filter(
+      (p) => p.categoryId === catId || (p.categoryId !== null && subIds.has(p.categoryId))
+    )
 
     let deletedProductIds: number[] = []
     let movedCount = 0
