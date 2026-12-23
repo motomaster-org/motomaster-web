@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Barlow, Chakra_Petch } from 'next/font/google'
+import { Outfit, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
 import { StoreProvider } from '@/components/StoreContext'
 import { getBrands, getCategories, getStoreSettings } from '@/lib/db/catalog-repo'
@@ -7,17 +7,17 @@ import { absoluteUrl, getSiteOrigin, LOCAL_SEO_KEYWORDS } from '@/lib/seo'
 import { getSessionUser } from '@/lib/auth'
 import { getUserWishlistIds } from '@/lib/db/user-repo'
 
-const barlow = Barlow({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-barlow',
+  variable: '--font-jakarta',
   display: 'swap',
 })
 
-const chakraPetch = Chakra_Petch({
+const outfit = Outfit({
   subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-chakra',
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-outfit',
   display: 'swap',
 })
 
@@ -87,7 +87,7 @@ export default async function RootLayout({
   const wishlistIds = user ? await getUserWishlistIds(user.id) : []
 
   return (
-    <html lang="en" className={`${barlow.variable} ${chakraPetch.variable}`}>
+    <html lang="en" className={`${plusJakartaSans.variable} ${outfit.variable}`}>
       <body
         className="min-h-dvh bg-white font-sans text-ink antialiased"
         suppressHydrationWarning

@@ -24,7 +24,7 @@ export const LIGHT_BTN =
   'inline-flex min-h-12 w-fit items-center gap-5 rounded-lg bg-white px-5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-neutral-200 active:translate-y-px'
 
 const MENU_LINK =
-  'flex min-h-12 w-full items-center justify-center py-2.5 text-center font-display text-xl font-extrabold tracking-tight hover:text-brand sm:min-h-14 sm:py-3 sm:text-[26px]'
+  'flex min-h-12 w-full items-center justify-center py-2.5 text-center font-display text-xl font-medium tracking-tight hover:text-brand sm:min-h-14 sm:py-3 sm:text-[26px]'
 
 export function matchesFilterCategory(product: Product, category: string): boolean {
   if (category === 'All products') return true
@@ -413,7 +413,7 @@ export function SiteShell({
               <div
                 role="listbox"
                 aria-label="Related search suggestions"
-                className="absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto border border-slate-200 bg-white shadow-xl"
+                className="no-scrollbar absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto border border-slate-200 bg-white shadow-xl"
               >
                 {searchResults.length > 0 ? (
                   <>
@@ -694,7 +694,7 @@ export function SiteShell({
               <div
                 role="listbox"
                 aria-label="Related search products"
-                className="max-h-[58dvh] overflow-y-auto bg-white text-ink"
+                className="no-scrollbar max-h-[58dvh] overflow-y-auto bg-white text-ink"
               >
                 {searchResults.length > 0 ? (
                   <>
@@ -1068,11 +1068,8 @@ export function SiteShell({
 
       <main className="bg-white">{children}</main>
 
-      <footer
-        className={`bg-[#f8f8f8] ${
-          pathname === '/checkout' ? 'pb-18 md:pb-0' : 'pb-20 md:pb-0'
-        }`}
-      >
+      {pathname === '/' && (
+      <footer className="bg-[#f8f8f8] pb-20 md:pb-0">
         <div
           className={`${SHELL} grid items-center gap-x-6 gap-y-5 py-7 md:grid-cols-[auto_1fr_minmax(0,380px)] lg:py-9`}
         >
@@ -1173,6 +1170,7 @@ export function SiteShell({
           </div>
         </div>
       </footer>
+      )}
 
       <p role="status" className="sr-only">
         {statusMessage}
@@ -1327,11 +1325,11 @@ export function SiteShell({
 
                   <ul className="min-h-0 flex-1 space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {bagLines.map((line) => (
-                      <li key={line.key} className="flex items-start gap-3.5 rounded-lg bg-white p-3.5">
+                      <li key={line.key} className="flex items-start gap-3.5 rounded-xl border border-slate-200/80 bg-[#f4f6f9] p-3.5">
                         <Link
                           href={`/products/${line.product.slug}`}
                           onClick={() => setPanel(null)}
-                          className="shrink-0 rounded-md bg-[#f8fafc] p-1.5"
+                          className="shrink-0 rounded-lg border border-slate-200/60 bg-white p-1.5"
                         >
                           <ProductPhoto
                             product={line.product}
@@ -1363,7 +1361,7 @@ export function SiteShell({
                           </div>
 
                           <div className="mt-3 flex items-center justify-between gap-3">
-                            <div className="inline-flex items-center rounded-md bg-[#f8fafc]">
+                            <div className="inline-flex items-center rounded-md border border-slate-200/80 bg-white">
                               <button
                                 type="button"
                                 className="inline-flex size-8 items-center justify-center text-ink transition-colors hover:bg-neutral-100"
@@ -1525,7 +1523,7 @@ export function SiteShell({
           {panel === 'menu' && (
             <nav
               aria-label="Store navigation"
-              className="flex flex-1 flex-col items-center justify-center px-5 py-6 text-center sm:px-7"
+              className="flex flex-1 flex-col items-center justify-start px-5 py-6 text-center sm:px-7"
             >
               <div className="w-full space-y-2">
                   <Link
@@ -1706,16 +1704,16 @@ export function SiteShell({
       {pathname !== '/checkout' && (
         <nav
           aria-label="Mobile bottom navigation"
-          className="fixed inset-x-3 bottom-3 z-40 rounded-full border border-white/25 bg-navy/55 p-1 shadow-[0_12px_32px_rgba(10,15,28,0.28)] backdrop-blur-2xl md:hidden"
+          className="fixed inset-x-3 bottom-3 z-40 rounded-full border border-white/70 bg-white/65 p-1 shadow-[0_8px_32px_rgba(16,27,42,0.14)] backdrop-blur-xl md:hidden"
         >
           <div className="grid h-11 grid-cols-5 items-center gap-1">
             {/* 1: Home */}
             <Link
               href="/"
               className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
-                pathname === '/'
-                  ? 'bg-white/25 text-white shadow-inner'
-                  : 'text-white/80 hover:bg-white/15 hover:text-white'
+                pathname === '/' && panel !== 'bag' && !mobileCategoriesOpen && !loginOpen
+                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
+                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
               }`}
             >
               <Icon name="home" size={17} />
@@ -1727,9 +1725,9 @@ export function SiteShell({
               type="button"
               onClick={() => setMobileCategoriesOpen(true)}
               className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
-                pathname.startsWith('/category/') || mobileCategoriesOpen
-                  ? 'bg-white/25 text-white shadow-inner'
-                  : 'text-white/80 hover:bg-white/15 hover:text-white'
+                (pathname.startsWith('/category/') || mobileCategoriesOpen) && panel !== 'bag'
+                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
+                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
               }`}
             >
               <Icon name="filter" size={17} />
@@ -1743,14 +1741,14 @@ export function SiteShell({
               aria-label={`Shopping bag, ${bagCount} items`}
               className={`relative flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
                 panel === 'bag'
-                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.45)]'
-                  : 'bg-white/15 text-white hover:bg-white/25'
+                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
+                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
               }`}
             >
               <span className="relative inline-flex">
                 <Icon name="bag" size={17} />
                 {bagCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white ring-1 ring-white/50">
+                  <span className="absolute -top-1.5 -right-2.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white ring-1 ring-white">
                     {bagCount}
                   </span>
                 )}
@@ -1762,9 +1760,9 @@ export function SiteShell({
             <Link
               href="/shop"
               className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
-                pathname === '/shop'
-                  ? 'bg-white/25 text-white shadow-inner'
-                  : 'text-white/80 hover:bg-white/15 hover:text-white'
+                pathname === '/shop' && panel !== 'bag' && !mobileCategoriesOpen && !loginOpen
+                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
+                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
               }`}
             >
               <Icon name="box" size={17} />
@@ -1776,9 +1774,9 @@ export function SiteShell({
               <Link
                 href="/account"
                 className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
-                  pathname === '/account'
-                    ? 'bg-white/25 text-white shadow-inner'
-                    : 'text-white/80 hover:bg-white/15 hover:text-white'
+                  pathname === '/account' && panel !== 'bag' && !mobileCategoriesOpen
+                    ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
+                    : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
                 }`}
               >
                 <Icon name="user" size={17} />
@@ -1788,7 +1786,11 @@ export function SiteShell({
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className="flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold text-white/80 transition-all hover:bg-white/15 hover:text-white"
+                className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+                  loginOpen && panel !== 'bag' && !mobileCategoriesOpen
+                    ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
+                    : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
+                }`}
               >
                 <Icon name="user" size={17} />
                 <span>Account</span>

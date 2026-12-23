@@ -190,7 +190,7 @@ export function CatalogCollectionClient({
 
   return (
     <SiteShell products={allProducts} categories={categories}>
-      <div className={`${SHELL} py-7 pb-36 lg:py-11 lg:pb-20`}>
+      <div className={`${SHELL} py-6 pb-40 lg:py-11 lg:pb-16`}>
         <div className="relative z-20 mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
           <div>
           
@@ -259,7 +259,7 @@ export function CatalogCollectionClient({
           {/* Desktop Left Filter Box */}
           <aside
             aria-label="Product filters"
-            className="drawer-scroll-y hidden border border-slate-200 bg-[#f8fafc] p-5 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+            className="no-scrollbar hidden border border-slate-200 bg-[#f8fafc] p-5 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
           >
             <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
               <span className="flex items-center gap-2 font-display text-sm font-bold tracking-wider uppercase text-ink">
@@ -583,8 +583,8 @@ export function CatalogCollectionClient({
       </div>
 
       {/* Fixed Mobile Bottom Bar (Filters + Sort, positioned above floating mobile bottom navbar) */}
-      <div className="fixed inset-x-0 bottom-21 z-30 border-t border-slate-200 bg-white/95 px-4 py-2 backdrop-blur lg:hidden">
-        <div className="grid grid-cols-2 gap-2.5">
+      <div className="pointer-events-none fixed inset-x-0 bottom-21 z-30 px-4 py-2 lg:hidden">
+        <div className="pointer-events-auto grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={openMobileFilters}

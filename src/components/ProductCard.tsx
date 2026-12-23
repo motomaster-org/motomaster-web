@@ -25,7 +25,7 @@ export function ProductCard({
   return (
     <article
       style={style}
-      className={`flex min-w-0 flex-col border border-slate-200 p-2.5 transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md sm:p-3.5 ${className}`}
+      className={`flex min-w-0 flex-col rounded-xl border border-slate-200 p-2.5 transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md sm:p-3.5 ${className}`}
     >
       <div className="relative">
         <Link
@@ -59,7 +59,7 @@ export function ProductCard({
             href={`/products/${product.slug}`}
             className="inline-flex min-h-11 items-center text-left text-base leading-tight font-bold tracking-tight hover:text-brand sm:text-lg"
           >
-            {product.name}
+            <span className="line-clamp-2 sm:line-clamp-none">{product.name}</span>
           </Link>
         </h3>
         <p className="line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600">
