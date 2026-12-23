@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { MOTO_MASTER_LOGO } from '@/assets/motoMasterLogo'
 import { toOptimizedProductWebpUrl } from '@/lib/media-url'
 import type { Product } from '@/types/store'
 
@@ -73,14 +72,19 @@ export function ProductPhoto({
   )
 }
 
-export function Logo(_props: { src?: string }) {
+export function Logo({
+  className = 'h-[54px] w-[68px] rounded-lg object-contain sm:h-[64px] sm:w-[84px]',
+}: {
+  src?: string
+  className?: string
+}) {
   return (
     <img
-      src={MOTO_MASTER_LOGO.src}
+      src="/moto-master-logo.png"
       alt="Moto Master Car Care"
-      width={MOTO_MASTER_LOGO.width}
-      height={MOTO_MASTER_LOGO.height}
-      className="h-[48px] w-[78px] object-contain sm:h-[58px] sm:w-[94px]"
+      width={512}
+      height={512}
+      className={className}
     />
   )
 }

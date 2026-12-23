@@ -7,6 +7,9 @@ const paths: Record<string, ReactNode> = {
       <path d="m15 15 4.5 4.5" />
     </>
   ),
+  home: (
+    <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z" />
+  ),
   bag: (
     <>
       <rect x="4.5" y="7" width="15" height="14" rx="1.8" />

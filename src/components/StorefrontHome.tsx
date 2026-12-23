@@ -143,7 +143,7 @@ function CategoryShelf({
               type="button"
               aria-label="Previous categories"
               onClick={() => slideStep(-1)}
-              className="inline-flex size-9 items-center justify-center border border-slate-300 bg-white text-ink transition-colors hover:border-brand"
+              className="inline-flex size-9 items-center justify-center rounded-full border border-slate-200 bg-white text-ink shadow-xs transition-colors hover:border-brand hover:text-brand"
             >
               <Icon name="arrowLeft" size={15} />
             </button>
@@ -151,7 +151,7 @@ function CategoryShelf({
               type="button"
               aria-label="Next categories"
               onClick={() => slideStep(1)}
-              className="inline-flex size-9 items-center justify-center border border-slate-300 bg-white text-ink transition-colors hover:border-brand"
+              className="inline-flex size-9 items-center justify-center rounded-full border border-slate-200 bg-white text-ink shadow-xs transition-colors hover:border-brand hover:text-brand"
             >
               <Icon name="arrow" size={15} />
             </button>
@@ -160,15 +160,15 @@ function CategoryShelf({
       </div>
       <div
         ref={track}
-        className="grid auto-cols-[calc((100%-20px)/3)] grid-flow-col gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[28%] sm:gap-3 sm:px-0 md:auto-cols-[21%] lg:auto-cols-[calc((100%-48px)/5)]"
+        className="grid auto-cols-[calc((100%-20px)/3)] grid-flow-col gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[28%] sm:gap-3 sm:px-0 md:auto-cols-[21%] lg:auto-cols-[calc((100%-48px)/5)]"
       >
         {shelfCards.map((item) => (
           <Link
             key={item.id}
             href={`/category/${item.slug}`}
-            className="group relative flex min-w-0 snap-start flex-col overflow-hidden transition-colors md:border md:border-slate-200 md:hover:border-brand"
+            className="group flex min-w-0 snap-start flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-[#f8fafc] shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:bg-white hover:shadow-[0_14px_30px_rgba(16,27,42,0.08)]"
           >
-            <div className="relative h-32 w-full overflow-hidden p-2 pb-8 sm:h-40 sm:p-3 sm:pb-10">
+            <div className="flex h-24 w-full items-center justify-center overflow-hidden p-2.5 sm:h-32 sm:p-4">
               {item.imageUrl ? (
                 <Photo
                   src={item.imageUrl}
@@ -181,11 +181,11 @@ function CategoryShelf({
                   className="size-full transition-transform duration-300 group-hover:scale-105"
                 />
               ) : null}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-white/90 px-2 py-2 text-center backdrop-blur-[2px]">
-                <h3 className="truncate font-display text-xs font-bold tracking-tight text-ink group-hover:text-brand sm:text-sm">
-                  {item.name}
-                </h3>
-              </div>
+            </div>
+            <div className="mt-auto w-full border-t border-slate-200/60 bg-white px-2 py-2 text-center sm:px-3 sm:py-3">
+              <h3 className="truncate font-display text-xs font-bold tracking-tight text-ink transition-colors group-hover:text-brand sm:text-sm">
+                {item.name}
+              </h3>
             </div>
           </Link>
         ))}
@@ -207,7 +207,7 @@ export function StorefrontHome({
   initialSettings?: StoreSettings
   initialCategory?: string
 }) {
-  const { settings, setSettings, updateBag, savedIds, toggleSaved, setPanel, money, bagCount } = useStore()
+  const { settings, setSettings, updateBag, savedIds, toggleSaved, setPanel, money } = useStore()
   const activeSettings = initialSettings ?? settings
 
   useEffect(() => {
@@ -658,30 +658,6 @@ export function StorefrontHome({
         </div>
       </section>
       </RevealOnScroll>
-
-      {/* Mobile Sticky Bag Bar */}
-      {bagCount > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 py-2.5 backdrop-blur md:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setPanel('bag')}
-              className="text-left text-xs font-semibold text-neutral-700"
-            >
-              <span className="block text-sm font-bold text-ink">
-                {bagCount} {bagCount === 1 ? 'item' : 'items'} in bag
-              </span>
-              Tap to review items
-            </button>
-            <Link
-              href="/checkout"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white"
-            >
-              Checkout <Icon name="arrow" size={16} />
-            </Link>
-          </div>
-        </div>
-      )}
     </SiteShell>
   )
 }

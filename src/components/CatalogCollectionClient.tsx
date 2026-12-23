@@ -582,8 +582,8 @@ export function CatalogCollectionClient({
         </div>
       </div>
 
-      {/* Fixed Mobile Bottom Bar (Filters + Sort, positioned above mobile bottom navbar) */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-4 py-2 backdrop-blur lg:hidden">
+      {/* Fixed Mobile Bottom Bar (Filters + Sort, positioned above floating mobile bottom navbar) */}
+      <div className="fixed inset-x-0 bottom-21 z-30 border-t border-slate-200 bg-white/95 px-4 py-2 backdrop-blur lg:hidden">
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
