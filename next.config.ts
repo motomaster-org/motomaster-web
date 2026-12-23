@@ -2,6 +2,7 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   experimental: {
+    turbopackPluginRuntimeStrategy: 'workerThreads',
     staleTimes: {
       dynamic: 60,
     },

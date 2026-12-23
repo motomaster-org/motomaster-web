@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS store_settings (
   dispatch_hours VARCHAR(160) NOT NULL DEFAULT 'Mon – Sat, 9:30 AM – 6:30 PM IST',
   footer_badge_text VARCHAR(160) NOT NULL DEFAULT 'Rupes & Menzerna Paint Correction Specialists',
   about_text TEXT NOT NULL,
+  about_image_url TEXT NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

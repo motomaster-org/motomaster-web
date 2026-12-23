@@ -139,6 +139,7 @@ async function run() {
     await ensureColumn(conn, dbName, 'store_settings', 'weight_shipping_slabs', 'JSON NULL')
     await ensureColumn(conn, dbName, 'store_settings', 'hero_mobile_image_url', 'TEXT NULL')
     await ensureColumn(conn, dbName, 'store_settings', 'offer_mobile_image_url', 'TEXT NULL')
+    await ensureColumn(conn, dbName, 'store_settings', 'about_image_url', 'TEXT NULL')
     await ensureColumn(conn, dbName, 'categories', 'parent_id', 'INT UNSIGNED NULL')
 
     await ensureColumn(conn, dbName, 'products', 'shipping_type', "ENUM('weight_based', 'non_weight_based') NOT NULL DEFAULT 'non_weight_based'")

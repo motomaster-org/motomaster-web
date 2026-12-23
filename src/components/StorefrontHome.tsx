@@ -17,7 +17,7 @@ import {
 import { useStore } from './StoreContext'
 
 const SECTION_TITLE =
-  'font-display text-2xl font-extrabold tracking-tight'
+  'font-display text-2xl font-medium tracking-tight'
 
 function ShelfHeading({
   id,
@@ -183,7 +183,7 @@ function CategoryShelf({
               ) : null}
             </div>
             <div className="mt-auto w-full border-t border-slate-200/60 bg-white px-2 py-2 text-center sm:px-3 sm:py-3">
-              <h3 className="truncate font-display text-xs font-bold tracking-tight text-ink transition-colors group-hover:text-brand sm:text-sm">
+              <h3 className="truncate font-display text-xs font-medium tracking-tight text-ink transition-colors group-hover:text-brand sm:text-sm">
                 {item.name}
               </h3>
             </div>
@@ -266,6 +266,35 @@ export function StorefrontHome({
 
   const featuredProduct = heroFeaturedProducts[featuredIndex] || products[0]
 
+  const mobileHeroBanners = useMemo(() => {
+    const raw = activeSettings.heroMobileImageUrl?.trim()
+    if (!raw) return [activeSettings.heroImageUrl]
+    const list = raw
+      .split(',')
+      .map((url) => url.trim())
+      .filter(Boolean)
+    return list.length > 0 ? list : [activeSettings.heroImageUrl]
+  }, [activeSettings.heroMobileImageUrl, activeSettings.heroImageUrl])
+
+  const [heroSlideIndex, setHeroSlideIndex] = useState(0)
+
+  useEffect(() => {
+    if (heroSlideIndex >= mobileHeroBanners.length) {
+      setHeroSlideIndex(0)
+    }
+  }, [heroSlideIndex, mobileHeroBanners.length])
+
+  useEffect(() => {
+    if (mobileHeroBanners.length <= 1) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (reducedMotion.matches) return
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      setHeroSlideIndex((idx) => (idx + 1) % mobileHeroBanners.length)
+    }, 4000)
+    return () => window.clearInterval(timer)
+  }, [mobileHeroBanners.length])
+
   const arrivals = useMemo(() => {
     const flagged = products.filter((p) => p.isNewArrival)
     const rest = products.filter((p) => !p.isNewArrival)
@@ -311,30 +340,47 @@ export function StorefrontHome({
       {/* Hero */}
       <section
         aria-labelledby="hero-heading"
-        className="relative isolate flex aspect-[4/3] min-h-[260px] w-full items-end overflow-hidden bg-[#110708] text-white sm:mx-auto sm:mt-4 sm:aspect-auto sm:min-h-[440px] sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:items-center lg:mt-6 lg:min-h-[470px] lg:w-[calc(100%-112px)]"
+        className="relative isolate mx-auto mt-2 flex aspect-[4/3] min-h-[260px] w-[calc(100%-16px)] items-end overflow-hidden rounded-lg bg-[#110708] text-white sm:mt-4 sm:aspect-auto sm:min-h-[440px] sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:items-center lg:mt-6 lg:min-h-[470px] lg:w-[calc(100%-112px)] lg:rounded-3xl"
       >
-        {activeSettings.heroMobileImageUrl ? (
-          <>
+        <div
+          className="absolute inset-0 z-0 flex h-full w-full transition-transform duration-500 ease-out sm:hidden"
+          style={{ transform: `translateX(-${heroSlideIndex * 100}%)` }}
+        >
+          {mobileHeroBanners.map((src, idx) => (
             <Photo
-              key={`mobile-${activeSettings.heroMobileImageUrl}`}
-              src={activeSettings.heroMobileImageUrl}
+              key={`mobile-hero-${idx}-${src}`}
+              src={src}
               alt=""
-              className="absolute inset-0 z-0 h-full w-full object-cover object-center sm:hidden"
+              className="h-full w-full shrink-0 object-cover object-center"
             />
-            <Photo
-              key={`desktop-${activeSettings.heroImageUrl}`}
-              src={activeSettings.heroImageUrl}
-              alt=""
-              className="absolute inset-0 z-0 hidden h-full w-full object-cover object-[55%_center] sm:block"
-            />
-          </>
-        ) : (
-          <Photo
-            key={activeSettings.heroImageUrl}
-            src={activeSettings.heroImageUrl}
-            alt=""
-            className="absolute inset-0 z-0 h-full w-full object-cover object-[65%_center] sm:object-[55%_center]"
-          />
+          ))}
+        </div>
+        <Photo
+          key={`desktop-${activeSettings.heroImageUrl}`}
+          src={activeSettings.heroImageUrl}
+          alt=""
+          className="absolute inset-0 z-0 hidden h-full w-full object-cover object-[55%_center] sm:block"
+        />
+        {mobileHeroBanners.length > 1 && (
+          <div
+            role="tablist"
+            aria-label="Hero banner slides"
+            className="absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-xs sm:hidden"
+          >
+            {mobileHeroBanners.map((_, idx) => (
+              <button
+                key={`hero-slide-dot-${idx}`}
+                type="button"
+                role="tab"
+                aria-selected={heroSlideIndex === idx}
+                aria-label={`Show hero banner ${idx + 1}`}
+                onClick={() => setHeroSlideIndex(idx)}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  heroSlideIndex === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
+                }`}
+              />
+            ))}
+          </div>
         )}
         <div className="pointer-events-none absolute inset-0 z-10 hidden bg-linear-to-r from-black via-black/45 to-transparent sm:block" />
         <div className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]">
@@ -511,7 +557,7 @@ export function StorefrontHome({
             return (
               <li
                 key={product.id}
-                className="flex min-w-0 snap-start flex-col border border-slate-200 p-2.5 transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md md:grid md:grid-cols-[38%_minmax(0,1fr)] md:p-0"
+                className="flex min-w-0 snap-start flex-col overflow-hidden rounded-xl border border-slate-200 p-2.5 transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md md:grid md:grid-cols-[38%_minmax(0,1fr)] md:p-0"
               >
                 <div className="relative">
                   <Link
@@ -544,7 +590,7 @@ export function StorefrontHome({
                       href={`/products/${product.slug}`}
                       className="inline-flex min-h-11 items-center text-left text-base leading-tight font-bold tracking-tight hover:text-brand sm:text-lg md:font-display md:font-extrabold lg:text-xl"
                     >
-                      {product.name}
+                      <span className="line-clamp-2 sm:line-clamp-none">{product.name}</span>
                     </Link>
                   </h3>
                   <p className="line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600">

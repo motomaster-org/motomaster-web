@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: var(--font-barlow), Arial, sans-serif;
-  --font-display: var(--font-chakra), Arial, sans-serif;
+  --font-sans: var(--font-jakarta), Arial, sans-serif;
+  --font-display: var(--font-outfit), Arial, sans-serif;
   --color-ink: #121212;
   --color-brand: #2346ff;
   --color-navy: #101b2a;
@@ -177,8 +177,14 @@
   }
 
   html::-webkit-scrollbar,
-  body::-webkit-scrollbar {
+  body::-webkit-scrollbar,
+  .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   .drawer-scroll-y {
