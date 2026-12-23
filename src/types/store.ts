@@ -45,6 +45,7 @@ export interface StoreSettings {
   dispatchHours: string
   footerBadgeText: string
   aboutText: string
+  aboutImageUrl: string | null
 }
 
 export interface Brand {

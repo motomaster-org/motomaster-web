@@ -43,6 +43,8 @@ function createPoolInstance(): Pool {
       ssl: resolveSslConfig(host),
       waitForConnections: true,
       connectionLimit: 10,
+      maxIdle: 5,
+      idleTimeout: 30000,
       queueLimit: 0,
       enableKeepAlive: true,
       keepAliveInitialDelay: 10000,
@@ -61,6 +63,8 @@ function createPoolInstance(): Pool {
     ssl: resolveSslConfig(host),
     waitForConnections: true,
     connectionLimit: 10,
+    maxIdle: 5,
+    idleTimeout: 30000,
     queueLimit: 0,
     enableKeepAlive: true,
     keepAliveInitialDelay: 10000,
@@ -98,36 +102,94 @@ export function getMysqlPool(): Pool {
 
 type SqlParam = string | number | boolean | null | Date
 
+const TRANSIENT_MYSQL_CODES = new Set([
+  'ECONNRESET',
+  'PROTOCOL_CONNECTION_LOST',
+  'EPIPE',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'ER_SERVER_SHUTDOWN',
+])
+
+function isTransientConnectionError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const code = 'code' in err ? String((err as { code?: unknown }).code || '') : ''
+  if (TRANSIENT_MYSQL_CODES.has(code)) return true
+  const msg = 'message' in err ? String((err as { message?: unknown }).message || '') : ''
+  return (
+    msg.includes('ECONNRESET') ||
+    msg.includes('Connection lost') ||
+    msg.includes('closed state')
+  )
+}
+
+function resetMysqlPool(): void {
+  const oldPool = globalThis.__motoMasterMysqlPool
+  globalThis.__motoMasterMysqlPool = undefined
+  globalThis.__motoMasterMysqlPoolKey = undefined
+  if (oldPool) {
+    void oldPool.end().catch(() => {})
+  }
+}
+
+async function runWithRetry<T>(fn: (pool: Pool) => Promise<T>, maxRetries = 2): Promise<T> {
+  let lastError: unknown
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const pool = getMysqlPool()
+      return await fn(pool)
+    } catch (err) {
+      lastError = err
+      if (attempt < maxRetries && isTransientConnectionError(err)) {
+        resetMysqlPool()
+        await new Promise((r) => setTimeout(r, 60 * (attempt + 1)))
+        continue
+      }
+      throw err
+    }
+  }
+  throw lastError
+}
+
 export async function dbQuery<T extends RowDataPacket[]>(
   sql: string,
   params: SqlParam[] = []
 ): Promise<T> {
-  const pool = getMysqlPool()
-  const [rows] = await pool.query<T>(sql, params)
-  return rows
+  return runWithRetry(async (pool) => {
+    const [rows] = await pool.query<T>(sql, params)
+    return rows
+  })
 }
 
 export async function dbExecute(
   sql: string,
   params: SqlParam[] = []
 ): Promise<ResultSetHeader> {
-  const pool = getMysqlPool()
-  const [result] = await pool.execute<ResultSetHeader>(sql, params)
-  return result
+  return runWithRetry(async (pool) => {
+    const [result] = await pool.execute<ResultSetHeader>(sql, params)
+    return result
+  })
 }
 
 export async function withTransaction<T>(
   fn: (conn: PoolConnection) => Promise<T>
 ): Promise<T> {
-  const pool = getMysqlPool()
-  const conn = await pool.getConnection()
+  const conn = await runWithRetry(async (pool) => {
+    const c = await pool.getConnection()
+    try {
+      await c.beginTransaction()
+      return c
+    } catch (err) {
+      c.release()
+      throw err
+    }
+  })
   try {
-    await conn.beginTransaction()
     const result = await fn(conn)
     await conn.commit()
     return result
   } catch (error) {
-    await conn.rollback()
+    await conn.rollback().catch(() => {})
     throw error
   } finally {
     conn.release()

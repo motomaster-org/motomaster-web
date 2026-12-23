@@ -44,6 +44,7 @@ const settingsSchema = z.object({
   dispatchHours: z.string().trim().optional(),
   footerBadgeText: z.string().trim().optional(),
   aboutText: z.string().trim().optional(),
+  aboutImageUrl: z.string().trim().nullable().optional(),
 })
 
 export async function GET() {
@@ -71,6 +72,7 @@ export async function PATCH(req: Request) {
 
     revalidatePath('/', 'layout')
     revalidatePath('/')
+    revalidatePath('/about')
     revalidatePath('/admin')
 
     return NextResponse.json({ settings })
