@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Barlow, Chakra_Petch } from 'next/font/google'
 import './globals.css'
 import { StoreProvider } from '@/components/StoreContext'
-import { getCategories, getStoreSettings } from '@/lib/db/catalog-repo'
+import { getBrands, getCategories, getStoreSettings } from '@/lib/db/catalog-repo'
 import { absoluteUrl, getSiteOrigin, LOCAL_SEO_KEYWORDS } from '@/lib/seo'
 import { getSessionUser } from '@/lib/auth'
 import { getUserWishlistIds } from '@/lib/db/user-repo'
@@ -81,10 +81,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [settings, user, categories] = await Promise.all([
+  const [settings, user, categories, brands] = await Promise.all([
     getStoreSettings(),
     getSessionUser(),
     getCategories(),
+    getBrands(),
   ])
   const wishlistIds = user ? await getUserWishlistIds(user.id) : []
 
@@ -97,6 +98,7 @@ export default async function RootLayout({
         <StoreProvider
           initialSettings={settings}
           initialCategories={categories}
+          initialBrands={brands}
           initialUser={user}
           initialWishlistIds={wishlistIds}
         >

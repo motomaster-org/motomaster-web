@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { Category, Product, ProductSizeVariant, StoreSettings, User } from '@/types/store'
+import type { Brand, Category, Product, ProductSizeVariant, StoreSettings, User } from '@/types/store'
 import { formatMoney } from '@/lib/format'
 import { calculateHybridShipping, type ShippingCalculationResult } from '@/lib/shipping'
 
@@ -87,6 +87,7 @@ interface StoreContextValue {
   settings: StoreSettings
   setSettings: (settings: StoreSettings) => void
   categories: Category[]
+  brands: Brand[]
   user: User | null
   setUser: (user: User | null) => void
   bag: Record<string, number>
@@ -114,17 +115,20 @@ export function StoreProvider({
   children,
   initialSettings,
   initialCategories = [],
+  initialBrands = [],
   initialUser,
   initialWishlistIds,
 }: {
   children: ReactNode
   initialSettings: StoreSettings
   initialCategories?: Category[]
+  initialBrands?: Brand[]
   initialUser: User | null
   initialWishlistIds: number[]
 }) {
   const [settings, setSettings] = useState<StoreSettings>(initialSettings)
   const [categories, setCategories] = useState<Category[]>(initialCategories)
+  const [brands, setBrands] = useState<Brand[]>(initialBrands)
 
   useEffect(() => {
     setSettings(initialSettings)
@@ -133,6 +137,10 @@ export function StoreProvider({
   useEffect(() => {
     setCategories(initialCategories)
   }, [initialCategories])
+
+  useEffect(() => {
+    setBrands(initialBrands)
+  }, [initialBrands])
 
   const [user, setUser] = useState<User | null>(initialUser)
   const [bag, setBag] = useState<Record<string, number>>({})
@@ -291,6 +299,7 @@ export function StoreProvider({
       settings,
       setSettings,
       categories,
+      brands,
       user,
       setUser,
       bag,
@@ -311,6 +320,7 @@ export function StoreProvider({
     [
       settings,
       categories,
+      brands,
       user,
       bag,
       updateBag,

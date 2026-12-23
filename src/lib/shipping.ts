@@ -201,7 +201,7 @@ export function calculateHybridShipping(
   let nonWeightShippingFree = false
   let amountToFreeNonWeightShipping = 0
 
-  if (hasNonWeightBasedItems && subtotal > 0) {
+  if (hasNonWeightBasedItems && !hasWeightBasedItems && subtotal > 0) {
     if (!nonWeightShippingEnabled) {
       nonWeightShippingFee = 0
       nonWeightShippingFree = true

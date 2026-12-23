@@ -553,8 +553,8 @@ export async function findMediaReference(url: string): Promise<string | null> {
   if (brandRows[0]) return `brand "${String(brandRows[0].name)}"`
 
   const setRows = await dbQuery<RowDataPacket[]>(
-    'SELECT id FROM store_settings WHERE hero_image_url = ? OR offer_image_url = ? OR logo_url = ? LIMIT 1',
-    [url, url, url]
+    'SELECT id FROM store_settings WHERE hero_image_url = ? OR hero_mobile_image_url = ? OR offer_image_url = ? OR offer_mobile_image_url = ? OR logo_url = ? LIMIT 1',
+    [url, url, url, url, url]
   )
   if (setRows[0]) return 'store settings'
 

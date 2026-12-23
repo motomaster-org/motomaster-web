@@ -21,6 +21,7 @@ import type {
 } from '@/types/store'
 import { formatMoney } from '@/lib/format'
 import { calculateWeightChargeForGrams } from '@/lib/shipping'
+import { ConfirmModal } from './ConfirmModal'
 import { Icon, type IconName } from './Icons'
 import { Logo, Photo } from './ProductVisuals'
 import { DARK_BTN } from './SiteHeaderFooter'
@@ -32,7 +33,6 @@ type AdminTab =
   | 'categories'
   | 'brands'
   | 'banners'
-  | 'media'
   | 'orders'
   | 'payments'
   | 'customers'
@@ -52,7 +52,7 @@ interface ProductFormState {
   sku: string
   subtitle: string
   brandId: number
-  categoryId: number
+  categoryId: number | ''
   price: string
   compareAtPrice: string
   packCount: string
@@ -119,7 +119,7 @@ function emptyProductForm(brands: Brand[], categories: Category[]): ProductFormS
     sku: generateAutoSku('', defaultBrandId, '', '1000 ml', brands),
     subtitle: '',
     brandId: defaultBrandId,
-    categoryId: categories[0]?.id ?? 1,
+    categoryId: categories[0]?.id ?? '',
     price: '',
     compareAtPrice: '',
     packCount: '',
@@ -165,7 +165,7 @@ function toProductForm(p: Product): ProductFormState {
     sku: p.sku,
     subtitle: p.subtitle,
     brandId: p.brandId,
-    categoryId: p.categoryId,
+    categoryId: p.categoryId ?? '',
     price: String(p.price),
     compareAtPrice: p.compareAtPrice ? String(p.compareAtPrice) : '',
     packCount: p.packCount ? String(p.packCount) : '',
@@ -303,6 +303,16 @@ export function AdminClient({
   const [tab, setTab] = useState<AdminTab>('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [testWeightKg, setTestWeightKg] = useState('2.5')
+  const [heroPreviewDevice, setHeroPreviewDevice] = useState<'desktop' | 'mobile'>('desktop')
+  const [offerPreviewDevice, setOfferPreviewDevice] = useState<'desktop' | 'mobile'>('desktop')
+  const [confirmBusy, setConfirmBusy] = useState(false)
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string
+    message: string
+    confirmLabel: string
+    tone: 'danger' | 'primary'
+    onConfirm: () => Promise<void>
+  } | null>(null)
   const [settings, setSettings] = useState<StoreSettings>(initialSettings)
   const [products, setProducts] = useState<Product[]>(initialProducts)
   const [brands, setBrands] = useState<Brand[]>(initialBrands)
@@ -353,6 +363,8 @@ export function AdminClient({
   const [deletingBrandId, setDeletingBrandId] = useState<number | null>(null)
   const [deletingProductId, setDeletingProductId] = useState<number | null>(null)
   const [newCategoryName, setNewCategoryName] = useState('')
+  const [newCategoryType, setNewCategoryType] = useState<'main' | 'sub'>('main')
+  const [newCategoryParentId, setNewCategoryParentId] = useState<number | ''>('')
   const [newCategoryDesc, setNewCategoryDesc] = useState('')
   const [newCategoryImageUrl, setNewCategoryImageUrl] = useState('')
   const [addingCategory, setAddingCategory] = useState(false)
@@ -493,7 +505,17 @@ export function AdminClient({
     router.refresh()
   }
 
-  async function compressProductImageToWebp(file: File): Promise<File> {
+  function requestLogoutConfirm() {
+    setConfirmDialog({
+      title: 'Sign Out of Admin Console?',
+      message: 'Are you sure you want to sign out of the Moto Master Admin Console?',
+      confirmLabel: 'Sign Out',
+      tone: 'danger',
+      onConfirm: handleLogout,
+    })
+  }
+
+  async function compressProductImageToWebp(file: File, maxDim = 1200): Promise<File> {
     if (
       typeof window === 'undefined' ||
       file.type.includes('svg') ||
@@ -508,7 +530,6 @@ export function AdminClient({
       const img = new Image()
       img.onload = () => {
         try {
-          const maxDim = 1400
           const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1))
           const targetW = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale))
           const targetH = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale))
@@ -555,12 +576,19 @@ export function AdminClient({
     folder: string,
     onSuccess: (url: string) => void
   ) {
+    const MAX_BANNER_BYTES = 5 * 1024 * 1024
+    if (folder.includes('banners') && file.size > MAX_BANNER_BYTES) {
+      fail('Banner image must be 5 MB or smaller.')
+      return
+    }
     setUploadingImage(true)
     setErrorMsg('')
     try {
       const uploadFile = folder.includes('products')
-        ? await compressProductImageToWebp(file)
-        : file
+        ? await compressProductImageToWebp(file, 1200)
+        : folder.includes('categories')
+          ? await compressProductImageToWebp(file, 800)
+          : file
       const formData = new FormData()
       formData.append('file', uploadFile)
       formData.append('folder', folder)
@@ -629,7 +657,7 @@ export function AdminClient({
       sku: editingProduct.sku,
       subtitle: editingProduct.subtitle,
       brandId: Number(editingProduct.brandId),
-      categoryId: Number(editingProduct.categoryId),
+      categoryId: editingProduct.categoryId ? Number(editingProduct.categoryId) : null,
       price: Number(editingProduct.price),
       compareAtPrice: editingProduct.compareAtPrice
         ? Number(editingProduct.compareAtPrice)
@@ -697,43 +725,55 @@ export function AdminClient({
     }
   }
 
-  async function handleDeleteProduct(product: Product) {
-    if (!window.confirm(`Delete "${product.name}" and clean up its unused Cloudinary images?`)) {
-      return
-    }
-    setDeletingProductId(product.id)
-    try {
-      const res = await fetch(`/api/admin/products/${product.id}`, { method: 'DELETE' })
-      const data = (await res.json().catch(() => ({}))) as { deleted?: boolean; error?: string }
-      if (!res.ok || !data.deleted) {
-        fail(data.error || `Failed to delete "${product.name}".`)
-        return
-      }
-      setProducts((prev) => prev.filter((p) => p.id !== product.id))
-      if (editingProduct?.id === product.id) {
-        setEditingProduct(null)
-      }
-      const mediaRes = await fetch('/api/admin/upload')
-      if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
-      notify(`Deleted "${product.name}" and cleaned up unused Cloudinary images.`)
-      router.refresh()
-    } catch (err) {
-      fail(err instanceof Error ? err.message : `Failed to delete "${product.name}".`)
-    } finally {
-      setDeletingProductId(null)
-    }
+  function handleDeleteProduct(product: Product) {
+    setConfirmDialog({
+      title: 'Remove Product?',
+      message: `Delete "${product.name}" and clean up its unused Cloudinary images? This action cannot be undone.`,
+      confirmLabel: 'Delete Product',
+      tone: 'danger',
+      onConfirm: async () => {
+        setDeletingProductId(product.id)
+        try {
+          const res = await fetch(`/api/admin/products/${product.id}`, { method: 'DELETE' })
+          const data = (await res.json().catch(() => ({}))) as { deleted?: boolean; error?: string }
+          if (!res.ok || !data.deleted) {
+            fail(data.error || `Failed to delete "${product.name}".`)
+            return
+          }
+          setProducts((prev) => prev.filter((p) => p.id !== product.id))
+          if (editingProduct?.id === product.id) {
+            setEditingProduct(null)
+          }
+          const mediaRes = await fetch('/api/admin/upload')
+          if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
+          notify(`Deleted "${product.name}" and cleaned up unused Cloudinary images.`)
+          router.refresh()
+        } catch (err) {
+          fail(err instanceof Error ? err.message : `Failed to delete "${product.name}".`)
+        } finally {
+          setDeletingProductId(null)
+        }
+      },
+    })
   }
 
-  async function handleDeleteMediaAsset(asset: MediaAsset) {
-    if (!window.confirm(`Delete "${asset.publicId}" from Cloudinary and database?`)) return
-    const res = await fetch(`/api/admin/media/${asset.id}`, { method: 'DELETE' })
-    const data = (await res.json()) as { deleted?: boolean; error?: string }
-    if (res.ok && data.deleted) {
-      setMediaAssets((prev) => prev.filter((m) => m.id !== asset.id))
-      notify(`Deleted "${asset.publicId}" from Cloudinary and database.`)
-    } else {
-      fail(data.error || 'Failed to delete media asset from Cloudinary.')
-    }
+  function handleDeleteMediaAsset(asset: MediaAsset) {
+    setConfirmDialog({
+      title: 'Remove Media Asset?',
+      message: `Delete "${asset.publicId}" from Cloudinary and database?`,
+      confirmLabel: 'Delete Image',
+      tone: 'danger',
+      onConfirm: async () => {
+        const res = await fetch(`/api/admin/media/${asset.id}`, { method: 'DELETE' })
+        const data = (await res.json()) as { deleted?: boolean; error?: string }
+        if (res.ok && data.deleted) {
+          setMediaAssets((prev) => prev.filter((m) => m.id !== asset.id))
+          notify(`Deleted "${asset.publicId}" from Cloudinary and database.`)
+        } else {
+          fail(data.error || 'Failed to delete media asset from Cloudinary.')
+        }
+      },
+    })
   }
 
   async function handleUpdateOrder(order: Order) {
@@ -919,26 +959,31 @@ export function AdminClient({
     }
   }
 
-  async function handleDeleteBrand(brand: Brand) {
+  function handleDeleteBrand(brand: Brand) {
     const linkedProducts = products.filter((p) => p.brandId === brand.id)
     const prompt =
       linkedProducts.length > 0
         ? `Brand "${brand.name}" has ${linkedProducts.length} product(s). Delete "${brand.name}" AND its ${linkedProducts.length} product(s) (along with unused Cloudinary images)?`
         : `Delete brand "${brand.name}" and any unused Cloudinary logo?`
-    if (!window.confirm(prompt)) return
 
-    setDeletingBrandId(brand.id)
-    try {
-      const url =
-        linkedProducts.length > 0
-          ? `/api/admin/brands/${brand.id}?cascade=true`
-          : `/api/admin/brands/${brand.id}`
-      const res = await fetch(url, { method: 'DELETE' })
-      const data = (await res.json().catch(() => ({}))) as {
-        deleted?: boolean
-        deletedProductIds?: number[]
-        error?: string
-      }
+    setConfirmDialog({
+      title: 'Remove Brand?',
+      message: prompt,
+      confirmLabel: 'Delete Brand',
+      tone: 'danger',
+      onConfirm: async () => {
+        setDeletingBrandId(brand.id)
+        try {
+          const url =
+            linkedProducts.length > 0
+              ? `/api/admin/brands/${brand.id}?cascade=true`
+              : `/api/admin/brands/${brand.id}`
+          const res = await fetch(url, { method: 'DELETE' })
+          const data = (await res.json().catch(() => ({}))) as {
+            deleted?: boolean
+            deletedProductIds?: number[]
+            error?: string
+          }
       if (!res.ok || !data.deleted) {
         fail(data.error || `Cannot delete brand "${brand.name}".`)
         return
@@ -958,14 +1003,20 @@ export function AdminClient({
       router.refresh()
     } catch (err) {
       fail(err instanceof Error ? err.message : `Cannot delete brand "${brand.name}".`)
-    } finally {
-      setDeletingBrandId(null)
-    }
+        } finally {
+          setDeletingBrandId(null)
+        }
+      },
+    })
   }
 
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault()
     if (!newCategoryName.trim() || addingCategory) return
+    if (newCategoryType === 'sub' && !newCategoryParentId) {
+      fail('Please select a Main Category for this subcategory.')
+      return
+    }
     setAddingCategory(true)
     try {
       const res = await fetch('/api/admin/categories', {
@@ -973,8 +1024,9 @@ export function AdminClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: newCategoryName.trim(),
+          parentId: newCategoryType === 'sub' ? Number(newCategoryParentId) : null,
           description: newCategoryDesc.trim() || null,
-          imageUrl: newCategoryImageUrl.trim() || null,
+          imageUrl: newCategoryType === 'main' ? newCategoryImageUrl.trim() || null : null,
         }),
       })
       const data = (await res.json().catch(() => ({}))) as { category?: Category; error?: string }
@@ -983,7 +1035,11 @@ export function AdminClient({
         setNewCategoryName('')
         setNewCategoryDesc('')
         setNewCategoryImageUrl('')
-        notify(`Added category "${data.category.name}".`)
+        notify(
+          data.category.parentId
+            ? `Added subcategory "${data.category.name}".`
+            : `Added main category "${data.category.name}".`
+        )
         router.refresh()
       } else {
         fail(data.error || 'Failed to add category.')
@@ -1051,13 +1107,14 @@ export function AdminClient({
         fail(data.error || `Cannot delete category "${cat.name}".`)
         return
       }
-      setCategories((prev) => prev.filter((c) => c.id !== cat.id))
+      const subIds = new Set(categories.filter((c) => c.parentId === cat.id).map((c) => c.id))
+      setCategories((prev) => prev.filter((c) => c.id !== cat.id && c.parentId !== cat.id))
       if (data.reassignedTo) {
         const target = categories.find((c) => c.id === data.reassignedTo)
         if (target) {
           setProducts((prev) =>
             prev.map((p) =>
-              p.categoryId === cat.id
+              p.categoryId === cat.id || (p.categoryId !== null && subIds.has(p.categoryId))
                 ? {
                     ...p,
                     categoryId: target.id,
@@ -1071,6 +1128,14 @@ export function AdminClient({
       } else if (data.deletedProductIds && data.deletedProductIds.length > 0) {
         const deletedSet = new Set(data.deletedProductIds)
         setProducts((prev) => prev.filter((p) => !deletedSet.has(p.id)))
+      } else {
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.categoryId === cat.id || (p.categoryId !== null && subIds.has(p.categoryId))
+              ? { ...p, categoryId: null, categoryName: 'Uncategorized', categorySlug: '' }
+              : p
+          )
+        )
       }
       const mediaRes = await fetch('/api/admin/upload')
       if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
@@ -1090,11 +1155,18 @@ export function AdminClient({
     }
   }
 
-  async function handleDeleteCategory(cat: Category) {
+  function handleDeleteCategory(cat: Category) {
     const linkedProducts = products.filter((p) => p.categoryId === cat.id)
     if (linkedProducts.length === 0) {
-      if (!window.confirm(`Delete category "${cat.name}"?`)) return
-      await executeDeleteCategory(cat, {})
+      setConfirmDialog({
+        title: 'Remove Category?',
+        message: `Are you sure you want to delete category "${cat.name}"?`,
+        confirmLabel: 'Delete Category',
+        tone: 'danger',
+        onConfirm: async () => {
+          await executeDeleteCategory(cat, {})
+        },
+      })
       return
     }
     const otherCats = categories.filter((c) => c.id !== cat.id)
@@ -1105,18 +1177,10 @@ export function AdminClient({
     })
   }
 
-  async function handlePaymentAction(
+  async function executePaymentAction(
     order: Order,
     action: 'verify_razorpay' | 'mark_paid' | 'mark_failed'
   ) {
-    if (
-      action === 'mark_paid' &&
-      !window.confirm(
-        `Mark payment for ${order.orderNumber} (${order.customerName}) as Succeeded? This confirms the order and triggers confirmation email.`
-      )
-    ) {
-      return
-    }
     setSyncingPaymentId(order.id)
     try {
       const res = await fetch('/api/admin/payments/sync', {
@@ -1143,6 +1207,25 @@ export function AdminClient({
     } finally {
       setSyncingPaymentId(null)
     }
+  }
+
+  function handlePaymentAction(
+    order: Order,
+    action: 'verify_razorpay' | 'mark_paid' | 'mark_failed'
+  ) {
+    if (action === 'mark_paid') {
+      setConfirmDialog({
+        title: 'Confirm Payment as Succeeded?',
+        message: `Mark payment for ${order.orderNumber} (${order.customerName}) as Succeeded? This confirms the order and triggers confirmation email.`,
+        confirmLabel: 'Mark Paid',
+        tone: 'primary',
+        onConfirm: async () => {
+          await executePaymentAction(order, action)
+        },
+      })
+      return
+    }
+    void executePaymentAction(order, action)
   }
 
   async function handleUpdateUserRole(userId: number, role: 'customer' | 'admin') {
@@ -1231,7 +1314,6 @@ export function AdminClient({
     { key: 'categories', label: 'Categories', icon: 'filter', badge: categories.length },
     { key: 'brands', label: 'Shop by Brand', icon: 'heart', badge: brands.length },
     { key: 'banners', label: 'Hero & Offer Banners', icon: 'upload' },
-    { key: 'media', label: 'Media Library', icon: 'upload', badge: mediaAssets.length },
     {
       key: 'orders',
       label: 'Orders',
@@ -1252,51 +1334,52 @@ export function AdminClient({
   return (
     <div className="min-h-dvh bg-[#f4f6f9] text-ink lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-between lg:border-r lg:border-white/10">
-        <div>
-          <div className="border-b border-white/10 px-6 py-5">
-            <Link href="/" aria-label="View storefront" className="inline-block bg-white px-2.5 py-1">
-              <Logo src={settings.logoUrl} />
-            </Link>
-            <p className="mt-3 text-[11px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
-              Admin Console
-            </p>
-          </div>
-
-          <nav aria-label="Admin navigation" className="space-y-1 p-3">
-            {navItems.map((item) => {
-              const active = tab === item.key
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setTab(item.key)}
-                  className={`flex min-h-11 w-full items-center justify-between px-3.5 text-sm font-semibold transition-colors ${
-                    active
-                      ? 'bg-brand text-white'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <Icon name={item.icon} size={17} />
-                    {item.label}
-                  </span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`px-2 py-0.5 text-[11px] font-bold ${
-                        active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
+      <aside className="hidden bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-white/10">
+        <div className="shrink-0 border-b border-white/10 px-5 py-4">
+          <Link href="/" aria-label="View storefront" className="inline-block bg-white px-2.5 py-1">
+            <Logo src={settings.logoUrl} />
+          </Link>
+          <p className="mt-2.5 text-[11px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
+            Admin Console
+          </p>
         </div>
 
-        <div className="space-y-3 border-t border-white/10 p-4">
+        <nav
+          aria-label="Admin navigation"
+          className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {navItems.map((item) => {
+            const active = tab === item.key
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setTab(item.key)}
+                className={`flex min-h-10 w-full items-center justify-between px-3.5 text-sm font-semibold transition-colors ${
+                  active
+                    ? 'bg-brand text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon name={item.icon} size={17} />
+                  {item.label}
+                </span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`px-2 py-0.5 text-[11px] font-bold ${
+                      active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="shrink-0 space-y-3 border-t border-white/10 p-4">
           <div className="text-xs">
             <p className="font-bold text-white">{currentUser.name}</p>
             <p className="truncate text-slate-400">{currentUser.email}</p>
@@ -1310,7 +1393,7 @@ export function AdminClient({
             </Link>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={requestLogoutConfirm}
               className="min-h-10 bg-white/10 text-xs font-semibold text-white hover:bg-white/20"
             >
               Sign out
@@ -1360,7 +1443,7 @@ export function AdminClient({
               </Link>
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={requestLogoutConfirm}
                 className="min-h-9 bg-ink px-2.5 text-xs font-semibold text-white sm:px-3"
               >
                 Sign out
@@ -1461,7 +1544,10 @@ export function AdminClient({
                   </button>
                   <button
                     type="button"
-                    onClick={handleLogout}
+                    onClick={() => {
+                      setMobileNavOpen(false)
+                      requestLogoutConfirm()
+                    }}
                     className="min-h-9 bg-white/10 text-xs font-semibold text-white hover:bg-white/20"
                   >
                     Sign out
@@ -1481,29 +1567,6 @@ export function AdminClient({
             <h1 className="font-display text-2xl font-bold tracking-tight">
               {navItems.find((n) => n.key === tab)?.label}
             </h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="border border-slate-200 bg-[#f8fafc] px-3 py-1.5 text-xs font-semibold text-neutral-700">
-              Currency: <strong>{settings.currencyCode} ({settings.currencySymbol})</strong>
-            </span>
-            <button
-              type="button"
-              disabled={refreshing}
-              onClick={handleRefreshAll}
-              className="inline-flex min-h-10 items-center border border-slate-300 bg-white px-3 text-xs font-semibold hover:border-ink disabled:opacity-50"
-            >
-              {refreshing ? 'Syncing...' : 'Refresh DB'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSkuManual(false)
-                setEditingProduct(emptyProductForm(brands, categories))
-              }}
-              className="inline-flex min-h-10 items-center gap-2 bg-brand px-4 text-xs font-bold text-white hover:bg-navy"
-            >
-              <Icon name="plus" size={15} /> Add Product
-            </button>
           </div>
         </div>
 
@@ -1831,7 +1894,7 @@ export function AdminClient({
                       setSkuManual(false)
                       setEditingProduct(emptyProductForm(brands, categories))
                     }}
-                    className="inline-flex min-h-10 items-center gap-2 bg-brand px-4 text-xs font-bold text-white hover:bg-navy lg:hidden"
+                    className="inline-flex min-h-10 items-center gap-2 bg-brand px-4 text-xs font-bold text-white hover:bg-navy"
                   >
                     <Icon name="plus" size={16} /> Add Product
                   </button>
@@ -2034,107 +2097,247 @@ export function AdminClient({
               <div className="border border-slate-200 bg-white p-5 lg:col-span-7">
                 <div className="border-b border-slate-200 pb-3">
                   <h2 className="font-display text-xl font-bold">
-                    Categories ({categories.length})
+                    Main Categories &amp; Subcategories ({categories.length})
                   </h2>
                   <p className="text-xs text-neutral-500">
-                    Manage navbar &amp; Shop by Category sections shown across the storefront.
+                    Main categories support image upload and appear on Shop by Category. Subcategories belong to a main category and do not require images.
                   </p>
                 </div>
-                <ul className="mt-3 divide-y divide-slate-100 text-sm">
-                  {categories.map((c) => (
-                    <li key={c.id} className="py-3">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          {c.imageUrl ? (
-                            <Photo
-                              src={c.imageUrl}
-                              alt={c.name}
-                              className="h-12 w-16 shrink-0 border border-slate-200 bg-[#fafafa] object-contain p-1"
-                            />
-                          ) : (
-                            <span className="grid h-12 w-16 shrink-0 place-items-center border border-slate-200 bg-[#fafafa] text-[10px] font-bold text-neutral-400">
-                              {c.name.slice(0, 4).toUpperCase()}
-                            </span>
-                          )}
-                          <div className="min-w-0">
-                            <span
-                              className={`block truncate font-display text-base font-bold ${
-                                !c.isActive ? 'text-neutral-400 line-through' : ''
-                              }`}
-                            >
-                              {c.name}
-                            </span>
-                            <span className="block truncate font-mono text-xs text-neutral-400">
-                              /category/{c.slug}
-                            </span>
-                            {c.description && (
-                              <span className="block truncate text-xs text-neutral-600">
-                                {c.description}
-                              </span>
+                {categories.length === 0 ? (
+                  <p className="mt-4 border border-dashed border-slate-200 bg-[#f8fafc] p-6 text-center text-sm text-neutral-500">
+                    No categories yet. Add your first Main Category using the form on the right.
+                  </p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-slate-200 text-sm">
+                    {categories
+                      .filter((c) => c.parentId === null)
+                      .map((mainCat) => {
+                        const subCats = categories.filter((s) => s.parentId === mainCat.id)
+                        return (
+                          <li key={mainCat.id} className="py-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex min-w-0 items-center gap-3">
+                                {mainCat.imageUrl ? (
+                                  <Photo
+                                    src={mainCat.imageUrl}
+                                    alt={mainCat.name}
+                                    className="h-12 w-16 shrink-0 border border-slate-200 bg-[#fafafa] object-contain p-1"
+                                  />
+                                ) : (
+                                  <span className="grid h-12 w-16 shrink-0 place-items-center border border-slate-200 bg-[#fafafa] text-[10px] font-bold text-neutral-400">
+                                    {mainCat.name.slice(0, 4).toUpperCase()}
+                                  </span>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`block truncate font-display text-base font-bold ${
+                                        !mainCat.isActive ? 'text-neutral-400 line-through' : ''
+                                      }`}
+                                    >
+                                      {mainCat.name}
+                                    </span>
+                                    <span className="bg-navy px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+                                      Main
+                                    </span>
+                                  </div>
+                                  <span className="block truncate font-mono text-xs text-neutral-400">
+                                    /category/{mainCat.slug}
+                                  </span>
+                                  {mainCat.description && (
+                                    <span className="block truncate text-xs text-neutral-600">
+                                      {mainCat.description}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                <label className="cursor-pointer border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold hover:border-brand">
+                                  {mainCat.imageUrl ? 'Change Image' : 'Add Image'}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="sr-only"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0]
+                                      if (file) {
+                                        void handleCloudinaryUpload(
+                                          file,
+                                          'motomaster/categories',
+                                          (url) => {
+                                            void handleUpdateCategoryImage(mainCat, url)
+                                          }
+                                        )
+                                      }
+                                      e.target.value = ''
+                                    }}
+                                  />
+                                </label>
+                                {mainCat.imageUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateCategoryImage(mainCat, null)}
+                                    className="border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-neutral-600 hover:border-ink"
+                                  >
+                                    Clear
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleCategory(mainCat)}
+                                  className="border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:border-brand"
+                                >
+                                  {mainCat.isActive ? 'Hide' : 'Show'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingCategoryId === mainCat.id}
+                                  onClick={() => handleDeleteCategory(mainCat)}
+                                  className="border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                >
+                                  {deletingCategoryId === mainCat.id ? 'Deleting...' : 'Delete'}
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Nested Subcategories (no image upload) */}
+                            {subCats.length > 0 && (
+                              <ul className="mt-3 space-y-2 border-l-2 border-slate-200 pl-4">
+                                {subCats.map((sub) => (
+                                  <li
+                                    key={sub.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 bg-[#f8fafc] px-3 py-2"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-neutral-400">↳</span>
+                                        <span
+                                          className={`truncate font-semibold ${
+                                            !sub.isActive ? 'text-neutral-400 line-through' : 'text-ink'
+                                          }`}
+                                        >
+                                          {sub.name}
+                                        </span>
+                                        <span className="bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-neutral-700 uppercase">
+                                          Sub
+                                        </span>
+                                      </div>
+                                      <span className="block truncate pl-4 font-mono text-[11px] text-neutral-400">
+                                        /category/{sub.slug}
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleCategory(sub)}
+                                        className="border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold hover:border-brand"
+                                      >
+                                        {sub.isActive ? 'Hide' : 'Show'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={deletingCategoryId === sub.id}
+                                        onClick={() => handleDeleteCategory(sub)}
+                                        className="border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                      >
+                                        {deletingCategoryId === sub.id ? 'Deleting...' : 'Delete'}
+                                      </button>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
                             )}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <label className="cursor-pointer border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold hover:border-brand">
-                            {c.imageUrl ? 'Change Image' : 'Add Image'}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="sr-only"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0]
-                                if (file) {
-                                  void handleCloudinaryUpload(file, 'motomaster/categories', (url) => {
-                                    void handleUpdateCategoryImage(c, url)
-                                  })
-                                }
-                                e.target.value = ''
-                              }}
-                            />
-                          </label>
-                          {c.imageUrl && (
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateCategoryImage(c, null)}
-                              className="border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-neutral-600 hover:border-ink"
-                            >
-                              Clear
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleCategory(c)}
-                            className="border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:border-brand"
-                          >
-                            {c.isActive ? 'Hide' : 'Show'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingCategoryId === c.id}
-                            onClick={() => handleDeleteCategory(c)}
-                            className="border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                          >
-                            {deletingCategoryId === c.id ? 'Deleting...' : 'Delete'}
-                          </button>
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                          </li>
+                        )
+                      })}
+                  </ul>
+                )}
               </div>
 
               <form
                 onSubmit={handleAddCategory}
                 className="h-fit space-y-4 border border-slate-200 bg-white p-5 lg:col-span-5"
               >
-                <h2 className="font-display text-xl font-bold">Add New Category</h2>
+                <h2 className="font-display text-xl font-bold">
+                  {newCategoryType === 'main' ? 'Add Main Category' : 'Add Subcategory'}
+                </h2>
+
+                <div>
+                  <span className="mb-1.5 block text-sm font-semibold">Category Type *</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewCategoryType('main')}
+                      className={`min-h-10 border px-3 text-xs font-bold transition-colors ${
+                        newCategoryType === 'main'
+                          ? 'border-brand bg-brand text-white'
+                          : 'border-slate-300 bg-white text-ink hover:border-brand'
+                      }`}
+                    >
+                      Main Category
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewCategoryType('sub')
+                        setNewCategoryImageUrl('')
+                        const firstMain = categories.find((c) => c.parentId === null)
+                        if (firstMain && !newCategoryParentId) {
+                          setNewCategoryParentId(firstMain.id)
+                        }
+                      }}
+                      className={`min-h-10 border px-3 text-xs font-bold transition-colors ${
+                        newCategoryType === 'sub'
+                          ? 'border-brand bg-brand text-white'
+                          : 'border-slate-300 bg-white text-ink hover:border-brand'
+                      }`}
+                    >
+                      Subcategory
+                    </button>
+                  </div>
+                </div>
+
+                {newCategoryType === 'sub' && (
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Select Main Category *</span>
+                    <select
+                      required
+                      value={newCategoryParentId}
+                      onChange={(e) =>
+                        setNewCategoryParentId(e.target.value ? Number(e.target.value) : '')
+                      }
+                      className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                    >
+                      <option value="">Choose Main Category...</option>
+                      {categories
+                        .filter((c) => c.parentId === null)
+                        .map((main) => (
+                          <option key={main.id} value={main.id}>
+                            {main.name}
+                          </option>
+                        ))}
+                    </select>
+                    {categories.filter((c) => c.parentId === null).length === 0 && (
+                      <span className="mt-1 block text-xs text-amber-700">
+                        Create at least one Main Category before adding subcategories.
+                      </span>
+                    )}
+                  </label>
+                )}
+
                 <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Category Name *</span>
+                  <span className="mb-1 block font-semibold">
+                    {newCategoryType === 'main' ? 'Main Category Name *' : 'Subcategory Name *'}
+                  </span>
                   <input
                     required
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="e.g. Microfiber & Pads"
+                    placeholder={
+                      newCategoryType === 'main'
+                        ? 'e.g. Car Care Products'
+                        : 'e.g. Glass Cleaners'
+                    }
                     className="min-h-10 w-full border border-slate-300 px-3"
                   />
                 </label>
@@ -2149,53 +2352,63 @@ export function AdminClient({
                   />
                 </label>
 
-                <div className="space-y-2">
-                  <span className="block text-sm font-semibold">Category Image (Optional)</span>
-                  <ImageDropzone
-                    label="Drag & drop Category Image here"
-                    hint="Displayed on Shop by Category cards when no product image is set"
-                    disabled={uploadingImage}
-                    onFiles={(files) => {
-                      if (files[0]) {
-                        void handleCloudinaryUpload(files[0], 'motomaster/categories', (url) => {
-                          setNewCategoryImageUrl(url)
-                        })
-                      }
-                    }}
-                  />
-                  {newCategoryImageUrl && (
-                    <div className="flex items-center justify-between gap-2 border border-slate-200 bg-[#f8fafc] p-2 text-xs">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Photo
-                          src={newCategoryImageUrl}
-                          alt="New category preview"
-                          className="h-9 w-12 shrink-0 bg-white object-contain p-1"
-                        />
-                        <span className="truncate font-mono text-[11px] text-neutral-600">
-                          {newCategoryImageUrl}
-                        </span>
+                {newCategoryType === 'main' && (
+                  <div className="space-y-2">
+                    <span className="block text-sm font-semibold">
+                      Main Category Image (Optional — Compressed via Cloudinary)
+                    </span>
+                    <ImageDropzone
+                      label="Drag & drop Main Category Image here"
+                      hint="Automatically compressed to WebP (800×800 max) on Cloudinary"
+                      disabled={uploadingImage}
+                      onFiles={(files) => {
+                        if (files[0]) {
+                          void handleCloudinaryUpload(files[0], 'motomaster/categories', (url) => {
+                            setNewCategoryImageUrl(url)
+                          })
+                        }
+                      }}
+                    />
+                    {newCategoryImageUrl && (
+                      <div className="flex items-center justify-between gap-2 border border-slate-200 bg-[#f8fafc] p-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Photo
+                            src={newCategoryImageUrl}
+                            alt="New category preview"
+                            className="h-9 w-12 shrink-0 bg-white object-contain p-1"
+                          />
+                          <span className="truncate font-mono text-[11px] text-neutral-600">
+                            {newCategoryImageUrl}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setNewCategoryImageUrl('')}
+                          className="text-xs font-bold text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setNewCategoryImageUrl('')}
-                        className="text-xs font-bold text-red-600 hover:underline"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
 
                 <button
                   type="submit"
-                  disabled={addingCategory || uploadingImage}
+                  disabled={
+                    addingCategory ||
+                    uploadingImage ||
+                    (newCategoryType === 'sub' && !newCategoryParentId)
+                  }
                   className={`${DARK_BTN} w-full bg-brand hover:bg-navy disabled:opacity-60`}
                 >
                   {addingCategory
-                    ? 'Adding Category...'
+                    ? 'Saving...'
                     : uploadingImage
                       ? 'Uploading Image...'
-                      : 'Add Category'}
+                      : newCategoryType === 'main'
+                        ? 'Add Main Category'
+                        : 'Add Subcategory'}
                 </button>
               </form>
             </div>
@@ -2369,29 +2582,74 @@ export function AdminClient({
                       heroTitle: settings.heroTitle,
                       heroSubtitle: settings.heroSubtitle,
                       heroImageUrl: settings.heroImageUrl,
+                      heroMobileImageUrl: settings.heroMobileImageUrl?.trim() || null,
                     },
                     'Hero banner saved to database.'
                   )
                 }}
                 className="space-y-4 border border-slate-200 bg-white p-5"
               >
-                <div className="border-b border-slate-200 pb-3">
-                  <h2 className="font-display text-xl font-bold">Hero Banner</h2>
-                  <p className="text-xs text-neutral-500">
-                    Top homepage banner. Dropping an image uploads to Cloudinary and saves
-                    immediately.
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div>
+                    <h2 className="font-display text-xl font-bold">Hero Banner</h2>
+                    <p className="text-xs text-neutral-500">
+                      Top homepage banner with separate Desktop &amp; Mobile responsive image support.
+                    </p>
+                  </div>
+                  <div className="inline-flex border border-slate-300 bg-[#f8fafc] p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setHeroPreviewDevice('desktop')}
+                      className={`px-2.5 py-1 transition-colors ${
+                        heroPreviewDevice === 'desktop'
+                          ? 'bg-ink text-white'
+                          : 'text-neutral-600 hover:text-ink'
+                      }`}
+                    >
+                      Desktop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHeroPreviewDevice('mobile')}
+                      className={`px-2.5 py-1 transition-colors ${
+                        heroPreviewDevice === 'mobile'
+                          ? 'bg-ink text-white'
+                          : 'text-neutral-600 hover:text-ink'
+                      }`}
+                    >
+                      Mobile
+                    </button>
+                  </div>
                 </div>
 
-                <div className="relative aspect-[16/9] w-full overflow-hidden border border-slate-200 bg-[#110708] text-white">
-                  {settings.heroImageUrl && (
+                <div
+                  className={`relative w-full overflow-hidden border border-slate-200 bg-[#110708] text-white ${
+                    heroPreviewDevice === 'mobile'
+                      ? 'mx-auto aspect-[4/3] max-w-[340px]'
+                      : 'aspect-[16/9]'
+                  }`}
+                >
+                  {(heroPreviewDevice === 'mobile'
+                    ? settings.heroMobileImageUrl || settings.heroImageUrl
+                    : settings.heroImageUrl) && (
                     <Photo
-                      src={settings.heroImageUrl}
+                      src={
+                        heroPreviewDevice === 'mobile'
+                          ? settings.heroMobileImageUrl || settings.heroImageUrl
+                          : settings.heroImageUrl
+                      }
                       alt="Hero banner preview"
                       className="h-full w-full object-cover"
                     />
                   )}
                   <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/45 to-transparent" />
+                  <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                    {heroPreviewDevice === 'mobile'
+                      ? settings.heroMobileImageUrl
+                        ? 'Mobile Custom'
+                        : 'Mobile (Desktop Fallback)'
+                      : 'Desktop'}
+                  </span>
                   <div className="absolute inset-x-4 bottom-4 space-y-1">
                     <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
                       {settings.heroEyebrow}
@@ -2406,8 +2664,8 @@ export function AdminClient({
                 </div>
 
                 <ImageDropzone
-                  label="Drag & drop Hero Banner image"
-                  hint="Uploads to Cloudinary (motomaster/banners) and updates live banner right away"
+                  label="Drag & drop Desktop Hero Banner image"
+                  hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and saves immediately."
                   disabled={uploadingImage || savingSettings}
                   onFiles={(files) => {
                     if (files[0]) {
@@ -2451,7 +2709,7 @@ export function AdminClient({
                 </label>
 
                 <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Hero Image URL</span>
+                  <span className="mb-1 block font-semibold">Desktop Hero Image URL</span>
                   <input
                     value={settings.heroImageUrl}
                     onChange={(e) => setSettings({ ...settings, heroImageUrl: e.target.value })}
@@ -2462,7 +2720,7 @@ export function AdminClient({
 
                 {mediaAssets.length > 0 && (
                   <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Or pick from Media Library</span>
+                    <span className="mb-1 block font-semibold">Or pick Desktop image from Media Library</span>
                     <select
                       value={
                         mediaAssets.some((a) => a.url === settings.heroImageUrl)
@@ -2490,6 +2748,101 @@ export function AdminClient({
                   </label>
                 )}
 
+                {/* Mobile Responsive Hero Banner Upload */}
+                <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                        Mobile Responsive Hero Image (Optional)
+                      </p>
+                      <p className="text-[11px] text-neutral-500">
+                        Shown on mobile screens (&lt; 640px). Recommended 4:3 or 3:4 portrait/compact banner.
+                      </p>
+                    </div>
+                    {settings.heroMobileImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettings((prev) => ({ ...prev, heroMobileImageUrl: null }))
+                          void persistBannerPatch(
+                            { heroMobileImageUrl: null },
+                            'Mobile hero image cleared (using desktop fallback).'
+                          )
+                        }}
+                        className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                      >
+                        Clear Mobile Image
+                      </button>
+                    )}
+                  </div>
+
+                  <ImageDropzone
+                    label="Drag & drop Mobile Hero Banner image"
+                    hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and updates mobile banner immediately"
+                    disabled={uploadingImage || savingSettings}
+                    onFiles={(files) => {
+                      if (files[0]) {
+                        void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                          setSettings((prev) => ({ ...prev, heroMobileImageUrl: url }))
+                          setHeroPreviewDevice('mobile')
+                          void persistBannerPatch(
+                            { heroMobileImageUrl: url },
+                            'Mobile hero banner image uploaded and saved.'
+                          )
+                        })
+                      }
+                    }}
+                  />
+
+                  <label className="block text-xs">
+                    <span className="mb-1 block font-semibold">Mobile Hero Image URL</span>
+                    <input
+                      value={settings.heroMobileImageUrl ?? ''}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          heroMobileImageUrl: e.target.value || null,
+                        })
+                      }
+                      placeholder="Optional — leave blank to use Desktop image on mobile"
+                      className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                    />
+                  </label>
+
+                  {mediaAssets.length > 0 && (
+                    <label className="block text-xs">
+                      <span className="mb-1 block font-semibold">Pick Mobile image from Media Library</span>
+                      <select
+                        value={
+                          settings.heroMobileImageUrl &&
+                          mediaAssets.some((a) => a.url === settings.heroMobileImageUrl)
+                            ? settings.heroMobileImageUrl
+                            : ''
+                        }
+                        onChange={(e) => {
+                          const url = e.target.value || null
+                          setSettings((prev) => ({ ...prev, heroMobileImageUrl: url }))
+                          if (url) {
+                            setHeroPreviewDevice('mobile')
+                            void persistBannerPatch(
+                              { heroMobileImageUrl: url },
+                              'Mobile hero banner updated from Media Library.'
+                            )
+                          }
+                        }}
+                        className="min-h-9 w-full border border-slate-300 bg-white px-3 text-xs"
+                      >
+                        <option value="">Select uploaded image...</option>
+                        {mediaAssets.map((a) => (
+                          <option key={a.id} value={a.url}>
+                            {a.folder} — {a.publicId.split('/').pop()}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+
                 <button
                   type="submit"
                   disabled={savingSettings || uploadingImage}
@@ -2509,29 +2862,74 @@ export function AdminClient({
                       offerTitle: settings.offerTitle,
                       offerSubtitle: settings.offerSubtitle,
                       offerImageUrl: settings.offerImageUrl,
+                      offerMobileImageUrl: settings.offerMobileImageUrl?.trim() || null,
                     },
                     'Offer banner saved to database.'
                   )
                 }}
                 className="space-y-4 border border-slate-200 bg-white p-5"
               >
-                <div className="border-b border-slate-200 pb-3">
-                  <h2 className="font-display text-xl font-bold">Offer Banner</h2>
-                  <p className="text-xs text-neutral-500">
-                    Mid-page promotional offer banner. Dropping an image uploads to Cloudinary and
-                    saves immediately.
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div>
+                    <h2 className="font-display text-xl font-bold">Offer Banner</h2>
+                    <p className="text-xs text-neutral-500">
+                      Mid-page promotional offer banner with Desktop &amp; Mobile responsive image support.
+                    </p>
+                  </div>
+                  <div className="inline-flex border border-slate-300 bg-[#f8fafc] p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setOfferPreviewDevice('desktop')}
+                      className={`px-2.5 py-1 transition-colors ${
+                        offerPreviewDevice === 'desktop'
+                          ? 'bg-ink text-white'
+                          : 'text-neutral-600 hover:text-ink'
+                      }`}
+                    >
+                      Desktop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOfferPreviewDevice('mobile')}
+                      className={`px-2.5 py-1 transition-colors ${
+                        offerPreviewDevice === 'mobile'
+                          ? 'bg-ink text-white'
+                          : 'text-neutral-600 hover:text-ink'
+                      }`}
+                    >
+                      Mobile
+                    </button>
+                  </div>
                 </div>
 
-                <div className="relative aspect-[16/9] w-full overflow-hidden border border-slate-200 bg-navy text-white">
-                  {settings.offerImageUrl && (
+                <div
+                  className={`relative w-full overflow-hidden border border-slate-200 bg-navy text-white ${
+                    offerPreviewDevice === 'mobile'
+                      ? 'mx-auto aspect-[4/3] max-w-[340px]'
+                      : 'aspect-[16/9]'
+                  }`}
+                >
+                  {(offerPreviewDevice === 'mobile'
+                    ? settings.offerMobileImageUrl || settings.offerImageUrl
+                    : settings.offerImageUrl) && (
                     <Photo
-                      src={settings.offerImageUrl}
+                      src={
+                        offerPreviewDevice === 'mobile'
+                          ? settings.offerMobileImageUrl || settings.offerImageUrl
+                          : settings.offerImageUrl
+                      }
                       alt="Offer banner preview"
                       className="h-full w-full object-cover"
                     />
                   )}
                   <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
+                  <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                    {offerPreviewDevice === 'mobile'
+                      ? settings.offerMobileImageUrl
+                        ? 'Mobile Custom'
+                        : 'Mobile (Desktop Fallback)'
+                      : 'Desktop'}
+                  </span>
                   <div className="absolute inset-x-4 bottom-4 space-y-1">
                     <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
                       {settings.offerEyebrow}
@@ -2546,8 +2944,8 @@ export function AdminClient({
                 </div>
 
                 <ImageDropzone
-                  label="Drag & drop Offer Banner image"
-                  hint="Uploads to Cloudinary (motomaster/banners) and updates live offer banner right away"
+                  label="Drag & drop Desktop Offer Banner image"
+                  hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and saves immediately."
                   disabled={uploadingImage || savingSettings}
                   onFiles={(files) => {
                     if (files[0]) {
@@ -2591,7 +2989,7 @@ export function AdminClient({
                 </label>
 
                 <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Offer Image URL</span>
+                  <span className="mb-1 block font-semibold">Desktop Offer Image URL</span>
                   <input
                     value={settings.offerImageUrl}
                     onChange={(e) => setSettings({ ...settings, offerImageUrl: e.target.value })}
@@ -2602,7 +3000,7 @@ export function AdminClient({
 
                 {mediaAssets.length > 0 && (
                   <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Or pick from Media Library</span>
+                    <span className="mb-1 block font-semibold">Or pick Desktop image from Media Library</span>
                     <select
                       value={
                         mediaAssets.some((a) => a.url === settings.offerImageUrl)
@@ -2630,6 +3028,101 @@ export function AdminClient({
                   </label>
                 )}
 
+                {/* Mobile Responsive Offer Banner Upload */}
+                <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                        Mobile Responsive Offer Image (Optional)
+                      </p>
+                      <p className="text-[11px] text-neutral-500">
+                        Shown on mobile screens (&lt; 640px). Leave blank to use Desktop image.
+                      </p>
+                    </div>
+                    {settings.offerMobileImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettings((prev) => ({ ...prev, offerMobileImageUrl: null }))
+                          void persistBannerPatch(
+                            { offerMobileImageUrl: null },
+                            'Mobile offer image cleared (using desktop fallback).'
+                          )
+                        }}
+                        className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                      >
+                        Clear Mobile Image
+                      </button>
+                    )}
+                  </div>
+
+                  <ImageDropzone
+                    label="Drag & drop Mobile Offer Banner image"
+                    hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and updates mobile offer banner immediately"
+                    disabled={uploadingImage || savingSettings}
+                    onFiles={(files) => {
+                      if (files[0]) {
+                        void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                          setSettings((prev) => ({ ...prev, offerMobileImageUrl: url }))
+                          setOfferPreviewDevice('mobile')
+                          void persistBannerPatch(
+                            { offerMobileImageUrl: url },
+                            'Mobile offer banner image uploaded and saved.'
+                          )
+                        })
+                      }
+                    }}
+                  />
+
+                  <label className="block text-xs">
+                    <span className="mb-1 block font-semibold">Mobile Offer Image URL</span>
+                    <input
+                      value={settings.offerMobileImageUrl ?? ''}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          offerMobileImageUrl: e.target.value || null,
+                        })
+                      }
+                      placeholder="Optional — leave blank to use Desktop image on mobile"
+                      className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                    />
+                  </label>
+
+                  {mediaAssets.length > 0 && (
+                    <label className="block text-xs">
+                      <span className="mb-1 block font-semibold">Pick Mobile image from Media Library</span>
+                      <select
+                        value={
+                          settings.offerMobileImageUrl &&
+                          mediaAssets.some((a) => a.url === settings.offerMobileImageUrl)
+                            ? settings.offerMobileImageUrl
+                            : ''
+                        }
+                        onChange={(e) => {
+                          const url = e.target.value || null
+                          setSettings((prev) => ({ ...prev, offerMobileImageUrl: url }))
+                          if (url) {
+                            setOfferPreviewDevice('mobile')
+                            void persistBannerPatch(
+                              { offerMobileImageUrl: url },
+                              'Mobile offer banner updated from Media Library.'
+                            )
+                          }
+                        }}
+                        className="min-h-9 w-full border border-slate-300 bg-white px-3 text-xs"
+                      >
+                        <option value="">Select uploaded image...</option>
+                        {mediaAssets.map((a) => (
+                          <option key={a.id} value={a.url}>
+                            {a.folder} — {a.publicId.split('/').pop()}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+
                 <button
                   type="submit"
                   disabled={savingSettings || uploadingImage}
@@ -2638,75 +3131,6 @@ export function AdminClient({
                   {savingSettings ? 'Saving Offer Banner...' : 'Save Offer Banner'}
                 </button>
               </form>
-            </div>
-          )}
-
-          {/* TAB 2C: MEDIA LIBRARY */}
-          {tab === 'media' && (
-            <div className="space-y-5">
-              <div className="border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-lg font-bold">
-                    Cloudinary Media Library ({mediaAssets.length})
-                  </h2>
-                  <p className="text-xs text-neutral-500">
-                    Drag &amp; drop to upload to Cloudinary. Deleting an unused image removes it
-                    from both Cloudinary and MySQL.
-                  </p>
-                </div>
-
-                <div className="mt-3">
-                  <ImageDropzone
-                    label="Drop images to upload to Cloudinary"
-                    hint="Supports multiple PNG, JPG, or WEBP files"
-                    multiple
-                    disabled={uploadingImage}
-                    onFiles={(files) => {
-                      void (async () => {
-                        for (const file of files) {
-                          await handleCloudinaryUpload(file, 'motomaster/products', () => {})
-                        }
-                      })()
-                    }}
-                  />
-                </div>
-
-                {mediaAssets.length > 0 && (
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-                    {mediaAssets.map((a) => (
-                      <div key={a.id} className="flex flex-col border border-slate-200 p-2 text-xs">
-                        <Photo
-                          src={a.url}
-                          alt={a.publicId}
-                          className="aspect-square w-full bg-[#f3f4f6] object-contain"
-                        />
-                        <p className="mt-1.5 truncate font-mono text-[11px]" title={a.publicId}>
-                          {a.publicId}
-                        </p>
-                        <div className="mt-2 flex gap-1.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void navigator.clipboard?.writeText(a.url)
-                              notify(`Copied URL for ${a.publicId}`)
-                            }}
-                            className="flex-1 border border-slate-300 py-1 text-[11px] font-semibold hover:border-brand"
-                          >
-                            Copy URL
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteMediaAsset(a)}
-                            className="border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
@@ -4272,7 +4696,7 @@ export function AdminClient({
                 />
               </label>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-1 block font-semibold">Brand *</span>
                   <select
@@ -4280,30 +4704,11 @@ export function AdminClient({
                     onChange={(e) =>
                       setEditingProduct({ ...editingProduct, brandId: Number(e.target.value) })
                     }
-                    className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                    className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm"
                   >
                     {brands.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1 block font-semibold">Category *</span>
-                  <select
-                    value={editingProduct.categoryId}
-                    onChange={(e) =>
-                      setEditingProduct({
-                        ...editingProduct,
-                        categoryId: Number(e.target.value),
-                      })
-                    }
-                    className="min-h-10 w-full border border-slate-300 bg-white px-3"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -4315,10 +4720,79 @@ export function AdminClient({
                     onChange={(e) =>
                       setEditingProduct({ ...editingProduct, volumeLabel: e.target.value })
                     }
-                    className="min-h-10 w-full border border-slate-300 px-3"
+                    className="min-h-10 w-full border border-slate-300 px-3 text-sm"
                   />
                 </label>
               </div>
+
+              {(() => {
+                const mainCategories = categories.filter((c) => c.parentId === null)
+                const activeCat = editingProduct.categoryId
+                  ? categories.find((c) => c.id === editingProduct.categoryId) ?? null
+                  : null
+                const selectedMainId = activeCat
+                  ? activeCat.parentId ?? activeCat.id
+                  : ''
+                const selectedSubId =
+                  activeCat && activeCat.parentId !== null ? activeCat.id : ''
+                const availableSubs = selectedMainId
+                  ? categories.filter((c) => c.parentId === selectedMainId)
+                  : []
+
+                return (
+                  <div className="grid gap-4 border border-slate-200 bg-[#f8fafc] p-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-1 block font-semibold">Main Category</span>
+                      <select
+                        value={selectedMainId}
+                        onChange={(e) =>
+                          setEditingProduct({
+                            ...editingProduct,
+                            categoryId: e.target.value ? Number(e.target.value) : '',
+                          })
+                        }
+                        className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm"
+                      >
+                        <option value="">Uncategorized</option>
+                        {mainCategories.map((main) => (
+                          <option key={main.id} value={main.id}>
+                            {main.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block font-semibold">Subcategory</span>
+                      <select
+                        disabled={!selectedMainId || availableSubs.length === 0}
+                        value={selectedSubId}
+                        onChange={(e) =>
+                          setEditingProduct({
+                            ...editingProduct,
+                            categoryId: e.target.value
+                              ? Number(e.target.value)
+                              : selectedMainId,
+                          })
+                        }
+                        className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100 disabled:text-neutral-400"
+                      >
+                        <option value="">
+                          {!selectedMainId
+                            ? 'Select Main Category first'
+                            : availableSubs.length === 0
+                              ? 'No subcategories'
+                              : 'None (Main Category only)'}
+                        </option>
+                        {availableSubs.map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            {sub.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )
+              })()}
 
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <label className="block">
@@ -4410,7 +4884,13 @@ export function AdminClient({
                     Choose whether shipping for this product is calculated by weight or flat non-weight rules.
                   </p>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div
+                  className={`grid gap-4 sm:items-end ${
+                    editingProduct.shippingType === 'weight_based'
+                      ? 'sm:grid-cols-[1.4fr_1fr_0.9fr]'
+                      : 'sm:grid-cols-[minmax(240px,1fr)_1.2fr]'
+                  }`}
+                >
                   <label className="block">
                     <span className="mb-1 block font-semibold">Shipping Type *</span>
                     <select
@@ -4423,7 +4903,7 @@ export function AdminClient({
                           weight: nextType === 'non_weight_based' ? '' : editingProduct.weight,
                         })
                       }}
-                      className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                      className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm"
                     >
                       <option value="non_weight_based">Non-Weight-Based Shipping</option>
                       <option value="weight_based">Weight-Based Shipping</option>
@@ -4444,7 +4924,7 @@ export function AdminClient({
                           onChange={(e) =>
                             setEditingProduct({ ...editingProduct, weight: e.target.value })
                           }
-                          className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm"
                         />
                       </label>
                       <label className="block">
@@ -4457,7 +4937,7 @@ export function AdminClient({
                               weightUnit: e.target.value as WeightUnit,
                             })
                           }
-                          className="min-h-10 w-full border border-slate-300 bg-white px-3"
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm"
                         >
                           <option value="g">Grams (g)</option>
                           <option value="kg">Kilograms (kg)</option>
@@ -4465,7 +4945,7 @@ export function AdminClient({
                       </label>
                     </>
                   ) : (
-                    <div className="flex items-center border border-slate-200 bg-white px-3 py-2 text-xs text-neutral-600 sm:col-span-2">
+                    <div className="flex min-h-10 items-center border border-slate-200 bg-white px-3 py-2 text-xs leading-snug text-neutral-600">
                       Product weight is not required. Eligible for non-weight fixed shipping (free above{' '}
                       {settings.currencySymbol}
                       {settings.nonWeightFreeShippingThreshold}).
@@ -5006,6 +5486,28 @@ export function AdminClient({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title ?? ''}
+        message={confirmDialog?.message ?? ''}
+        confirmLabel={confirmDialog?.confirmLabel ?? 'Confirm'}
+        tone={confirmDialog?.tone ?? 'danger'}
+        loading={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmDialog(null)
+        }}
+        onConfirm={async () => {
+          if (!confirmDialog || confirmBusy) return
+          setConfirmBusy(true)
+          try {
+            await confirmDialog.onConfirm()
+          } finally {
+            setConfirmBusy(false)
+            setConfirmDialog(null)
+          }
+        }}
+      />
     </div>
   )
 }

@@ -23,10 +23,12 @@ CREATE TABLE IF NOT EXISTS store_settings (
   hero_title VARCHAR(160) NOT NULL DEFAULT 'Care for the drive.',
   hero_subtitle TEXT NOT NULL,
   hero_image_url TEXT NOT NULL,
+  hero_mobile_image_url TEXT NULL,
   offer_eyebrow VARCHAR(120) NOT NULL DEFAULT '03 / Shipping offer',
   offer_title VARCHAR(160) NOT NULL DEFAULT 'Free shipping on orders ₹4,999+',
   offer_subtitle TEXT NOT NULL,
   offer_image_url TEXT NOT NULL,
+  offer_mobile_image_url TEXT NULL,
   logo_url TEXT NOT NULL,
   support_email VARCHAR(190) NOT NULL DEFAULT 'orders@motomaster.in',
   dispatch_hours VARCHAR(160) NOT NULL DEFAULT 'Mon – Sat, 9:30 AM – 6:30 PM IST',
@@ -94,13 +96,16 @@ CREATE TABLE IF NOT EXISTS brands (
 
 CREATE TABLE IF NOT EXISTS categories (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  parent_id INT UNSIGNED NULL,
   name VARCHAR(100) NOT NULL,
   slug VARCHAR(120) NOT NULL,
   description VARCHAR(255) NULL,
   image_url TEXT NULL,
   sort_order INT NOT NULL DEFAULT 0,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
-  UNIQUE KEY uq_categories_slug (slug)
+  UNIQUE KEY uq_categories_slug (slug),
+  KEY idx_categories_parent (parent_id),
+  CONSTRAINT fk_categories_parent FOREIGN KEY (parent_id) REFERENCES categories (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS products (
@@ -110,7 +115,7 @@ CREATE TABLE IF NOT EXISTS products (
   name VARCHAR(180) NOT NULL,
   subtitle VARCHAR(255) NOT NULL,
   brand_id INT UNSIGNED NOT NULL,
-  category_id INT UNSIGNED NOT NULL,
+  category_id INT UNSIGNED NULL,
   price DECIMAL(10,2) NOT NULL,
   compare_at_price DECIMAL(10,2) NULL,
   pack_count TINYINT UNSIGNED NULL,
@@ -140,7 +145,7 @@ CREATE TABLE IF NOT EXISTS products (
   KEY idx_products_category (category_id),
   KEY idx_products_active (is_active),
   CONSTRAINT fk_products_brand FOREIGN KEY (brand_id) REFERENCES brands (id) ON DELETE RESTRICT,
-  CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT
+  CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS wishlists (

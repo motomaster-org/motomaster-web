@@ -137,6 +137,9 @@ async function run() {
     await ensureColumn(conn, dbName, 'store_settings', 'weight_base_charge', 'DECIMAL(10,2) NOT NULL DEFAULT 99.00')
     await ensureColumn(conn, dbName, 'store_settings', 'weight_additional_kg_charge', 'DECIMAL(10,2) NOT NULL DEFAULT 50.00')
     await ensureColumn(conn, dbName, 'store_settings', 'weight_shipping_slabs', 'JSON NULL')
+    await ensureColumn(conn, dbName, 'store_settings', 'hero_mobile_image_url', 'TEXT NULL')
+    await ensureColumn(conn, dbName, 'store_settings', 'offer_mobile_image_url', 'TEXT NULL')
+    await ensureColumn(conn, dbName, 'categories', 'parent_id', 'INT UNSIGNED NULL')
 
     await ensureColumn(conn, dbName, 'products', 'shipping_type', "ENUM('weight_based', 'non_weight_based') NOT NULL DEFAULT 'non_weight_based'")
     await ensureColumn(conn, dbName, 'products', 'weight', 'DECIMAL(10,3) NULL')
@@ -205,15 +208,7 @@ async function run() {
       ON DUPLICATE KEY UPDATE name = VALUES(name)`
     )
 
-    console.log('Seeding categories...')
-    await conn.execute(
-      `INSERT INTO categories (id, name, slug, description, image_url, sort_order, is_active) VALUES
-        (1, 'Polishes', 'polishes', 'Refine the surface and bring out gloss.', '/assets/rupes-uno.webp', 1, 1),
-        (2, 'Compounds', 'compounds', 'Cut and refine paint defects.', '/assets/rupes-coarse.webp', 2, 1),
-        (3, 'Duos', 'duos', 'Two bottles of the same formula.', '/assets/rupes-uno.webp', 3, 1),
-        (4, 'Trios', 'trios', 'Three bottles of the same formula.', '/assets/rupes-coarse.webp', 4, 1)
-      ON DUPLICATE KEY UPDATE name = VALUES(name)`
-    )
+    console.log('Skipping legacy category seeding (categories are managed in Admin)...')
 
     console.log('Seeding products...')
     const products = [

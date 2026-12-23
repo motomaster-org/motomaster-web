@@ -72,10 +72,20 @@ export default async function CategoryPage({
     notFound()
   }
 
+  const subCategoryIds = new Set(
+    categories.filter((c) => c.parentId === category.id).map((c) => c.id)
+  )
+
   const filteredProducts = allProducts.filter((product) => {
     if (slug === 'duos') return product.packCount === 2
     if (slug === 'trios') return product.packCount === 3
-    return product.categorySlug === slug || product.categoryName === category.name
+    if (category.parentId === null) {
+      return (
+        product.categoryId === category.id ||
+        (product.categoryId !== null && subCategoryIds.has(product.categoryId))
+      )
+    }
+    return product.categoryId === category.id
   })
 
   const description =

@@ -19,7 +19,7 @@ const patchSchema = z.object({
   sku: z.string().trim().min(2).max(80).optional(),
   subtitle: z.string().trim().min(2).max(255).optional(),
   brandId: z.number().int().positive().optional(),
-  categoryId: z.number().int().positive().optional(),
+  categoryId: z.number().int().positive().nullable().optional(),
   price: z.number().positive().max(9999999).optional(),
   compareAtPrice: z.number().positive().max(9999999).nullable().optional(),
   packCount: z.number().int().min(1).max(12).nullable().optional(),

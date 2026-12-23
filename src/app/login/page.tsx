@@ -11,10 +11,7 @@ import type { User } from '@/types/store'
 
 type AuthMode = 'login' | 'forgot_email' | 'forgot_reset'
 
-function resolvePostAuthDestination(user: User, redirect: string): string {
-  if (user.role === 'admin') {
-    return redirect === '/account' ? '/admin' : redirect
-  }
+function resolvePostAuthDestination(_user: User, redirect: string): string {
   return redirect.startsWith('/admin') ? '/account' : redirect
 }
 

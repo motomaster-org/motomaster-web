@@ -114,17 +114,19 @@ function CategoryShelf({
   }, [paused])
 
   const shelfCards = useMemo(() => {
-    return categories.map((cat) => {
-      const matching = products.filter((p) => matchesFilterCategory(p, cat.name))
-      const rep = matching[0] || null
-      return {
-        id: cat.id,
-        name: cat.name,
-        slug: cat.slug,
-        imageUrl: cat.imageUrl?.trim() || null,
-        product: rep,
-      }
-    })
+    return categories
+      .filter((cat) => cat.parentId === null)
+      .map((cat) => {
+        const matching = products.filter((p) => matchesFilterCategory(p, cat.name))
+        const rep = matching[0] || null
+        return {
+          id: cat.id,
+          name: cat.name,
+          slug: cat.slug,
+          imageUrl: cat.imageUrl?.trim() || null,
+          product: rep,
+        }
+      })
   }, [categories, products])
 
   return (
@@ -158,7 +160,7 @@ function CategoryShelf({
       </div>
       <div
         ref={track}
-        className="grid auto-cols-[44%] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain snap-x snap-mandatory pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[28%] md:auto-cols-[21%] lg:auto-cols-[calc((100%-48px)/5)]"
+        className="grid auto-cols-[calc((100%-20px)/3)] grid-flow-col gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[28%] sm:gap-3 sm:px-0 md:auto-cols-[21%] lg:auto-cols-[calc((100%-48px)/5)]"
       >
         {shelfCards.map((item) => (
           <Link
@@ -166,7 +168,7 @@ function CategoryShelf({
             href={`/category/${item.slug}`}
             className="group relative flex min-w-0 snap-start flex-col overflow-hidden transition-colors md:border md:border-slate-200 md:hover:border-brand"
           >
-            <div className="relative h-36 w-full overflow-hidden p-2.5 pb-9 sm:h-40 sm:p-3 sm:pb-10">
+            <div className="relative h-32 w-full overflow-hidden p-2 pb-8 sm:h-40 sm:p-3 sm:pb-10">
               {item.imageUrl ? (
                 <Photo
                   src={item.imageUrl}
@@ -311,12 +313,29 @@ export function StorefrontHome({
         aria-labelledby="hero-heading"
         className="relative isolate flex aspect-[4/3] min-h-[260px] w-full items-end overflow-hidden bg-[#110708] text-white sm:mx-auto sm:mt-4 sm:aspect-auto sm:min-h-[440px] sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:items-center lg:mt-6 lg:min-h-[470px] lg:w-[calc(100%-112px)]"
       >
-        <Photo
-          key={activeSettings.heroImageUrl}
-          src={activeSettings.heroImageUrl}
-          alt=""
-          className="absolute inset-0 z-0 h-full w-full object-cover object-[65%_center] sm:object-[55%_center]"
-        />
+        {activeSettings.heroMobileImageUrl ? (
+          <>
+            <Photo
+              key={`mobile-${activeSettings.heroMobileImageUrl}`}
+              src={activeSettings.heroMobileImageUrl}
+              alt=""
+              className="absolute inset-0 z-0 h-full w-full object-cover object-center sm:hidden"
+            />
+            <Photo
+              key={`desktop-${activeSettings.heroImageUrl}`}
+              src={activeSettings.heroImageUrl}
+              alt=""
+              className="absolute inset-0 z-0 hidden h-full w-full object-cover object-[55%_center] sm:block"
+            />
+          </>
+        ) : (
+          <Photo
+            key={activeSettings.heroImageUrl}
+            src={activeSettings.heroImageUrl}
+            alt=""
+            className="absolute inset-0 z-0 h-full w-full object-cover object-[65%_center] sm:object-[55%_center]"
+          />
+        )}
         <div className="pointer-events-none absolute inset-0 z-10 hidden bg-linear-to-r from-black via-black/45 to-transparent sm:block" />
         <div className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]">
           <p className="mb-4 flex animate-fade-up items-center gap-2.5 text-xs font-semibold tracking-[.19em] uppercase">
@@ -568,12 +587,29 @@ export function StorefrontHome({
         aria-labelledby="offers-heading"
         className="relative isolate my-10 flex min-h-[330px] w-full scroll-mt-20 items-end overflow-hidden bg-navy text-white sm:mx-auto sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:items-center lg:my-14 lg:w-[calc(100%-112px)]"
       >
-        <Photo
-          key={activeSettings.offerImageUrl}
-          src={activeSettings.offerImageUrl}
-          alt=""
-          className="absolute inset-0 z-0 h-full w-full object-cover object-[66%_center]"
-        />
+        {activeSettings.offerMobileImageUrl ? (
+          <>
+            <Photo
+              key={`offer-mobile-${activeSettings.offerMobileImageUrl}`}
+              src={activeSettings.offerMobileImageUrl}
+              alt=""
+              className="absolute inset-0 z-0 h-full w-full object-cover object-center sm:hidden"
+            />
+            <Photo
+              key={`offer-desktop-${activeSettings.offerImageUrl}`}
+              src={activeSettings.offerImageUrl}
+              alt=""
+              className="absolute inset-0 z-0 hidden h-full w-full object-cover object-[66%_center] sm:block"
+            />
+          </>
+        ) : (
+          <Photo
+            key={activeSettings.offerImageUrl}
+            src={activeSettings.offerImageUrl}
+            alt=""
+            className="absolute inset-0 z-0 h-full w-full object-cover object-[66%_center]"
+          />
+        )}
         <div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-t from-black via-black/60 to-transparent sm:bg-linear-to-r sm:from-black sm:via-black/60 sm:to-transparent" />
         <div className="relative z-20 px-6 py-8 sm:px-10 lg:px-[52px]">
           <p className="mb-3 text-xs font-semibold tracking-[.17em] text-[#c6dfff] uppercase">
@@ -585,13 +621,12 @@ export function StorefrontHome({
           <p className="mt-3 text-sm leading-relaxed text-neutral-200 sm:text-base">
             {activeSettings.offerSubtitle}
           </p>
-          <button
-            type="button"
-            onClick={() => shop()}
+          <Link
+            href="/shop"
             className={`${LIGHT_BTN} mt-5`}
           >
             Shop all products <Icon name="arrow" size={17} />
-          </button>
+          </Link>
         </div>
       </section>
       </RevealOnScroll>

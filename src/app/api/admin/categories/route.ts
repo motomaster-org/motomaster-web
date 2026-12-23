@@ -6,6 +6,7 @@ import { slugify } from '@/lib/format'
 
 const categorySchema = z.object({
   name: z.string().trim().min(1, 'Category name is required.'),
+  parentId: z.number().int().positive().nullable().optional().default(null),
   description: z.string().trim().nullable().optional(),
   imageUrl: z.string().trim().nullable().optional(),
 })
@@ -33,8 +34,25 @@ export async function POST(req: Request) {
     }
 
     const existing = await getCategories(true)
+    const parentId = parsed.data.parentId ?? null
+
+    if (parentId !== null) {
+      const parentCat = existing.find((c) => c.id === parentId)
+      if (!parentCat) {
+        return NextResponse.json({ error: 'Selected main category not found.' }, { status: 400 })
+      }
+      if (parentCat.parentId !== null) {
+        return NextResponse.json(
+          { error: 'Subcategories must belong to a Main Category.' },
+          { status: 400 }
+        )
+      }
+    }
+
     const duplicateName = existing.find(
-      (c) => c.name.toLowerCase() === parsed.data.name.toLowerCase()
+      (c) =>
+        c.parentId === parentId &&
+        c.name.toLowerCase() === parsed.data.name.toLowerCase()
     )
     if (duplicateName) {
       return NextResponse.json(
@@ -54,10 +72,11 @@ export async function POST(req: Request) {
 
     const maxSort = existing.reduce((max, c) => Math.max(max, c.sortOrder), 0)
     const category = await createCategory({
+      parentId,
       name: parsed.data.name,
       slug: uniqueSlug,
       description: parsed.data.description ?? null,
-      imageUrl: parsed.data.imageUrl?.trim() ? parsed.data.imageUrl.trim() : null,
+      imageUrl: parentId === null && parsed.data.imageUrl?.trim() ? parsed.data.imageUrl.trim() : null,
       isActive: true,
       sortOrder: maxSort + 10,
     })
