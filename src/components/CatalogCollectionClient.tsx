@@ -43,6 +43,10 @@ export function CatalogCollectionClient({
   const [selectedCategory, setSelectedCategory] = useState(initialCategory)
   const [selectedBrand, setSelectedBrand] = useState(initialBrand)
   const [sort, setSort] = useState('featured')
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [])
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
@@ -582,14 +586,14 @@ export function CatalogCollectionClient({
         </div>
       </div>
 
-      {/* Fixed Mobile Bottom Bar (Filters + Sort, positioned above floating mobile bottom navbar) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-21 z-30 px-4 py-2 lg:hidden">
-        <div className="pointer-events-auto grid grid-cols-2 gap-2.5">
+      {/* Fixed Mobile Bottom Bar (Filters + Sort, docked directly above mobile bottom navbar) */}
+      <div className="fixed inset-x-0 bottom-14 z-30 border-t border-blue-200/80 bg-linear-to-r from-white via-[#eff6ff] to-[#dbeafe] px-4 py-2 lg:hidden">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={openMobileFilters}
             aria-expanded={mobileFiltersOpen}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:border-brand"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-3 text-xs font-bold tracking-wider text-ink uppercase shadow-xs transition-colors hover:border-brand"
           >
             <Icon name="filter" size={15} />
             Filters
@@ -601,7 +605,7 @@ export function CatalogCollectionClient({
             type="button"
             onClick={openMobileSort}
             aria-expanded={mobileSortOpen}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-ink transition-colors hover:border-brand"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-ink shadow-xs transition-colors hover:border-brand"
           >
             <Icon name="filter" size={15} />
             <span className="text-neutral-500">Sort:</span>

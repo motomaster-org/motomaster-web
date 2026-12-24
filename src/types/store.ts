@@ -12,6 +12,22 @@ export interface WeightShippingSlab {
   charge: number
 }
 
+export interface SocialLinks {
+  instagram: string
+  facebook: string
+  youtube: string
+  whatsapp: string
+}
+
+export interface HeroBannerSlide {
+  id: string
+  eyebrow: string
+  title: string
+  subtitle: string
+  desktopImageUrl: string
+  mobileImageUrl: string | null
+}
+
 export interface StoreSettings {
   id: number
   storeName: string
@@ -35,6 +51,7 @@ export interface StoreSettings {
   heroSubtitle: string
   heroImageUrl: string
   heroMobileImageUrl: string | null
+  heroBanners: HeroBannerSlide[]
   offerEyebrow: string
   offerTitle: string
   offerSubtitle: string
@@ -46,6 +63,8 @@ export interface StoreSettings {
   footerBadgeText: string
   aboutText: string
   aboutImageUrl: string | null
+  storeAddress: string
+  socialLinks: SocialLinks
 }
 
 export interface Brand {

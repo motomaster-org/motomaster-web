@@ -14,7 +14,8 @@ export function AboutPageClient({
   products: Product[]
   categories: Category[]
 }) {
-  const aboutImage = settings.aboutImageUrl || settings.heroImageUrl
+  const firstHero = settings.heroImageUrl?.split(',')[0]?.trim() || settings.heroImageUrl
+  const aboutImage = settings.aboutImageUrl || firstHero
 
   const highlights = [
     {
@@ -88,7 +89,7 @@ export function AboutPageClient({
       </section>
 
       {/* 3 Core Highlights */}
-      <section className="bg-[#f8fafc] py-12 sm:py-16">
+      <section className="border-t border-slate-100 bg-white py-12 sm:py-16">
         <div className={`${SHELL} grid gap-4 sm:grid-cols-3 sm:gap-6`}>
           {highlights.map((item) => (
             <div

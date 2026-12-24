@@ -12,6 +12,15 @@ const weightSlabSchema = z.object({
   charge: z.number().min(0),
 })
 
+const heroBannerSlideSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  eyebrow: z.string().trim().max(120),
+  title: z.string().trim().min(1, 'Hero banner title is required.').max(160),
+  subtitle: z.string().trim().max(400),
+  desktopImageUrl: z.string().trim().min(1, 'Desktop banner image is required.'),
+  mobileImageUrl: z.string().trim().nullable(),
+})
+
 const settingsSchema = z.object({
   storeName: z.string().trim().min(2).optional(),
   tagline: z.string().trim().min(2).optional(),
@@ -34,6 +43,7 @@ const settingsSchema = z.object({
   heroSubtitle: z.string().trim().optional(),
   heroImageUrl: z.string().trim().min(1).optional(),
   heroMobileImageUrl: z.string().trim().nullable().optional(),
+  heroBanners: z.array(heroBannerSlideSchema).min(1).max(15).optional(),
   offerEyebrow: z.string().trim().optional(),
   offerTitle: z.string().trim().min(1).optional(),
   offerSubtitle: z.string().trim().optional(),
@@ -45,6 +55,15 @@ const settingsSchema = z.object({
   footerBadgeText: z.string().trim().optional(),
   aboutText: z.string().trim().optional(),
   aboutImageUrl: z.string().trim().nullable().optional(),
+  storeAddress: z.string().trim().max(400).optional(),
+  socialLinks: z
+    .object({
+      instagram: z.string().trim().max(300),
+      facebook: z.string().trim().max(300),
+      youtube: z.string().trim().max(300),
+      whatsapp: z.string().trim().max(300),
+    })
+    .optional(),
 })
 
 export async function GET() {
