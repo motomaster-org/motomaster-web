@@ -8,6 +8,7 @@ import { createPasswordResetCode, getUserByEmail } from '@/lib/db/user-repo'
 
 const forgotSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.'),
+  adminOnly: z.boolean().optional(),
 })
 
 export async function POST(req: Request) {
@@ -25,10 +26,18 @@ export async function POST(req: Request) {
     if (!user) {
       return NextResponse.json(
         {
-          error:
-            'No registered account found for that email address. If you ordered as a guest, you can track your order without signing in.',
+          error: parsed.data.adminOnly
+            ? 'No registered admin account found for that email address.'
+            : 'No registered account found for that email address. If you ordered as a guest, you can track your order without signing in.',
         },
         { status: 404 }
+      )
+    }
+
+    if (parsed.data.adminOnly && user.role !== 'admin') {
+      return NextResponse.json(
+        { error: 'This email address is not registered as an administrator.' },
+        { status: 403 }
       )
     }
 
@@ -49,7 +58,7 @@ export async function POST(req: Request) {
         {
           error:
             emailResult.error ||
-            'Brevo could not send the reset email right now. Please verify Brevo configuration.',
+            'Could not send the reset email right now. Please try again later.',
         },
         { status: 502 }
       )

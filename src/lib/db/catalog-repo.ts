@@ -3,6 +3,7 @@ import type {
   Brand,
   Category,
   CurrencyCode,
+  HeroBannerSlide,
   Product,
   ProductSizeVariant,
   ShippingType,
@@ -113,11 +114,69 @@ async function ensureHybridShippingColumns(): Promise<void> {
     if (!sColNames.has('offer_mobile_image_url')) {
       await dbExecute('ALTER TABLE store_settings ADD COLUMN offer_mobile_image_url TEXT NULL')
     }
+    if (!sColNames.has('hero_banners')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN hero_banners JSON NULL')
+    }
 
     ensuredHybridShippingCols = true
   } catch (err) {
     console.warn('[ensureHybridShippingColumns warning]', err)
   }
+}
+
+function parseHeroBanners(row: RowDataPacket): HeroBannerSlide[] {
+  const raw = row.hero_banners
+  let parsedList: unknown = null
+  if (Array.isArray(raw)) {
+    parsedList = raw
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      parsedList = JSON.parse(raw)
+    } catch {
+      parsedList = null
+    }
+  }
+  if (Array.isArray(parsedList) && parsedList.length > 0) {
+    const valid = parsedList
+      .map((item, idx): HeroBannerSlide | null => {
+        if (!item || typeof item !== 'object') return null
+        const obj = item as Record<string, unknown>
+        const desktopImageUrl = String(obj.desktopImageUrl || '').trim()
+        const title = String(obj.title || '').trim()
+        if (!desktopImageUrl && !title) return null
+        return {
+          id: String(obj.id || `hero-${idx + 1}`),
+          eyebrow: String(obj.eyebrow || ''),
+          title: title || String(row.hero_title || 'Hero Banner'),
+          subtitle: String(obj.subtitle || ''),
+          desktopImageUrl: desktopImageUrl || String(row.hero_image_url || ''),
+          mobileImageUrl: obj.mobileImageUrl ? String(obj.mobileImageUrl).trim() || null : null,
+        }
+      })
+      .filter((x): x is HeroBannerSlide => x !== null)
+    if (valid.length > 0) return valid
+  }
+
+  const desktopUrls = String(row.hero_image_url || '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean)
+  const mobileUrls = row.hero_mobile_image_url
+    ? String(row.hero_mobile_image_url)
+        .split(',')
+        .map((u) => u.trim())
+        .filter(Boolean)
+    : []
+  const count = Math.max(1, desktopUrls.length, mobileUrls.length)
+  const fallbackDesktop = desktopUrls[0] || String(row.hero_image_url || '')
+  return Array.from({ length: count }, (_, idx) => ({
+    id: `hero-${idx + 1}`,
+    eyebrow: String(row.hero_eyebrow || ''),
+    title: String(row.hero_title || ''),
+    subtitle: String(row.hero_subtitle || ''),
+    desktopImageUrl: desktopUrls[idx] || fallbackDesktop,
+    mobileImageUrl: mobileUrls[idx] || null,
+  }))
 }
 
 function parseWeightSlabs(raw: unknown): WeightShippingSlab[] {
@@ -276,6 +335,7 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     heroSubtitle: String(row.hero_subtitle),
     heroImageUrl: String(row.hero_image_url),
     heroMobileImageUrl: row.hero_mobile_image_url ? String(row.hero_mobile_image_url) : null,
+    heroBanners: parseHeroBanners(row),
     offerEyebrow: String(row.offer_eyebrow),
     offerTitle: String(row.offer_title),
     offerSubtitle: String(row.offer_subtitle),
@@ -293,9 +353,32 @@ export async function getStoreSettings(): Promise<StoreSettings> {
 export async function updateStoreSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
   await ensureHybridShippingColumns()
   const current = await getStoreSettings()
+  const nextHeroBanners =
+    patch.heroBanners && patch.heroBanners.length > 0
+      ? patch.heroBanners
+      : current.heroBanners
+  const firstHero = nextHeroBanners[0]
   const next: StoreSettings = {
     ...current,
     ...patch,
+    heroBanners: nextHeroBanners,
+    heroEyebrow:
+      patch.heroBanners && firstHero ? firstHero.eyebrow : (patch.heroEyebrow ?? current.heroEyebrow),
+    heroTitle:
+      patch.heroBanners && firstHero ? firstHero.title : (patch.heroTitle ?? current.heroTitle),
+    heroSubtitle:
+      patch.heroBanners && firstHero ? firstHero.subtitle : (patch.heroSubtitle ?? current.heroSubtitle),
+    heroImageUrl:
+      patch.heroBanners && nextHeroBanners.length > 0
+        ? nextHeroBanners.map((b) => b.desktopImageUrl.trim()).filter(Boolean).join(', ')
+        : (patch.heroImageUrl ?? current.heroImageUrl),
+    heroMobileImageUrl:
+      patch.heroBanners && nextHeroBanners.length > 0
+        ? nextHeroBanners
+            .map((b) => b.mobileImageUrl?.trim() || '')
+            .filter(Boolean)
+            .join(', ') || null
+        : (patch.heroMobileImageUrl !== undefined ? patch.heroMobileImageUrl : current.heroMobileImageUrl),
     weightShippingSlabs:
       patch.weightShippingSlabs !== undefined
         ? normalizeWeightSlabs(patch.weightShippingSlabs)
@@ -310,7 +393,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       weight_base_grams = ?, weight_base_charge = ?, weight_additional_kg_charge = ?,
       weight_shipping_slabs = ?,
       announcement_text = ?,
-      header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?,
+      header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?, hero_banners = ?,
       offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?,
       logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?
      WHERE id = 1`,
@@ -336,6 +419,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.heroSubtitle,
       next.heroImageUrl,
       next.heroMobileImageUrl?.trim() || null,
+      JSON.stringify(next.heroBanners),
       next.offerEyebrow,
       next.offerTitle,
       next.offerSubtitle,

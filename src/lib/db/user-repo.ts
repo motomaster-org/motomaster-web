@@ -54,6 +54,18 @@ export async function getUserByEmail(email: string): Promise<UserWithPassword | 
   return rows[0] ? mapUserRow(rows[0]) : null
 }
 
+export async function getUserByEmailOrName(identifier: string): Promise<UserWithPassword | null> {
+  const normalized = identifier.trim().toLowerCase()
+  if (!normalized) return null
+  const byEmail = await getUserByEmail(normalized)
+  if (byEmail) return byEmail
+  const rows = await dbQuery<RowDataPacket[]>(
+    'SELECT * FROM users WHERE LOWER(name) = ? LIMIT 1',
+    [normalized]
+  )
+  return rows[0] ? mapUserRow(rows[0]) : null
+}
+
 export async function getUserById(id: number): Promise<User | null> {
   const rows = await dbQuery<RowDataPacket[]>('SELECT * FROM users WHERE id = ? LIMIT 1', [id])
   return rows[0] ? stripPassword(mapUserRow(rows[0])) : null

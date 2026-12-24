@@ -14,7 +14,8 @@ export function AboutPageClient({
   products: Product[]
   categories: Category[]
 }) {
-  const aboutImage = settings.aboutImageUrl || settings.heroImageUrl
+  const firstHero = settings.heroImageUrl?.split(',')[0]?.trim() || settings.heroImageUrl
+  const aboutImage = settings.aboutImageUrl || firstHero
 
   const highlights = [
     {

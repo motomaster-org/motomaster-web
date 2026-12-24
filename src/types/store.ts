@@ -12,6 +12,15 @@ export interface WeightShippingSlab {
   charge: number
 }
 
+export interface HeroBannerSlide {
+  id: string
+  eyebrow: string
+  title: string
+  subtitle: string
+  desktopImageUrl: string
+  mobileImageUrl: string | null
+}
+
 export interface StoreSettings {
   id: number
   storeName: string
@@ -35,6 +44,7 @@ export interface StoreSettings {
   heroSubtitle: string
   heroImageUrl: string
   heroMobileImageUrl: string | null
+  heroBanners: HeroBannerSlide[]
   offerEyebrow: string
   offerTitle: string
   offerSubtitle: string

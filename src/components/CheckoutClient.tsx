@@ -229,7 +229,7 @@ export function CheckoutClient({
       if (data.mode === 'razorpay' && data.keyId) {
         const loaded = await loadRazorpayScript()
         if (!loaded || !window.Razorpay) {
-          throw new Error('Could not load Razorpay checkout SDK. Check your connection.')
+          throw new Error('Could not load payment checkout. Check your connection.')
         }
         const createdOrder = data.order
         const rp = new window.Razorpay({
@@ -672,8 +672,8 @@ export function CheckoutClient({
                 >
                   <Icon name="shield" size={18} />
                   {submitting
-                    ? 'Preparing Razorpay Checkout...'
-                    : `Pay ${money(total)} with Razorpay`}
+                    ? 'Preparing Checkout...'
+                    : `Pay Now (${money(total)})`}
                 </button>
               </form>
             </div>
@@ -766,7 +766,7 @@ export function CheckoutClient({
                 <div className="mt-5 flex items-start gap-2.5 border border-slate-200 bg-white p-3 text-xs text-neutral-600">
                   <Icon name="shield" size={16} />
                   <span>
-                    Payments processed securely via Razorpay (UPI, Cards, Netbanking, Wallets).
+                    Payments processed securely (UPI, Cards, Netbanking, Wallets).
                     Order updates sent via email.
                   </span>
                 </div>
@@ -792,8 +792,8 @@ export function CheckoutClient({
             >
               <Icon name="shield" size={16} />
               {submitting
-                ? 'Preparing Razorpay Checkout...'
-                : `Pay ${money(total)} with Razorpay`}
+                ? 'Preparing Checkout...'
+                : `Pay Now (${money(total)})`}
             </button>
           </div>
         </div>
@@ -804,17 +804,16 @@ export function CheckoutClient({
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
           <div className="w-full max-w-md border border-neutral-300 bg-white p-6 shadow-2xl">
             <p className="text-xs font-bold tracking-widest text-brand uppercase">
-              Razorpay Sandbox Preview
+              Payment Sandbox Preview
             </p>
             <h2 className="mt-1 font-display text-2xl font-bold">
               Confirm Demo Payment
             </h2>
             <p className="mt-2 text-sm text-neutral-700">
               Order <strong>{demoOrderPrompt.orderNumber}</strong> has been created for{' '}
-              <strong>{money(demoOrderPrompt.totalAmount)}</strong>. Since{' '}
-              <code>RAZORPAY_KEY_ID</code> is not yet set in <code>.env</code>, you can simulate
-              a successful Razorpay payment below to test stock deduction, email logging,
-              and order tracking.
+              <strong>{money(demoOrderPrompt.totalAmount)}</strong>. Payment gateway keys are
+              not configured yet, so you can simulate a successful payment below to test stock
+              deduction, email logging, and order tracking.
             </p>
             <div className="mt-5 flex gap-3">
               <button

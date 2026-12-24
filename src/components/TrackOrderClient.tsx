@@ -213,7 +213,7 @@ export function TrackOrderClient({
                   </div>
                   {order.razorpayPaymentId && (
                     <div className="flex justify-between gap-2">
-                      <dt className="text-neutral-600">Razorpay ID</dt>
+                      <dt className="text-neutral-600">Payment ID</dt>
                       <dd className="truncate font-mono text-xs">{order.razorpayPaymentId}</dd>
                     </div>
                   )}

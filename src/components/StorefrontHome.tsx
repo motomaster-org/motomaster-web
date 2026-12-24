@@ -266,34 +266,57 @@ export function StorefrontHome({
 
   const featuredProduct = heroFeaturedProducts[featuredIndex] || products[0]
 
-  const mobileHeroBanners = useMemo(() => {
-    const raw = activeSettings.heroMobileImageUrl?.trim()
-    if (!raw) return [activeSettings.heroImageUrl]
-    const list = raw
+  const heroSlides = useMemo(() => {
+    if (activeSettings.heroBanners && activeSettings.heroBanners.length > 0) {
+      return activeSettings.heroBanners
+    }
+    const desktopUrls = (activeSettings.heroImageUrl || '')
       .split(',')
-      .map((url) => url.trim())
+      .map((u) => u.trim())
       .filter(Boolean)
-    return list.length > 0 ? list : [activeSettings.heroImageUrl]
-  }, [activeSettings.heroMobileImageUrl, activeSettings.heroImageUrl])
+    const mobileUrls = (activeSettings.heroMobileImageUrl || '')
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean)
+    const count = Math.max(1, desktopUrls.length, mobileUrls.length)
+    const fallbackDesktop = desktopUrls[0] || activeSettings.heroImageUrl
+    return Array.from({ length: count }, (_, idx) => ({
+      id: `hero-${idx + 1}`,
+      eyebrow: activeSettings.heroEyebrow,
+      title: activeSettings.heroTitle,
+      subtitle: activeSettings.heroSubtitle,
+      desktopImageUrl: desktopUrls[idx] || fallbackDesktop,
+      mobileImageUrl: mobileUrls[idx] || null,
+    }))
+  }, [
+    activeSettings.heroBanners,
+    activeSettings.heroEyebrow,
+    activeSettings.heroTitle,
+    activeSettings.heroSubtitle,
+    activeSettings.heroImageUrl,
+    activeSettings.heroMobileImageUrl,
+  ])
 
   const [heroSlideIndex, setHeroSlideIndex] = useState(0)
 
   useEffect(() => {
-    if (heroSlideIndex >= mobileHeroBanners.length) {
+    if (heroSlideIndex >= heroSlides.length) {
       setHeroSlideIndex(0)
     }
-  }, [heroSlideIndex, mobileHeroBanners.length])
+  }, [heroSlideIndex, heroSlides.length])
 
   useEffect(() => {
-    if (mobileHeroBanners.length <= 1) return
+    if (heroSlides.length <= 1) return
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (reducedMotion.matches) return
     const timer = window.setInterval(() => {
       if (document.hidden) return
-      setHeroSlideIndex((idx) => (idx + 1) % mobileHeroBanners.length)
-    }, 4000)
+      setHeroSlideIndex((idx) => (idx + 1) % heroSlides.length)
+    }, 4500)
     return () => window.clearInterval(timer)
-  }, [mobileHeroBanners.length])
+  }, [heroSlides.length])
+
+  const activeHeroSlide = heroSlides[heroSlideIndex] || heroSlides[0]
 
   const arrivals = useMemo(() => {
     const flagged = products.filter((p) => p.isNewArrival)
@@ -346,30 +369,37 @@ export function StorefrontHome({
           className="absolute inset-0 z-0 flex h-full w-full transition-transform duration-500 ease-out sm:hidden"
           style={{ transform: `translateX(-${heroSlideIndex * 100}%)` }}
         >
-          {mobileHeroBanners.map((src, idx) => (
+          {heroSlides.map((slide, idx) => (
             <Photo
-              key={`mobile-hero-${idx}-${src}`}
-              src={src}
-              alt=""
+              key={`mobile-hero-${slide.id}-${idx}`}
+              src={slide.mobileImageUrl || slide.desktopImageUrl}
+              alt={slide.title || ''}
               className="h-full w-full shrink-0 object-cover object-center"
             />
           ))}
         </div>
-        <Photo
-          key={`desktop-${activeSettings.heroImageUrl}`}
-          src={activeSettings.heroImageUrl}
-          alt=""
-          className="absolute inset-0 z-0 hidden h-full w-full object-cover object-[55%_center] sm:block"
-        />
-        {mobileHeroBanners.length > 1 && (
+        <div
+          className="absolute inset-0 z-0 hidden h-full w-full transition-transform duration-500 ease-out sm:flex"
+          style={{ transform: `translateX(-${heroSlideIndex * 100}%)` }}
+        >
+          {heroSlides.map((slide, idx) => (
+            <Photo
+              key={`desktop-hero-${slide.id}-${idx}`}
+              src={slide.desktopImageUrl}
+              alt={slide.title || ''}
+              className="h-full w-full shrink-0 object-cover object-[55%_center]"
+            />
+          ))}
+        </div>
+        {heroSlides.length > 1 && (
           <div
             role="tablist"
             aria-label="Hero banner slides"
-            className="absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-xs sm:hidden"
+            className="absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-xs sm:bottom-4"
           >
-            {mobileHeroBanners.map((_, idx) => (
+            {heroSlides.map((slide, idx) => (
               <button
-                key={`hero-slide-dot-${idx}`}
+                key={`hero-slide-dot-${slide.id}-${idx}`}
                 type="button"
                 role="tab"
                 aria-selected={heroSlideIndex === idx}
@@ -383,24 +413,27 @@ export function StorefrontHome({
           </div>
         )}
         <div className="pointer-events-none absolute inset-0 z-10 hidden bg-linear-to-r from-black via-black/45 to-transparent sm:block" />
-        <div className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]">
+        <div
+          key={`hero-copy-${activeHeroSlide.id}`}
+          className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]"
+        >
           <p className="mb-4 flex animate-fade-up items-center gap-2.5 text-xs font-semibold tracking-[.19em] uppercase">
-            {activeSettings.heroEyebrow}
+            {activeHeroSlide.eyebrow}
           </p>
           <h1
             id="hero-heading"
             style={{ animationDelay: '70ms' }}
             className="animate-fade-up font-display text-[clamp(2.9rem,6.2vw,6.25rem)] leading-[.93] font-bold tracking-[-.05em]"
           >
-            {activeSettings.heroTitle.split(' ').slice(0, 2).join(' ')}
+            {activeHeroSlide.title.split(' ').slice(0, 2).join(' ')}
             <br />
-            {activeSettings.heroTitle.split(' ').slice(2).join(' ') || ''}
+            {activeHeroSlide.title.split(' ').slice(2).join(' ') || ''}
           </h1>
           <p
             style={{ animationDelay: '140ms' }}
             className="mt-5 max-w-[33ch] animate-fade-up text-sm leading-relaxed text-neutral-200 sm:text-base"
           >
-            {activeSettings.heroSubtitle}
+            {activeHeroSlide.subtitle}
           </p>
           <button
             type="button"

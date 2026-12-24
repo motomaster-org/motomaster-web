@@ -1435,7 +1435,7 @@ export function SiteShell({
                       Proceed to checkout <Icon name="arrow" size={17} />
                     </Link>
                     <p className="text-center text-xs text-neutral-600">
-                      Guest checkout &amp; account checkout supported via Razorpay.
+                      Guest checkout &amp; account checkout supported.
                     </p>
                   </div>
                 </>
@@ -1649,7 +1649,7 @@ export function SiteShell({
               </p>
               <p>
                 We collect only the contact, shipping, and order details required to process your
-                purchase, verify Razorpay payments, and send dispatch notifications via email.
+                purchase, verify payments, and send dispatch notifications via email.
               </p>
               <p>
                 <strong>Guest Checkout:</strong> You can complete orders without creating an
@@ -1658,7 +1658,7 @@ export function SiteShell({
               </p>
               <p>
                 <strong>Payments &amp; Security:</strong> All card, UPI, and netbanking payments
-                are processed directly by Razorpay over encrypted connections. We never store raw
+                are processed directly by our payment gateway over encrypted connections. We never store raw
                 card or UPI credentials on our servers.
               </p>
               <p>
@@ -1686,8 +1686,8 @@ export function SiteShell({
                 shipping charges are calculated automatically at checkout.
               </p>
               <p>
-                <strong>Orders &amp; Cancellations:</strong> Orders are confirmed once Razorpay
-                payment verification succeeds. If you need to modify or cancel an unshipped order,
+                <strong>Orders &amp; Cancellations:</strong> Orders are confirmed once payment
+                verification succeeds. If you need to modify or cancel an unshipped order,
                 contact support immediately with your order number.
               </p>
               <p>
