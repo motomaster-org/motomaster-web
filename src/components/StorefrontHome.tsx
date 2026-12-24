@@ -134,9 +134,9 @@ function CategoryShelf({
       aria-labelledby="categories-heading"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="w-full sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-[1512px] lg:w-[calc(100%-112px)]"
+      className="w-full sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-7xl lg:w-[calc(100%-112px)]"
     >
-      <div className="px-4 sm:px-0">
+      <div className="px-5 sm:px-0">
         <ShelfHeading id="categories-heading" index="Find your finish" title="Shop by Category">
           <div className="flex shrink-0 items-center gap-1.5">
             <button
@@ -160,15 +160,15 @@ function CategoryShelf({
       </div>
       <div
         ref={track}
-        className="grid auto-cols-[calc((100%-20px)/3)] grid-flow-col gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[28%] sm:gap-3 sm:px-0 md:auto-cols-[21%] lg:auto-cols-[calc((100%-48px)/5)]"
+        className="grid auto-cols-[43%] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain px-5 pt-2 pb-3 scroll-px-5 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[28%] sm:px-0 sm:scroll-px-0 md:auto-cols-[21%] lg:auto-cols-[calc((100%-48px)/5)]"
       >
         {shelfCards.map((item) => (
           <Link
             key={item.id}
             href={`/category/${item.slug}`}
-            className="group flex min-w-0 snap-start flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-[#f8fafc] shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:bg-white hover:shadow-[0_14px_30px_rgba(16,27,42,0.08)]"
+            className="group flex min-w-0 snap-start flex-col items-center gap-2.5"
           >
-            <div className="flex h-24 w-full items-center justify-center overflow-hidden p-2.5 sm:h-32 sm:p-4">
+            <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#27007c] p-2 shadow-xs transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_30px_rgba(16,27,42,0.12)] sm:p-3">
               {item.imageUrl ? (
                 <Photo
                   src={item.imageUrl}
@@ -182,11 +182,9 @@ function CategoryShelf({
                 />
               ) : null}
             </div>
-            <div className="mt-auto w-full border-t border-slate-200/60 bg-white px-2 py-2 text-center sm:px-3 sm:py-3">
-              <h3 className="truncate font-display text-xs font-medium tracking-tight text-ink transition-colors group-hover:text-brand sm:text-sm">
-                {item.name}
-              </h3>
-            </div>
+            <h3 className="line-clamp-2 w-full px-1 text-center font-display text-[13px] leading-snug font-semibold tracking-tight text-ink uppercase transition-colors group-hover:text-brand sm:text-sm">
+              {item.name}
+            </h3>
           </Link>
         ))}
       </div>
@@ -266,34 +264,63 @@ export function StorefrontHome({
 
   const featuredProduct = heroFeaturedProducts[featuredIndex] || products[0]
 
-  const mobileHeroBanners = useMemo(() => {
-    const raw = activeSettings.heroMobileImageUrl?.trim()
-    if (!raw) return [activeSettings.heroImageUrl]
-    const list = raw
+  const heroSlides = useMemo(() => {
+    if (activeSettings.heroBanners && activeSettings.heroBanners.length > 0) {
+      return activeSettings.heroBanners
+    }
+    const desktopUrls = (activeSettings.heroImageUrl || '')
       .split(',')
-      .map((url) => url.trim())
+      .map((u) => u.trim())
       .filter(Boolean)
-    return list.length > 0 ? list : [activeSettings.heroImageUrl]
-  }, [activeSettings.heroMobileImageUrl, activeSettings.heroImageUrl])
+    const mobileUrls = (activeSettings.heroMobileImageUrl || '')
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean)
+    const count = Math.max(1, desktopUrls.length, mobileUrls.length)
+    const fallbackDesktop = desktopUrls[0] || activeSettings.heroImageUrl
+    return Array.from({ length: count }, (_, idx) => ({
+      id: `hero-${idx + 1}`,
+      eyebrow: activeSettings.heroEyebrow,
+      title: activeSettings.heroTitle,
+      subtitle: activeSettings.heroSubtitle,
+      desktopImageUrl: desktopUrls[idx] || fallbackDesktop,
+      mobileImageUrl: mobileUrls[idx] || null,
+    }))
+  }, [
+    activeSettings.heroBanners,
+    activeSettings.heroEyebrow,
+    activeSettings.heroTitle,
+    activeSettings.heroSubtitle,
+    activeSettings.heroImageUrl,
+    activeSettings.heroMobileImageUrl,
+  ])
 
   const [heroSlideIndex, setHeroSlideIndex] = useState(0)
 
   useEffect(() => {
-    if (heroSlideIndex >= mobileHeroBanners.length) {
+    if (heroSlideIndex >= heroSlides.length) {
       setHeroSlideIndex(0)
     }
-  }, [heroSlideIndex, mobileHeroBanners.length])
+  }, [heroSlideIndex, heroSlides.length])
 
   useEffect(() => {
-    if (mobileHeroBanners.length <= 1) return
+    if (heroSlides.length <= 1) return
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (reducedMotion.matches) return
     const timer = window.setInterval(() => {
       if (document.hidden) return
-      setHeroSlideIndex((idx) => (idx + 1) % mobileHeroBanners.length)
-    }, 4000)
+      setHeroSlideIndex((idx) => (idx + 1) % heroSlides.length)
+    }, 4500)
     return () => window.clearInterval(timer)
-  }, [mobileHeroBanners.length])
+  }, [heroSlides.length])
+
+  const activeHeroSlide = heroSlides[heroSlideIndex] || heroSlides[0]
+  const heroTouchStartX = useRef<number | null>(null)
+
+  function stepHeroSlide(direction: -1 | 1) {
+    if (heroSlides.length <= 1) return
+    setHeroSlideIndex((idx) => (idx + direction + heroSlides.length) % heroSlides.length)
+  }
 
   const arrivals = useMemo(() => {
     const flagged = products.filter((p) => p.isNewArrival)
@@ -340,73 +367,120 @@ export function StorefrontHome({
       {/* Hero */}
       <section
         aria-labelledby="hero-heading"
-        className="relative isolate mx-auto mt-2 flex aspect-[4/3] min-h-[260px] w-[calc(100%-16px)] items-end overflow-hidden rounded-lg bg-[#110708] text-white sm:mt-4 sm:aspect-auto sm:min-h-[440px] sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:items-center lg:mt-6 lg:min-h-[470px] lg:w-[calc(100%-112px)] lg:rounded-3xl"
+        onTouchStart={(e) => {
+          heroTouchStartX.current = e.touches[0]?.clientX ?? null
+        }}
+        onTouchEnd={(e) => {
+          if (heroTouchStartX.current === null || heroSlides.length <= 1) return
+          const endX = e.changedTouches[0]?.clientX ?? heroTouchStartX.current
+          const deltaX = endX - heroTouchStartX.current
+          heroTouchStartX.current = null
+          if (Math.abs(deltaX) > 40) {
+            stepHeroSlide(deltaX < 0 ? 1 : -1)
+          }
+        }}
+        className={`${SHELL} relative isolate mt-2 flex aspect-[4/3] min-h-[260px] touch-pan-y items-end overflow-hidden rounded-lg bg-[#110708] text-white sm:mt-4 sm:aspect-auto sm:min-h-[440px] sm:items-center lg:mt-6 lg:min-h-[470px] lg:rounded-3xl`}
       >
         <div
           className="absolute inset-0 z-0 flex h-full w-full transition-transform duration-500 ease-out sm:hidden"
           style={{ transform: `translateX(-${heroSlideIndex * 100}%)` }}
         >
-          {mobileHeroBanners.map((src, idx) => (
+          {heroSlides.map((slide, idx) => (
             <Photo
-              key={`mobile-hero-${idx}-${src}`}
-              src={src}
-              alt=""
+              key={`mobile-hero-${slide.id}-${idx}`}
+              src={slide.mobileImageUrl || slide.desktopImageUrl}
+              alt={slide.title || ''}
               className="h-full w-full shrink-0 object-cover object-center"
             />
           ))}
         </div>
-        <Photo
-          key={`desktop-${activeSettings.heroImageUrl}`}
-          src={activeSettings.heroImageUrl}
-          alt=""
-          className="absolute inset-0 z-0 hidden h-full w-full object-cover object-[55%_center] sm:block"
-        />
-        {mobileHeroBanners.length > 1 && (
-          <div
-            role="tablist"
-            aria-label="Hero banner slides"
-            className="absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1.5 backdrop-blur-xs sm:hidden"
-          >
-            {mobileHeroBanners.map((_, idx) => (
-              <button
-                key={`hero-slide-dot-${idx}`}
-                type="button"
-                role="tab"
-                aria-selected={heroSlideIndex === idx}
-                aria-label={`Show hero banner ${idx + 1}`}
-                onClick={() => setHeroSlideIndex(idx)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  heroSlideIndex === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
-                }`}
-              />
-            ))}
-          </div>
+        <div
+          className="absolute inset-0 z-0 hidden h-full w-full transition-transform duration-500 ease-out sm:flex"
+          style={{ transform: `translateX(-${heroSlideIndex * 100}%)` }}
+        >
+          {heroSlides.map((slide, idx) => (
+            <Photo
+              key={`desktop-hero-${slide.id}-${idx}`}
+              src={slide.desktopImageUrl}
+              alt={slide.title || ''}
+              className="h-full w-full shrink-0 object-cover object-[55%_center]"
+            />
+          ))}
+        </div>
+        {heroSlides.length > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Previous hero banner"
+              onClick={() => stepHeroSlide(-1)}
+              className="absolute top-1/2 left-4 z-30 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-white transition-all hover:bg-black/55 hover:backdrop-blur-xs sm:inline-flex"
+            >
+              <span className="inline-flex rotate-90">
+                <Icon name="chevron" size={22} />
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-label="Next hero banner"
+              onClick={() => stepHeroSlide(1)}
+              className="absolute top-1/2 right-4 z-30 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-white transition-all hover:bg-black/55 hover:backdrop-blur-xs sm:inline-flex"
+            >
+              <span className="inline-flex -rotate-90">
+                <Icon name="chevron" size={22} />
+              </span>
+            </button>
+            <div
+              role="tablist"
+              aria-label="Hero banner slides"
+              className="absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 sm:bottom-4"
+            >
+              {heroSlides.map((slide, idx) => (
+                <button
+                  key={`hero-slide-dot-${slide.id}-${idx}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={heroSlideIndex === idx}
+                  aria-label={`Show hero banner ${idx + 1}`}
+                  onClick={() => setHeroSlideIndex(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    heroSlideIndex === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
         )}
-        <div className="pointer-events-none absolute inset-0 z-10 hidden bg-linear-to-r from-black via-black/45 to-transparent sm:block" />
-        <div className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]">
-          <p className="mb-4 flex animate-fade-up items-center gap-2.5 text-xs font-semibold tracking-[.19em] uppercase">
-            {activeSettings.heroEyebrow}
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-[55%] bg-linear-to-r from-black/75 via-black/35 to-transparent sm:block" />
+        <div
+          key={`hero-copy-${activeHeroSlide.id}-${heroSlideIndex}`}
+          className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]"
+        >
+          <p
+            style={{ animationDelay: '0ms' }}
+            className="hero-slide-in-left mb-3 flex items-center gap-2.5 text-[11px] font-semibold tracking-[.19em] uppercase"
+          >
+            {activeHeroSlide.eyebrow}
           </p>
           <h1
             id="hero-heading"
-            style={{ animationDelay: '70ms' }}
-            className="animate-fade-up font-display text-[clamp(2.9rem,6.2vw,6.25rem)] leading-[.93] font-bold tracking-[-.05em]"
+            style={{ animationDelay: '140ms' }}
+            className="hero-slide-in-left font-display text-[clamp(2rem,3.8vw,3.5rem)] leading-[1.02] font-bold tracking-[-0.03em]"
           >
-            {activeSettings.heroTitle.split(' ').slice(0, 2).join(' ')}
+            {activeHeroSlide.title.split(' ').slice(0, 2).join(' ')}
             <br />
-            {activeSettings.heroTitle.split(' ').slice(2).join(' ') || ''}
+            {activeHeroSlide.title.split(' ').slice(2).join(' ') || ''}
           </h1>
           <p
-            style={{ animationDelay: '140ms' }}
-            className="mt-5 max-w-[33ch] animate-fade-up text-sm leading-relaxed text-neutral-200 sm:text-base"
+            style={{ animationDelay: '280ms' }}
+            className="hero-slide-in-left mt-3.5 max-w-[34ch] text-sm leading-relaxed text-neutral-200"
           >
-            {activeSettings.heroSubtitle}
+            {activeHeroSlide.subtitle}
           </p>
           <button
             type="button"
-            style={{ animationDelay: '200ms' }}
+            style={{ animationDelay: '420ms' }}
             onClick={() => shop()}
-            className={`${LIGHT_BTN} mt-6 animate-fade-up`}
+            className={`${LIGHT_BTN} hero-slide-in-left mt-5`}
           >
             Shop the collection <Icon name="arrow" size={17} />
           </button>
@@ -419,7 +493,7 @@ export function StorefrontHome({
             onFocus={() => setFeaturedPaused(true)}
             onBlur={() => setFeaturedPaused(false)}
             style={{ animationDelay: '240ms' }}
-            className="animate-fade-up absolute right-5 bottom-5 z-30 hidden w-[320px] overflow-hidden rounded-xl bg-white shadow-[0_8px_24px_rgba(16,27,42,0.22)] lg:block"
+            className="animate-fade-up absolute right-5 bottom-5 z-30 hidden w-[320px] overflow-hidden rounded-xl bg-[#ffe83d] shadow-[0_8px_24px_rgba(16,27,42,0.22)] lg:block"
           >
             <div
               className="flex transition-transform duration-500 ease-out"
@@ -430,7 +504,7 @@ export function StorefrontHome({
                   key={item.id}
                   type="button"
                   onClick={() => setPanel(item)}
-                  className="flex min-h-[72px] w-full shrink-0 items-center gap-3 p-2.5 pr-4 text-left text-ink transition-colors hover:bg-neutral-100"
+                  className="flex min-h-[72px] w-full shrink-0 items-center gap-3 p-2.5 pr-4 text-left text-ink transition-colors hover:bg-black/5"
                 >
                   <ProductPhoto
                     product={item}
@@ -459,7 +533,7 @@ export function StorefrontHome({
       <RevealOnScroll>
         <section
           aria-labelledby="brands-heading"
-          className="w-full py-7 sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-[1512px] lg:w-[calc(100%-112px)] lg:py-9"
+          className="w-full py-7 sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-7xl lg:w-[calc(100%-112px)] lg:py-9"
         >
         <div className="mb-3 px-4 sm:px-0">
           <h2 id="brands-heading" className={SECTION_TITLE}>
@@ -476,7 +550,7 @@ export function StorefrontHome({
                 <Link
                   key={`${index}-${item.id}`}
                   href={`/brand/${item.slug}`}
-                  className="grid min-h-20 w-40 shrink-0 place-items-center px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl"
+                  className="grid min-h-20 w-40 shrink-0 place-items-center border-r border-slate-200 px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl"
                 >
                   {item.logoUrl ? (
                     <Photo
@@ -526,7 +600,7 @@ export function StorefrontHome({
       <section
         id="best-sellers"
         aria-labelledby="best-sellers-heading"
-        className="w-full scroll-mt-20 px-4 py-8 sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:px-8 lg:w-[calc(100%-112px)] lg:px-10 lg:py-10"
+        className={`${SHELL} scroll-mt-20 py-8 lg:py-10`}
       >
         <ShelfHeading id="best-sellers-heading" index="02 / The edit" title="Best Sellers">
           <div className="flex shrink-0 items-center gap-1.5 md:hidden">
@@ -631,7 +705,7 @@ export function StorefrontHome({
       <section
         id="offers"
         aria-labelledby="offers-heading"
-        className="relative isolate my-10 flex min-h-[330px] w-full scroll-mt-20 items-end overflow-hidden bg-navy text-white sm:mx-auto sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-[1512px] sm:items-center lg:my-14 lg:w-[calc(100%-112px)]"
+        className="relative isolate my-10 flex min-h-[330px] w-full scroll-mt-20 items-end overflow-hidden rounded-none bg-navy text-white sm:mx-auto sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-7xl sm:items-center sm:rounded-2xl lg:my-14 lg:w-[calc(100%-112px)]"
       >
         {activeSettings.offerMobileImageUrl ? (
           <>

@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type {
   Brand,
   Category,
   EmailLog,
+  HeroBannerSlide,
   MediaAsset,
   Order,
   OrderStatus,
@@ -246,17 +247,34 @@ function ImageDropzone({
         setDragging(false)
       }}
       onDrop={handleDrop}
-      className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 border-2 border-dashed px-4 py-3 text-center transition-colors ${
-        dragging
-          ? 'border-brand bg-blue-50/70'
-          : 'border-slate-300 bg-white hover:border-brand hover:bg-slate-50'
-      } ${disabled ? 'pointer-events-none opacity-60' : ''}`}
+      className={`relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden border-2 border-dashed px-4 py-3 text-center transition-all ${
+        disabled
+          ? 'pointer-events-none border-brand/60 bg-blue-50/60'
+          : dragging
+            ? 'border-brand bg-blue-50/70'
+            : 'border-slate-300 bg-white hover:border-brand hover:bg-slate-50'
+      }`}
     >
-      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
-        <Icon name="upload" size={15} />
-        {disabled ? 'Uploading to Cloudinary...' : label}
-      </span>
-      <span className="text-[11px] text-neutral-500">{hint}</span>
+      {disabled ? (
+        <>
+          <div className="flex items-center gap-2 text-xs font-bold text-brand">
+            <span className="inline-block size-4 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+            <span className="animate-pulse">Uploading image...</span>
+          </div>
+          <div className="mt-1 h-1.5 w-44 overflow-hidden rounded-full bg-blue-100">
+            <div className="h-full w-1/2 animate-[pulse_1s_ease-in-out_infinite] rounded-full bg-brand" />
+          </div>
+          <span className="text-[11px] text-neutral-500">Optimizing and saving media...</span>
+        </>
+      ) : (
+        <>
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
+            <Icon name="upload" size={15} />
+            {label}
+          </span>
+          <span className="text-[11px] text-neutral-500">{hint}</span>
+        </>
+      )}
       <input
         type="file"
         accept="image/*"
@@ -303,8 +321,10 @@ export function AdminClient({
   const [tab, setTab] = useState<AdminTab>('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [testWeightKg, setTestWeightKg] = useState('2.5')
-  const [heroPreviewDevice, setHeroPreviewDevice] = useState<'desktop' | 'mobile'>('desktop')
-  const [offerPreviewDevice, setOfferPreviewDevice] = useState<'desktop' | 'mobile'>('desktop')
+  const [heroPreviewSlide, setHeroPreviewSlide] = useState(0)
+  const [analyticsRange, setAnalyticsRange] = useState<'today' | '7d' | '30d' | 'all' | 'custom'>('7d')
+  const [analyticsFrom, setAnalyticsFrom] = useState('')
+  const [analyticsTo, setAnalyticsTo] = useState('')
   const [confirmBusy, setConfirmBusy] = useState(false)
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string
@@ -327,8 +347,11 @@ export function AdminClient({
   const [errorMsg, setErrorMsg] = useState('')
 
   // Product filters & editor
+  const PRODUCTS_PER_PAGE = 10
+  const ORDERS_PER_PAGE = 10
   const [productQuery, setProductQuery] = useState('')
   const [productFilter, setProductFilter] = useState<'all' | 'low_stock' | 'inactive'>('all')
+  const [productPage, setProductPage] = useState(1)
   const [editingProduct, setEditingProduct] = useState<ProductFormState | null>(null)
   const [skuManual, setSkuManual] = useState(false)
   const [savingProduct, setSavingProduct] = useState(false)
@@ -337,6 +360,7 @@ export function AdminClient({
   // Order filters & fulfillment drafts
   const [orderQuery, setOrderQuery] = useState('')
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all')
+  const [orderPage, setOrderPage] = useState(1)
   const [orderDrafts, setOrderDrafts] = useState<
     Record<
       number,
@@ -376,6 +400,8 @@ export function AdminClient({
   } | null>(null)
   const [newGalleryUrl, setNewGalleryUrl] = useState('')
   const [savingSettings, setSavingSettings] = useState(false)
+  const [savingHeroBanners, setSavingHeroBanners] = useState(false)
+  const [savingOfferBanner, setSavingOfferBanner] = useState(false)
 
   // Brevo test & live verification
   const [roleFilter, setRoleFilter] = useState<'all' | 'customer' | 'admin'>('all')
@@ -424,6 +450,180 @@ export function AdminClient({
     }
   }, [orders, products, usersList])
 
+  const salesAnalytics = useMemo(() => {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const todayEnd = new Date(today)
+    todayEnd.setHours(23, 59, 59, 999)
+
+    let startMs: number | null = null
+    let endMs: number | null = todayEnd.getTime()
+
+    if (analyticsRange === 'today') {
+      startMs = today.getTime()
+    } else if (analyticsRange === '7d') {
+      const s = new Date(today)
+      s.setDate(today.getDate() - 6)
+      startMs = s.getTime()
+    } else if (analyticsRange === '30d') {
+      const s = new Date(today)
+      s.setDate(today.getDate() - 29)
+      startMs = s.getTime()
+    } else if (analyticsRange === 'custom') {
+      if (analyticsFrom) {
+        const s = new Date(`${analyticsFrom}T00:00:00`)
+        if (!Number.isNaN(s.getTime())) startMs = s.getTime()
+      }
+      if (analyticsTo) {
+        const e = new Date(`${analyticsTo}T23:59:59.999`)
+        if (!Number.isNaN(e.getTime())) endMs = e.getTime()
+      } else {
+        endMs = null
+      }
+    } else {
+      startMs = null
+      endMs = null
+    }
+
+    const filtered = orders.filter((o) => {
+      const t = new Date(o.createdAt).getTime()
+      if (startMs !== null && t < startMs) return false
+      if (endMs !== null && t > endMs) return false
+      return true
+    })
+
+    // Build chart buckets (daily for <= 14 days, otherwise last 7-10 daily/grouped buckets in range)
+    const days: Array<{ key: string; label: string; revenue: number; orders: number }> = []
+    const rangeStartDate = startMs !== null
+      ? new Date(startMs)
+      : filtered.length > 0
+        ? new Date(Math.min(...filtered.map((o) => new Date(o.createdAt).getTime())))
+        : new Date(today.getTime() - 6 * 86400000)
+    rangeStartDate.setHours(0, 0, 0, 0)
+    const rangeEndDate = endMs !== null ? new Date(endMs) : new Date(todayEnd)
+    rangeEndDate.setHours(0, 0, 0, 0)
+
+    const diffDays = Math.max(
+      1,
+      Math.round((rangeEndDate.getTime() - rangeStartDate.getTime()) / 86400000) + 1
+    )
+
+    if (diffDays <= 14) {
+      for (let i = 0; i < diffDays; i += 1) {
+        const d = new Date(rangeStartDate)
+        d.setDate(rangeStartDate.getDate() + i)
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+          d.getDate()
+        ).padStart(2, '0')}`
+        const label =
+          diffDays <= 7
+            ? d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })
+            : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        days.push({ key, label, revenue: 0, orders: 0 })
+      }
+    } else {
+      // Group into up to 10 equal-ish day buckets
+      const bucketCount = 10
+      const step = Math.ceil(diffDays / bucketCount)
+      for (let i = 0; i < diffDays; i += step) {
+        const d = new Date(rangeStartDate)
+        d.setDate(rangeStartDate.getDate() + i)
+        const key = `bucket-${i}`
+        const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        days.push({ key, label, revenue: 0, orders: 0 })
+      }
+    }
+
+    const dayMap = new Map(days.map((d) => [d.key, d]))
+    const stepDays = diffDays <= 14 ? 1 : Math.ceil(diffDays / 10)
+
+    const productSalesMap = new Map<
+      string,
+      { name: string; brand: string; units: number; revenue: number }
+    >()
+
+    let periodRevenue = 0
+    let periodOrders = 0
+
+    for (const o of filtered) {
+      const created = new Date(o.createdAt)
+      if (o.orderStatus !== 'cancelled') {
+        periodOrders += 1
+        if (o.paymentStatus === 'paid') {
+          periodRevenue += o.totalAmount
+        }
+      }
+
+      let bucket: { key: string; label: string; revenue: number; orders: number } | undefined
+      if (diffDays <= 14) {
+        const key = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(
+          created.getDate()
+        ).padStart(2, '0')}`
+        bucket = dayMap.get(key)
+      } else {
+        const cDay = new Date(created)
+        cDay.setHours(0, 0, 0, 0)
+        const offset = Math.max(
+          0,
+          Math.floor((cDay.getTime() - rangeStartDate.getTime()) / 86400000)
+        )
+        const bucketIdx = Math.floor(offset / stepDays) * stepDays
+        bucket = dayMap.get(`bucket-${bucketIdx}`)
+      }
+
+      if (bucket && o.orderStatus !== 'cancelled') {
+        bucket.orders += 1
+        if (o.paymentStatus === 'paid') {
+          bucket.revenue += o.totalAmount
+        }
+      }
+
+      if (o.orderStatus !== 'cancelled' && o.paymentStatus === 'paid') {
+        for (const item of o.items) {
+          const itemKey = `${item.productId}-${item.productName}`
+          const existing = productSalesMap.get(itemKey) || {
+            name: item.productName,
+            brand: item.brandName,
+            units: 0,
+            revenue: 0,
+          }
+          existing.units += item.quantity
+          existing.revenue += item.lineTotal
+          productSalesMap.set(itemKey, existing)
+        }
+      }
+    }
+
+    const maxDayRevenue = Math.max(1, ...days.map((d) => d.revenue))
+    const topProducts = Array.from(productSalesMap.values())
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5)
+
+    const statusCounts: Array<{ status: OrderStatus; label: string; count: number }> = [
+      { status: 'confirmed', label: 'Confirmed', count: 0 },
+      { status: 'processing', label: 'Processing', count: 0 },
+      { status: 'shipped', label: 'Shipped', count: 0 },
+      { status: 'delivered', label: 'Delivered', count: 0 },
+      { status: 'pending_payment', label: 'Pending Pay', count: 0 },
+      { status: 'cancelled', label: 'Cancelled', count: 0 },
+    ]
+    const statusMap = new Map(statusCounts.map((s) => [s.status, s]))
+    for (const o of filtered) {
+      const entry = statusMap.get(o.orderStatus)
+      if (entry) entry.count += 1
+    }
+
+    return {
+      days,
+      maxDayRevenue,
+      periodRevenue,
+      periodOrders,
+      filteredTotalCount: filtered.length,
+      topProducts,
+      statusCounts,
+    }
+  }, [orders, analyticsRange, analyticsFrom, analyticsTo])
+
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase()
     return products.filter((p) => {
@@ -434,16 +634,57 @@ export function AdminClient({
     })
   }, [products, productQuery, productFilter])
 
+  const totalProductPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE))
+  const paginatedProducts = useMemo(() => {
+    const safePage = Math.min(productPage, totalProductPages)
+    const start = (safePage - 1) * PRODUCTS_PER_PAGE
+    return filteredProducts.slice(start, start + PRODUCTS_PER_PAGE)
+  }, [filteredProducts, productPage, totalProductPages])
+
+  useEffect(() => {
+    setProductPage(1)
+  }, [productQuery, productFilter])
+
   const filteredOrders = useMemo(() => {
     const q = orderQuery.trim().toLowerCase()
-    return orders.filter((o) => {
-      if (orderStatusFilter !== 'all' && o.orderStatus !== orderStatusFilter) return false
-      if (!q) return true
-      return `${o.orderNumber} ${o.customerName} ${o.customerEmail} ${o.customerPhone}`
-        .toLowerCase()
-        .includes(q)
-    })
+    return [...orders]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .filter((o) => {
+        if (orderStatusFilter !== 'all' && o.orderStatus !== orderStatusFilter) return false
+        if (!q) return true
+        return `${o.orderNumber} ${o.customerName} ${o.customerEmail} ${o.customerPhone}`
+          .toLowerCase()
+          .includes(q)
+      })
   }, [orders, orderQuery, orderStatusFilter])
+
+  const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE))
+  const paginatedOrders = useMemo(() => {
+    const safePage = Math.min(orderPage, totalOrderPages)
+    const start = (safePage - 1) * ORDERS_PER_PAGE
+    return filteredOrders.slice(start, start + ORDERS_PER_PAGE)
+  }, [filteredOrders, orderPage, totalOrderPages])
+
+  useEffect(() => {
+    setOrderPage(1)
+  }, [orderQuery, orderStatusFilter])
+
+  const registeredCustomers = useMemo(
+    () => usersList.filter((u) => u.role === 'customer'),
+    [usersList]
+  )
+
+  useEffect(() => {
+    if (!bannerMsg) return
+    const timer = window.setTimeout(() => setBannerMsg(''), 5000)
+    return () => window.clearTimeout(timer)
+  }, [bannerMsg])
+
+  useEffect(() => {
+    if (!errorMsg) return
+    const timer = window.setTimeout(() => setErrorMsg(''), 5000)
+    return () => window.clearTimeout(timer)
+  }, [errorMsg])
 
   const filteredPayments = useMemo(() => {
     const q = paymentQuery.trim().toLowerCase()
@@ -610,11 +851,11 @@ export function AdminClient({
       onSuccess(data.url)
       notify(
         folder.includes('products')
-          ? 'Product image compressed to WebP and uploaded to Cloudinary.'
-          : 'Image uploaded to Cloudinary and saved to media library.'
+          ? 'Product image compressed to WebP and uploaded.'
+          : 'Image uploaded and saved to media library.'
       )
     } catch (err) {
-      fail(err instanceof Error ? err.message : 'Cloudinary upload failed.')
+      fail(err instanceof Error ? err.message : 'Image upload failed.')
     } finally {
       setUploadingImage(false)
     }
@@ -728,7 +969,7 @@ export function AdminClient({
   function handleDeleteProduct(product: Product) {
     setConfirmDialog({
       title: 'Remove Product?',
-      message: `Delete "${product.name}" and clean up its unused Cloudinary images? This action cannot be undone.`,
+      message: `Delete "${product.name}" and clean up its unused images? This action cannot be undone.`,
       confirmLabel: 'Delete Product',
       tone: 'danger',
       onConfirm: async () => {
@@ -746,7 +987,7 @@ export function AdminClient({
           }
           const mediaRes = await fetch('/api/admin/upload')
           if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
-          notify(`Deleted "${product.name}" and cleaned up unused Cloudinary images.`)
+          notify(`Deleted "${product.name}" and cleaned up unused images.`)
           router.refresh()
         } catch (err) {
           fail(err instanceof Error ? err.message : `Failed to delete "${product.name}".`)
@@ -760,7 +1001,7 @@ export function AdminClient({
   function handleDeleteMediaAsset(asset: MediaAsset) {
     setConfirmDialog({
       title: 'Remove Media Asset?',
-      message: `Delete "${asset.publicId}" from Cloudinary and database?`,
+      message: `Delete "${asset.publicId}" from media storage and database?`,
       confirmLabel: 'Delete Image',
       tone: 'danger',
       onConfirm: async () => {
@@ -768,9 +1009,9 @@ export function AdminClient({
         const data = (await res.json()) as { deleted?: boolean; error?: string }
         if (res.ok && data.deleted) {
           setMediaAssets((prev) => prev.filter((m) => m.id !== asset.id))
-          notify(`Deleted "${asset.publicId}" from Cloudinary and database.`)
+          notify(`Deleted "${asset.publicId}" from media storage and database.`)
         } else {
-          fail(data.error || 'Failed to delete media asset from Cloudinary.')
+          fail(data.error || 'Failed to delete media asset.')
         }
       },
     })
@@ -816,11 +1057,11 @@ export function AdminClient({
         notify(`Updated ${order.orderNumber} to "${statusLabel}".`)
       } else if (data.emailResult.status === 'sent') {
         notify(
-          `Updated ${order.orderNumber} to "${statusLabel}" · Brevo sent email to ${data.order.customerEmail}.`
+          `Updated ${order.orderNumber} to "${statusLabel}" · Email sent to ${data.order.customerEmail}.`
         )
       } else {
         fail(
-          `Order ${order.orderNumber} updated to "${statusLabel}", but Brevo could not send email: ${data.emailResult.error || data.emailResult.status}`
+          `Order ${order.orderNumber} updated to "${statusLabel}", but email could not be sent: ${data.emailResult.error || data.emailResult.status}`
         )
       }
     } finally {
@@ -828,8 +1069,18 @@ export function AdminClient({
     }
   }
 
-  async function persistBannerPatch(patch: Partial<StoreSettings>, successMsg: string) {
-    setSavingSettings(true)
+  async function persistBannerPatch(
+    patch: Partial<StoreSettings>,
+    successMsg: string,
+    scope: 'hero' | 'offer' | 'general' = 'general'
+  ) {
+    const setBusy =
+      scope === 'hero'
+        ? setSavingHeroBanners
+        : scope === 'offer'
+          ? setSavingOfferBanner
+          : setSavingSettings
+    setBusy(true)
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PATCH',
@@ -851,7 +1102,7 @@ export function AdminClient({
       notify(successMsg)
       router.refresh()
     } finally {
-      setSavingSettings(false)
+      setBusy(false)
     }
   }
 
@@ -877,13 +1128,14 @@ export function AdminClient({
           weightBaseCharge: settings.weightBaseCharge,
           weightAdditionalKgCharge: settings.weightAdditionalKgCharge,
           weightShippingSlabs: settings.weightShippingSlabs,
-          announcementText: settings.announcementText,
           headerBadgeText: settings.headerBadgeText,
           supportEmail: settings.supportEmail,
           dispatchHours: settings.dispatchHours,
           footerBadgeText: settings.footerBadgeText,
           aboutText: settings.aboutText,
           aboutImageUrl: settings.aboutImageUrl?.trim() || null,
+          storeAddress: settings.storeAddress,
+          socialLinks: settings.socialLinks,
         }),
       })
       const data = (await res.json()) as { settings?: StoreSettings; error?: string }
@@ -964,8 +1216,8 @@ export function AdminClient({
     const linkedProducts = products.filter((p) => p.brandId === brand.id)
     const prompt =
       linkedProducts.length > 0
-        ? `Brand "${brand.name}" has ${linkedProducts.length} product(s). Delete "${brand.name}" AND its ${linkedProducts.length} product(s) (along with unused Cloudinary images)?`
-        : `Delete brand "${brand.name}" and any unused Cloudinary logo?`
+        ? `Brand "${brand.name}" has ${linkedProducts.length} product(s). Delete "${brand.name}" AND its ${linkedProducts.length} product(s) (along with unused images)?`
+        : `Delete brand "${brand.name}" and any unused logo?`
 
     setConfirmDialog({
       title: 'Remove Brand?',
@@ -1195,7 +1447,7 @@ export function AdminClient({
         error?: string
       }
       if (!res.ok) {
-        fail(data.error || 'Failed to update Razorpay payment status.')
+        fail(data.error || 'Failed to update payment status.')
         return
       }
       if (data.order) {
@@ -1204,7 +1456,7 @@ export function AdminClient({
       notify(data.message || `Updated payment status for ${order.orderNumber}.`)
       router.refresh()
     } catch (err) {
-      fail(err instanceof Error ? err.message : 'Unable to check Razorpay payment.')
+      fail(err instanceof Error ? err.message : 'Unable to check payment.')
     } finally {
       setSyncingPaymentId(null)
     }
@@ -1323,20 +1575,20 @@ export function AdminClient({
     },
     {
       key: 'payments',
-      label: 'Razorpay Payments',
+      label: 'Payments',
       icon: 'shield',
       badge: stats.pendingPaymentCount > 0 ? stats.pendingPaymentCount : undefined,
     },
-    { key: 'customers', label: 'Customers & Email', icon: 'user', badge: usersList.length },
+    { key: 'customers', label: 'Customers', icon: 'user', badge: stats.customerCount },
     { key: 'shipping', label: 'Shipping & Weight', icon: 'box' },
     { key: 'settings', label: 'Settings', icon: 'filter' },
   ]
 
   return (
-    <div className="min-h-dvh bg-[#f4f6f9] text-ink lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="admin-font min-h-dvh bg-[#f4f6f9] text-ink lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       {/* Desktop Left Sidebar */}
       <aside className="hidden bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-white/10">
-        <div className="shrink-0 border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 flex-col items-center border-b border-white/10 px-5 py-4 text-center">
           <Link href="/" aria-label="View storefront" className="inline-block">
             <Logo src={settings.logoUrl} />
           </Link>
@@ -1368,8 +1620,10 @@ export function AdminClient({
                 </span>
                 {item.badge !== undefined && (
                   <span
-                    className={`px-2 py-0.5 text-[11px] font-bold ${
-                      active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
+                    className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      active
+                        ? 'bg-white text-brand'
+                        : 'bg-brand/25 text-[#93c5fd]'
                     }`}
                   >
                     {item.badge}
@@ -1517,8 +1771,10 @@ export function AdminClient({
                         </span>
                         {item.badge !== undefined && (
                           <span
-                            className={`px-2 py-0.5 text-[11px] font-bold ${
-                              active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
+                            className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              active
+                                ? 'bg-white text-brand'
+                                : 'bg-brand/25 text-[#93c5fd]'
                             }`}
                           >
                             {item.badge}
@@ -1560,7 +1816,7 @@ export function AdminClient({
         )}
 
         {/* Desktop Sub-header Bar */}
-        <div className="hidden border-b border-slate-200 bg-white px-8 py-4 lg:flex lg:items-center lg:justify-between">
+        <div className="sticky top-0 z-30 hidden border-b border-slate-200 bg-white/95 px-8 py-4 backdrop-blur-xs lg:flex lg:items-center lg:justify-between">
           <div>
             <p className="text-[11px] font-bold tracking-[.17em] text-brand uppercase">
               {settings.storeName}
@@ -1662,6 +1918,173 @@ export function AdminClient({
                   <p className="mt-1 text-xs text-neutral-500">Items to restock soon</p>
                 </div>
               </div>
+
+              {/* Sales Analytics Section */}
+              <section className="border border-slate-200 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">Sales Analytics</h2>
+                    <p className="text-xs text-neutral-500">
+                      Paid revenue trend, order pipeline, and top-selling products by date range.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="inline-flex flex-wrap border border-slate-300 bg-[#f8fafc] p-0.5 font-bold">
+                      {(
+                        [
+                          ['today', 'Today'],
+                          ['7d', '7 Days'],
+                          ['30d', '30 Days'],
+                          ['all', 'All Time'],
+                          ['custom', 'Custom'],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setAnalyticsRange(key)}
+                          className={`px-2.5 py-1 transition-colors ${
+                            analyticsRange === key
+                              ? 'bg-ink text-white'
+                              : 'text-neutral-600 hover:text-ink'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {analyticsRange === 'custom' && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="date"
+                          aria-label="Analytics start date"
+                          value={analyticsFrom}
+                          onChange={(e) => setAnalyticsFrom(e.target.value)}
+                          className="min-h-8 border border-slate-300 bg-white px-2 text-xs"
+                        />
+                        <span className="text-neutral-400">to</span>
+                        <input
+                          type="date"
+                          aria-label="Analytics end date"
+                          value={analyticsTo}
+                          onChange={(e) => setAnalyticsTo(e.target.value)}
+                          className="min-h-8 border border-slate-300 bg-white px-2 text-xs"
+                        />
+                      </div>
+                    )}
+                    <div className="border border-slate-200 bg-[#f8fafc] px-3 py-1.5">
+                      <span className="text-neutral-500">Paid Revenue: </span>
+                      <strong className="text-brand">{money(salesAnalytics.periodRevenue)}</strong>{' '}
+                      <span className="text-neutral-500">({salesAnalytics.periodOrders} orders)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 grid gap-6 lg:grid-cols-12">
+                  {/* Revenue Bar Chart */}
+                  <div className="lg:col-span-5">
+                    <p className="mb-3 text-xs font-bold tracking-wider text-neutral-500 uppercase">
+                      Paid Revenue Trend
+                    </p>
+                    <div className="flex h-48 items-end gap-2 border border-slate-200 bg-[#f8fafc] p-3">
+                      {salesAnalytics.days.map((day) => {
+                        const pct =
+                          day.revenue > 0
+                            ? Math.max(8, Math.round((day.revenue / salesAnalytics.maxDayRevenue) * 100))
+                            : 0
+                        return (
+                          <div
+                            key={day.key}
+                            className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                            title={`${day.label}: ${money(day.revenue)} (${day.orders} orders)`}
+                          >
+                            <span className="text-[10px] font-semibold text-neutral-600 opacity-0 transition-opacity group-hover:opacity-100">
+                              {day.orders}
+                            </span>
+                            <div className="flex w-full flex-1 items-end">
+                              <div
+                                style={{ height: `${pct}%` }}
+                                className={`w-full transition-all ${
+                                  day.revenue > 0
+                                    ? 'bg-brand group-hover:bg-navy'
+                                    : 'h-1 bg-slate-200'
+                                }`}
+                              />
+                            </div>
+                            <span className="truncate text-[10px] font-semibold text-neutral-600">
+                              {day.label.split(' ')[0]}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Order Pipeline Breakdown */}
+                  <div className="lg:col-span-3">
+                    <p className="mb-3 text-xs font-bold tracking-wider text-neutral-500 uppercase">
+                      Order Status Breakdown
+                    </p>
+                    <div className="space-y-2.5 border border-slate-200 bg-[#f8fafc] p-3.5">
+                      {salesAnalytics.statusCounts.map((row) => {
+                        const share =
+                          salesAnalytics.filteredTotalCount > 0
+                            ? Math.round((row.count / salesAnalytics.filteredTotalCount) * 100)
+                            : 0
+                        return (
+                          <div key={row.status} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold text-ink">{row.label}</span>
+                              <span className="text-neutral-600">
+                                <strong>{row.count}</strong> ({share}%)
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden bg-slate-200">
+                              <div
+                                style={{ width: `${share}%` }}
+                                className="h-full bg-brand transition-all"
+                              />
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Top Selling Products */}
+                  <div className="lg:col-span-4">
+                    <p className="mb-3 text-xs font-bold tracking-wider text-neutral-500 uppercase">
+                      Top Selling Products
+                    </p>
+                    {salesAnalytics.topProducts.length === 0 ? (
+                      <p className="border border-dashed border-slate-200 bg-[#f8fafc] p-6 text-center text-xs text-neutral-500">
+                        Paid order items will appear here as sales come in.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-slate-200 border border-slate-200 bg-[#f8fafc] text-xs">
+                        {salesAnalytics.topProducts.map((item, idx) => (
+                          <li
+                            key={`${item.name}-${idx}`}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-ink">
+                                #{idx + 1} {item.name}
+                              </p>
+                              <p className="text-[11px] text-neutral-500">
+                                {item.brand} · {item.units} {item.units === 1 ? 'unit' : 'units'} sold
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-bold text-brand">
+                              {money(item.revenue)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </section>
 
               {/* Recent Orders + Low Stock */}
               <div className="grid gap-6 lg:grid-cols-12">
@@ -1766,81 +2189,6 @@ export function AdminClient({
                   )}
                 </section>
               </div>
-
-              {/* Integration Status */}
-              <section className="border border-slate-200 bg-white p-5">
-                <h2 className="font-display text-lg font-bold">Infrastructure &amp; Integrations</h2>
-                <p className="mt-0.5 text-xs text-neutral-600">
-                  Environment status for Hostinger MySQL, Cloudinary media, Razorpay gateway, and
-                  Brevo email delivery.
-                </p>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {[
-                    {
-                      name: 'MySQL (mysql2)',
-                      ok: integrations.mysql,
-                      note: integrations.mysql
-                        ? 'Connected via mysql2 pool'
-                        : 'Local dev JSON active — configure DB_HOST / DATABASE_URL for Hostinger MySQL',
-                    },
-                    {
-                      name: 'Cloudinary',
-                      ok: integrations.cloudinary,
-                      note: integrations.cloudinary
-                        ? 'Direct image uploads enabled'
-                        : 'Add CLOUDINARY_CLOUD_NAME, API_KEY & SECRET in .env',
-                    },
-                    {
-                      name: 'Razorpay',
-                      ok: integrations.razorpay,
-                      note: integrations.razorpay
-                        ? 'Razorpay Checkout active'
-                        : 'Sandbox demo active — add RAZORPAY_KEY_ID & SECRET in .env',
-                    },
-                    {
-                      name: 'Brevo Email',
-                      ok: integrations.brevo,
-                      note: integrations.brevo
-                        ? 'Transactional emails active'
-                        : 'Logs queued locally — add BREVO_API_KEY in .env',
-                    },
-                  ].map((item) => (
-                    <div key={item.name} className="border border-slate-200 bg-[#f8fafc] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold">{item.name}</span>
-                        <span
-                          className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
-                            item.ok
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-900'
-                          }`}
-                        >
-                          {item.ok ? 'Connected' : 'Env Pending'}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs leading-relaxed text-neutral-600">{item.note}</p>
-                      {item.name === 'Razorpay' && (
-                        <button
-                          type="button"
-                          onClick={() => setTab('payments')}
-                          className="mt-2.5 text-xs font-bold text-brand underline"
-                        >
-                          View succeeded &amp; pending ({stats.paidCount}/{stats.pendingPaymentCount})
-                        </button>
-                      )}
-                      {item.name === 'Brevo Email' && (
-                        <button
-                          type="button"
-                          onClick={() => setTab('customers')}
-                          className="mt-2.5 text-xs font-bold text-brand underline"
-                        >
-                          Verify key &amp; send test email
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </section>
             </div>
           )}
 
@@ -1904,7 +2252,7 @@ export function AdminClient({
 
               {/* Mobile Card List */}
               <div className="grid gap-3 md:hidden">
-                {filteredProducts.map((p) => (
+                {paginatedProducts.map((p) => (
                   <article key={p.id} className="border border-slate-200 bg-white p-4">
                     <div className="flex gap-3">
                       <Photo
@@ -1975,7 +2323,7 @@ export function AdminClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {filteredProducts.map((p) => (
+                    {paginatedProducts.map((p) => (
                       <tr key={p.id} className="hover:bg-[#f8fafc]">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
@@ -2089,6 +2437,57 @@ export function AdminClient({
                   </tbody>
                 </table>
               </div>
+
+              {filteredProducts.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3 text-xs">
+                  <p className="text-neutral-600">
+                    Showing{' '}
+                    <strong className="text-ink">
+                      {(Math.min(productPage, totalProductPages) - 1) * PRODUCTS_PER_PAGE + 1}
+                    </strong>
+                    –
+                    <strong className="text-ink">
+                      {Math.min(
+                        Math.min(productPage, totalProductPages) * PRODUCTS_PER_PAGE,
+                        filteredProducts.length
+                      )}
+                    </strong>{' '}
+                    of <strong className="text-ink">{filteredProducts.length}</strong> products
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={productPage <= 1}
+                      onClick={() => setProductPage((p) => Math.max(1, p - 1))}
+                      className="min-h-8 border border-slate-300 bg-white px-2.5 font-semibold text-ink hover:border-brand disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    {Array.from({ length: totalProductPages }, (_, i) => i + 1).map((pageNum) => (
+                      <button
+                        key={`prod-page-${pageNum}`}
+                        type="button"
+                        onClick={() => setProductPage(pageNum)}
+                        className={`min-h-8 min-w-8 border px-2 font-bold ${
+                          Math.min(productPage, totalProductPages) === pageNum
+                            ? 'border-ink bg-ink text-white'
+                            : 'border-slate-200 bg-white text-neutral-700 hover:border-brand'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={productPage >= totalProductPages}
+                      onClick={() => setProductPage((p) => Math.min(totalProductPages, p + 1))}
+                      className="min-h-8 border border-slate-300 bg-white px-2.5 font-semibold text-ink hover:border-brand disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2356,11 +2755,11 @@ export function AdminClient({
                 {newCategoryType === 'main' && (
                   <div className="space-y-2">
                     <span className="block text-sm font-semibold">
-                      Main Category Image (Optional — Compressed via Cloudinary)
+                      Main Category Image (Optional)
                     </span>
                     <ImageDropzone
                       label="Drag & drop Main Category Image here"
-                      hint="Automatically compressed to WebP (800×800 max) on Cloudinary"
+                      hint="Automatically compressed to WebP (800×800 max)"
                       disabled={uploadingImage}
                       onFiles={(files) => {
                         if (files[0]) {
@@ -2571,573 +2970,678 @@ export function AdminClient({
           )}
 
           {/* TAB 2B: HERO & OFFER BANNERS */}
-          {tab === 'banners' && (
-            <div className="grid gap-6 lg:grid-cols-2">
-              {/* Hero Banner Card */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void persistBannerPatch(
+          {tab === 'banners' && (() => {
+            const heroBanners: HeroBannerSlide[] =
+              settings.heroBanners && settings.heroBanners.length > 0
+                ? settings.heroBanners
+                : [
                     {
-                      heroEyebrow: settings.heroEyebrow,
-                      heroTitle: settings.heroTitle,
-                      heroSubtitle: settings.heroSubtitle,
-                      heroImageUrl: settings.heroImageUrl,
-                      heroMobileImageUrl: settings.heroMobileImageUrl?.trim() || null,
+                      id: 'hero-1',
+                      eyebrow: settings.heroEyebrow,
+                      title: settings.heroTitle,
+                      subtitle: settings.heroSubtitle,
+                      desktopImageUrl: settings.heroImageUrl.split(',')[0]?.trim() || '',
+                      mobileImageUrl: settings.heroMobileImageUrl?.split(',')[0]?.trim() || null,
                     },
-                    'Hero banner saved to database.'
-                  )
-                }}
-                className="space-y-4 border border-slate-200 bg-white p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                  <div>
-                    <h2 className="font-display text-xl font-bold">Hero Banner</h2>
-                    <p className="text-xs text-neutral-500">
-                      Top homepage banner with separate Desktop &amp; Mobile responsive image support.
-                    </p>
-                  </div>
-                  <div className="inline-flex border border-slate-300 bg-[#f8fafc] p-0.5 text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setHeroPreviewDevice('desktop')}
-                      className={`px-2.5 py-1 transition-colors ${
-                        heroPreviewDevice === 'desktop'
-                          ? 'bg-ink text-white'
-                          : 'text-neutral-600 hover:text-ink'
-                      }`}
-                    >
-                      Desktop
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHeroPreviewDevice('mobile')}
-                      className={`px-2.5 py-1 transition-colors ${
-                        heroPreviewDevice === 'mobile'
-                          ? 'bg-ink text-white'
-                          : 'text-neutral-600 hover:text-ink'
-                      }`}
-                    >
-                      Mobile
-                    </button>
-                  </div>
-                </div>
+                  ]
 
-                <div
-                  className={`relative w-full overflow-hidden border border-slate-200 bg-[#110708] text-white ${
-                    heroPreviewDevice === 'mobile'
-                      ? 'mx-auto aspect-[4/3] max-w-[340px]'
-                      : 'aspect-[16/9]'
-                  }`}
-                >
-                  {(heroPreviewDevice === 'mobile'
-                    ? settings.heroMobileImageUrl || settings.heroImageUrl
-                    : settings.heroImageUrl) && (
-                    <Photo
-                      src={
-                        heroPreviewDevice === 'mobile'
-                          ? settings.heroMobileImageUrl || settings.heroImageUrl
-                          : settings.heroImageUrl
-                      }
-                      alt="Hero banner preview"
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                  <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/45 to-transparent" />
-                  <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
-                    {heroPreviewDevice === 'mobile'
-                      ? settings.heroMobileImageUrl
-                        ? 'Mobile Custom'
-                        : 'Mobile (Desktop Fallback)'
-                      : 'Desktop'}
-                  </span>
-                  <div className="absolute inset-x-4 bottom-4 space-y-1">
-                    <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
-                      {settings.heroEyebrow}
-                    </p>
-                    <p className="font-display text-xl leading-tight font-bold sm:text-2xl">
-                      {settings.heroTitle}
-                    </p>
-                    <p className="line-clamp-2 max-w-[38ch] text-xs text-neutral-200">
-                      {settings.heroSubtitle}
-                    </p>
-                  </div>
-                </div>
+            const activeSlideIdx = Math.min(heroPreviewSlide, Math.max(0, heroBanners.length - 1))
+            const activeBanner = heroBanners[activeSlideIdx] || heroBanners[0]
 
-                <ImageDropzone
-                  label="Drag & drop Desktop Hero Banner image"
-                  hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and saves immediately."
-                  disabled={uploadingImage || savingSettings}
-                  onFiles={(files) => {
-                    if (files[0]) {
-                      void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
-                        setSettings((prev) => ({ ...prev, heroImageUrl: url }))
-                        void persistBannerPatch(
-                          { heroImageUrl: url },
-                          'Hero banner image uploaded to Cloudinary and saved.'
-                        )
-                      })
+            const setBannersState = (nextBanners: HeroBannerSlide[]) => {
+              const first = nextBanners[0]
+              setSettings((prev) => ({
+                ...prev,
+                heroBanners: nextBanners,
+                heroEyebrow: first ? first.eyebrow : prev.heroEyebrow,
+                heroTitle: first ? first.title : prev.heroTitle,
+                heroSubtitle: first ? first.subtitle : prev.heroSubtitle,
+                heroImageUrl: nextBanners
+                  .map((b) => b.desktopImageUrl.trim())
+                  .filter(Boolean)
+                  .join(', '),
+                heroMobileImageUrl:
+                  nextBanners
+                    .map((b) => b.mobileImageUrl?.trim() || '')
+                    .filter(Boolean)
+                    .join(', ') || null,
+              }))
+            }
+
+            const updateSlide = (idx: number, patch: Partial<HeroBannerSlide>) => {
+              const next = heroBanners.map((b, i) => (i === idx ? { ...b, ...patch } : b))
+              setBannersState(next)
+            }
+
+            const addNewHeroBanner = () => {
+              const newSlide: HeroBannerSlide = {
+                id: `hero-${Date.now()}`,
+                eyebrow: '',
+                title: '',
+                subtitle: '',
+                desktopImageUrl: '',
+                mobileImageUrl: null,
+              }
+              const next = [...heroBanners, newSlide]
+              setBannersState(next)
+              setHeroPreviewSlide(next.length - 1)
+            }
+
+            const removeHeroBanner = (idx: number) => {
+              if (heroBanners.length <= 1) return
+              const next = heroBanners.filter((_, i) => i !== idx)
+              setBannersState(next)
+              setHeroPreviewSlide(Math.max(0, Math.min(activeSlideIdx, next.length - 1)))
+              void persistBannerPatch({ heroBanners: next }, 'Hero banner removed.', 'hero')
+            }
+
+            const moveHeroBanner = (idx: number, dir: -1 | 1) => {
+              const target = idx + dir
+              if (target < 0 || target >= heroBanners.length) return
+              const next = [...heroBanners]
+              ;[next[idx], next[target]] = [next[target], next[idx]]
+              setBannersState(next)
+              setHeroPreviewSlide(target)
+              void persistBannerPatch({ heroBanners: next }, 'Hero banner order updated.', 'hero')
+            }
+
+            return (
+              <div className="space-y-6">
+                {/* 1. HERO BANNERS (Full Width, First) */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (heroBanners.some((b) => !b.desktopImageUrl.trim() || !b.title.trim())) {
+                      fail('Each hero banner must have a Title and a Desktop Banner Image.')
+                      return
                     }
+                    void persistBannerPatch({ heroBanners }, 'Hero banners saved.', 'hero')
                   }}
-                />
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Hero Eyebrow</span>
-                    <input
-                      value={settings.heroEyebrow}
-                      onChange={(e) => setSettings({ ...settings, heroEyebrow: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Hero Title</span>
-                    <input
-                      value={settings.heroTitle}
-                      onChange={(e) => setSettings({ ...settings, heroTitle: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                </div>
-
-                <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Hero Subtitle</span>
-                  <input
-                    value={settings.heroSubtitle}
-                    onChange={(e) => setSettings({ ...settings, heroSubtitle: e.target.value })}
-                    className="min-h-10 w-full border border-slate-300 px-3"
-                  />
-                </label>
-
-                <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Desktop Hero Image URL</span>
-                  <input
-                    value={settings.heroImageUrl}
-                    onChange={(e) => setSettings({ ...settings, heroImageUrl: e.target.value })}
-                    placeholder="https://res.cloudinary.com/..."
-                    className="min-h-10 w-full border border-slate-300 px-3 font-mono text-xs"
-                  />
-                </label>
-
-                {mediaAssets.length > 0 && (
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Or pick Desktop image from Media Library</span>
-                    <select
-                      value={
-                        mediaAssets.some((a) => a.url === settings.heroImageUrl)
-                          ? settings.heroImageUrl
-                          : ''
-                      }
-                      onChange={(e) => {
-                        const url = e.target.value
-                        if (!url) return
-                        setSettings((prev) => ({ ...prev, heroImageUrl: url }))
-                        void persistBannerPatch(
-                          { heroImageUrl: url },
-                          'Hero banner updated from Media Library.'
-                        )
-                      }}
-                      className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
-                    >
-                      <option value="">Select uploaded image...</option>
-                      {mediaAssets.map((a) => (
-                        <option key={a.id} value={a.url}>
-                          {a.folder} — {a.publicId.split('/').pop()}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-
-                {/* Mobile Responsive Hero Banner Upload */}
-                <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  className="space-y-6 border border-slate-200 bg-white p-5 sm:p-6"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
                     <div>
-                      <p className="text-xs font-bold tracking-wider text-ink uppercase">
-                        Mobile Responsive Hero Image (Optional)
-                      </p>
-                      <p className="text-[11px] text-neutral-500">
-                        Shown on mobile screens (&lt; 640px). Recommended 4:3 or 3:4 portrait/compact banner.
+                      <h2 className="font-display text-xl font-bold">
+                        Hero Banners ({heroBanners.length})
+                      </h2>
+                      <p className="text-xs text-neutral-500">
+                        Select a banner tab below or add a new hero banner with its own images and content.
                       </p>
                     </div>
-                    {settings.heroMobileImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSettings((prev) => ({ ...prev, heroMobileImageUrl: null }))
-                          void persistBannerPatch(
-                            { heroMobileImageUrl: null },
-                            'Mobile hero image cleared (using desktop fallback).'
-                          )
-                        }}
-                        className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
-                      >
-                        Clear Mobile Image
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={addNewHeroBanner}
+                      className="inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 text-xs font-bold text-white hover:bg-navy"
+                    >
+                      <Icon name="plus" size={14} /> New Hero Banner
+                    </button>
                   </div>
 
-                  <ImageDropzone
-                    label="Drag & drop Mobile Hero Banner image"
-                    hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and updates mobile banner immediately"
-                    disabled={uploadingImage || savingSettings}
-                    onFiles={(files) => {
-                      if (files[0]) {
-                        void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
-                          setSettings((prev) => ({ ...prev, heroMobileImageUrl: url }))
-                          setHeroPreviewDevice('mobile')
-                          void persistBannerPatch(
-                            { heroMobileImageUrl: url },
-                            'Mobile hero banner image uploaded and saved.'
-                          )
-                        })
-                      }
-                    }}
-                  />
+                  {/* Clean Banner 1 / Banner 2 / Banner 3 Tab Bar */}
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+                    {heroBanners.map((banner, idx) => {
+                      const isSelected = idx === activeSlideIdx
+                      return (
+                        <div
+                          key={banner.id}
+                          className={`inline-flex items-center border text-xs font-bold transition-colors ${
+                            isSelected
+                              ? 'border-brand bg-brand text-white'
+                              : 'border-slate-300 bg-[#f8fafc] text-ink hover:border-brand'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setHeroPreviewSlide(idx)}
+                            className="px-3.5 py-2"
+                          >
+                            Banner {idx + 1}
+                          </button>
+                          {heroBanners.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeHeroBanner(idx)}
+                              aria-label={`Delete Banner ${idx + 1}`}
+                              title={`Delete Banner ${idx + 1}`}
+                              className={`border-l px-2 py-2 text-[11px] transition-colors ${
+                                isSelected
+                                  ? 'border-white/25 text-white/90 hover:bg-red-600 hover:text-white'
+                                  : 'border-slate-300 text-neutral-500 hover:bg-red-50 hover:text-red-600'
+                              }`}
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
 
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-semibold">Mobile Hero Image URL</span>
-                    <input
-                      value={settings.heroMobileImageUrl ?? ''}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          heroMobileImageUrl: e.target.value || null,
-                        })
-                      }
-                      placeholder="Optional — leave blank to use Desktop image on mobile"
-                      className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
-                    />
-                  </label>
-
-                  {mediaAssets.length > 0 && (
-                    <label className="block text-xs">
-                      <span className="mb-1 block font-semibold">Pick Mobile image from Media Library</span>
-                      <select
-                        value={
-                          settings.heroMobileImageUrl &&
-                          mediaAssets.some((a) => a.url === settings.heroMobileImageUrl)
-                            ? settings.heroMobileImageUrl
-                            : ''
-                        }
-                        onChange={(e) => {
-                          const url = e.target.value || null
-                          setSettings((prev) => ({ ...prev, heroMobileImageUrl: url }))
-                          if (url) {
-                            setHeroPreviewDevice('mobile')
-                            void persistBannerPatch(
-                              { heroMobileImageUrl: url },
-                              'Mobile hero banner updated from Media Library.'
-                            )
-                          }
-                        }}
-                        className="min-h-9 w-full border border-slate-300 bg-white px-3 text-xs"
-                      >
-                        <option value="">Select uploaded image...</option>
-                        {mediaAssets.map((a) => (
-                          <option key={a.id} value={a.url}>
-                            {a.folder} — {a.publicId.split('/').pop()}
-                          </option>
-                        ))}
-                      </select>
+                  {/* Active Banner Content Fields */}
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Hero Eyebrow</span>
+                      <input
+                        value={activeBanner.eyebrow}
+                        onChange={(e) => updateSlide(activeSlideIdx, { eyebrow: e.target.value })}
+                        placeholder="e.g. PROFESSIONAL DETAILING"
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
                     </label>
-                  )}
-                </div>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Hero Title *</span>
+                      <input
+                        required
+                        value={activeBanner.title}
+                        onChange={(e) => updateSlide(activeSlideIdx, { title: e.target.value })}
+                        placeholder="e.g. Mirror Gloss Finish"
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Hero Subtitle</span>
+                      <input
+                        value={activeBanner.subtitle}
+                        onChange={(e) => updateSlide(activeSlideIdx, { subtitle: e.target.value })}
+                        placeholder="Short description for this banner..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={savingSettings || uploadingImage}
-                  className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+                  {/* Active Slide Desktop & Mobile Images (Image shows in its current place) */}
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    {/* Desktop Image */}
+                    <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-xs font-bold tracking-wider text-ink uppercase">
+                            Banner {activeSlideIdx + 1} — Desktop Image *
+                          </h3>
+                          <p className="text-[11px] text-neutral-500">
+                            Wide banner shown on desktop &amp; tablet screens.
+                          </p>
+                        </div>
+                        {activeBanner.desktopImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => updateSlide(activeSlideIdx, { desktopImageUrl: '' })}
+                            className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                          >
+                            Delete Image
+                          </button>
+                        )}
+                      </div>
+
+                      {activeBanner.desktopImageUrl ? (
+                        <div className="space-y-2.5">
+                          <div className="relative aspect-[16/7] w-full overflow-hidden border border-slate-200 bg-slate-900 text-white">
+                            <Photo
+                              src={activeBanner.desktopImageUrl}
+                              alt={activeBanner.title || `Banner ${activeSlideIdx + 1} desktop`}
+                              className="h-full w-full object-cover"
+                            />
+                            <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/80 via-black/35 to-transparent" />
+                            <div className="absolute inset-x-4 bottom-3 space-y-0.5">
+                              {activeBanner.eyebrow && (
+                                <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
+                                  {activeBanner.eyebrow}
+                                </p>
+                              )}
+                              {activeBanner.title && (
+                                <p className="font-display text-lg leading-tight font-bold">
+                                  {activeBanner.title}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <ImageDropzone
+                            label="Upload a different Desktop image"
+                            hint="Max 5 MB · Replaces the current Desktop image."
+                            disabled={uploadingImage || savingHeroBanners}
+                            onFiles={(files) => {
+                              if (files[0]) {
+                                void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                                  const next = heroBanners.map((b, i) =>
+                                    i === activeSlideIdx ? { ...b, desktopImageUrl: url } : b
+                                  )
+                                  setBannersState(next)
+                                  void persistBannerPatch(
+                                    { heroBanners: next },
+                                    `Banner ${activeSlideIdx + 1} desktop image updated.`,
+                                    'hero'
+                                  )
+                                })
+                              }
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <ImageDropzone
+                          label="Drag & drop Desktop Banner image"
+                          hint="Max 5 MB · Original quality. Uploads and shows here."
+                          disabled={uploadingImage || savingHeroBanners}
+                          onFiles={(files) => {
+                            if (files[0]) {
+                              void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                                const next = heroBanners.map((b, i) =>
+                                  i === activeSlideIdx ? { ...b, desktopImageUrl: url } : b
+                                )
+                                setBannersState(next)
+                                void persistBannerPatch(
+                                  { heroBanners: next },
+                                  `Banner ${activeSlideIdx + 1} desktop image uploaded.`,
+                                  'hero'
+                                )
+                              })
+                            }
+                          }}
+                        />
+                      )}
+
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Desktop Image URL</span>
+                        <input
+                          required
+                          value={activeBanner.desktopImageUrl}
+                          onChange={(e) =>
+                            updateSlide(activeSlideIdx, { desktopImageUrl: e.target.value })
+                          }
+                          placeholder="Enter image URL"
+                          className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Mobile Image */}
+                    <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-xs font-bold tracking-wider text-ink uppercase">
+                            Banner {activeSlideIdx + 1} — Mobile Image (Optional)
+                          </h3>
+                          <p className="text-[11px] text-neutral-500">
+                            Shown on mobile (&lt; 640px). Falls back to Desktop image if blank.
+                          </p>
+                        </div>
+                        {activeBanner.mobileImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = heroBanners.map((b, i) =>
+                                i === activeSlideIdx ? { ...b, mobileImageUrl: null } : b
+                              )
+                              setBannersState(next)
+                              void persistBannerPatch(
+                                { heroBanners: next },
+                                `Banner ${activeSlideIdx + 1} mobile image deleted.`,
+                                'hero'
+                              )
+                            }}
+                            className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                          >
+                            Delete Image
+                          </button>
+                        )}
+                      </div>
+
+                      {activeBanner.mobileImageUrl ? (
+                        <div className="space-y-2.5">
+                          <div className="relative mx-auto aspect-[4/3] w-full max-w-[300px] overflow-hidden border border-slate-200 bg-slate-900 text-white">
+                            <Photo
+                              src={activeBanner.mobileImageUrl}
+                              alt={activeBanner.title || `Banner ${activeSlideIdx + 1} mobile`}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <ImageDropzone
+                            label="Upload a different Mobile image"
+                            hint="Max 5 MB · Replaces the current Mobile image."
+                            disabled={uploadingImage || savingHeroBanners}
+                            onFiles={(files) => {
+                              if (files[0]) {
+                                void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                                  const next = heroBanners.map((b, i) =>
+                                    i === activeSlideIdx ? { ...b, mobileImageUrl: url } : b
+                                  )
+                                  setBannersState(next)
+                                  void persistBannerPatch(
+                                    { heroBanners: next },
+                                    `Banner ${activeSlideIdx + 1} mobile image updated.`,
+                                    'hero'
+                                  )
+                                })
+                              }
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <ImageDropzone
+                          label="Drag & drop Mobile Banner image"
+                          hint="Max 5 MB · 4:3 or 3:4 recommended for mobile."
+                          disabled={uploadingImage || savingHeroBanners}
+                          onFiles={(files) => {
+                            if (files[0]) {
+                              void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                                const next = heroBanners.map((b, i) =>
+                                  i === activeSlideIdx ? { ...b, mobileImageUrl: url } : b
+                                )
+                                setBannersState(next)
+                                void persistBannerPatch(
+                                  { heroBanners: next },
+                                  `Banner ${activeSlideIdx + 1} mobile image uploaded.`,
+                                  'hero'
+                                )
+                              })
+                            }
+                          }}
+                        />
+                      )}
+
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Mobile Image URL</span>
+                        <input
+                          value={activeBanner.mobileImageUrl ?? ''}
+                          onChange={(e) =>
+                            updateSlide(activeSlideIdx, {
+                              mobileImageUrl: e.target.value || null,
+                            })
+                          }
+                          placeholder="Optional — leave blank to use Desktop image"
+                          className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+                    <button
+                      type="button"
+                      onClick={addNewHeroBanner}
+                      className="inline-flex min-h-10 items-center gap-1.5 border border-brand bg-white px-4 text-xs font-bold text-brand hover:bg-brand hover:text-white"
+                    >
+                      <Icon name="plus" size={15} /> New Hero Banner
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingHeroBanners || uploadingImage}
+                      className={`${DARK_BTN} bg-brand px-6 hover:bg-navy`}
+                    >
+                      {savingHeroBanners ? 'Saving Hero Banners...' : 'Save Hero Banners'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* 2. OFFER BANNER (Full Width, Bottom) */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void persistBannerPatch(
+                      {
+                        offerEyebrow: settings.offerEyebrow,
+                        offerTitle: settings.offerTitle,
+                        offerSubtitle: settings.offerSubtitle,
+                        offerImageUrl: settings.offerImageUrl,
+                        offerMobileImageUrl: settings.offerMobileImageUrl?.trim() || null,
+                      },
+                      'Offer banner saved.',
+                      'offer'
+                    )
+                  }}
+                  className="space-y-6 border border-slate-200 bg-white p-5 sm:p-6"
                 >
-                  {savingSettings ? 'Saving Hero Banner...' : 'Save Hero Banner'}
-                </button>
-              </form>
-
-              {/* Offer Banner Card */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void persistBannerPatch(
-                    {
-                      offerEyebrow: settings.offerEyebrow,
-                      offerTitle: settings.offerTitle,
-                      offerSubtitle: settings.offerSubtitle,
-                      offerImageUrl: settings.offerImageUrl,
-                      offerMobileImageUrl: settings.offerMobileImageUrl?.trim() || null,
-                    },
-                    'Offer banner saved to database.'
-                  )
-                }}
-                className="space-y-4 border border-slate-200 bg-white p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                  <div>
+                  <div className="border-b border-slate-200 pb-4">
                     <h2 className="font-display text-xl font-bold">Offer Banner</h2>
                     <p className="text-xs text-neutral-500">
-                      Mid-page promotional offer banner with Desktop &amp; Mobile responsive image support.
+                      Mid-page promotional offer banner with separate Desktop &amp; Mobile image previews and uploads.
                     </p>
                   </div>
-                  <div className="inline-flex border border-slate-300 bg-[#f8fafc] p-0.5 text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setOfferPreviewDevice('desktop')}
-                      className={`px-2.5 py-1 transition-colors ${
-                        offerPreviewDevice === 'desktop'
-                          ? 'bg-ink text-white'
-                          : 'text-neutral-600 hover:text-ink'
-                      }`}
-                    >
-                      Desktop
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setOfferPreviewDevice('mobile')}
-                      className={`px-2.5 py-1 transition-colors ${
-                        offerPreviewDevice === 'mobile'
-                          ? 'bg-ink text-white'
-                          : 'text-neutral-600 hover:text-ink'
-                      }`}
-                    >
-                      Mobile
-                    </button>
-                  </div>
-                </div>
 
-                <div
-                  className={`relative w-full overflow-hidden border border-slate-200 bg-navy text-white ${
-                    offerPreviewDevice === 'mobile'
-                      ? 'mx-auto aspect-[4/3] max-w-[340px]'
-                      : 'aspect-[16/9]'
-                  }`}
-                >
-                  {(offerPreviewDevice === 'mobile'
-                    ? settings.offerMobileImageUrl || settings.offerImageUrl
-                    : settings.offerImageUrl) && (
-                    <Photo
-                      src={
-                        offerPreviewDevice === 'mobile'
-                          ? settings.offerMobileImageUrl || settings.offerImageUrl
-                          : settings.offerImageUrl
-                      }
-                      alt="Offer banner preview"
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                  <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
-                  <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
-                    {offerPreviewDevice === 'mobile'
-                      ? settings.offerMobileImageUrl
-                        ? 'Mobile Custom'
-                        : 'Mobile (Desktop Fallback)'
-                      : 'Desktop'}
-                  </span>
-                  <div className="absolute inset-x-4 bottom-4 space-y-1">
-                    <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
-                      {settings.offerEyebrow}
-                    </p>
-                    <p className="font-display text-xl leading-tight font-bold sm:text-2xl">
-                      {settings.offerTitle}
-                    </p>
-                    <p className="line-clamp-2 max-w-[38ch] text-xs text-neutral-200">
-                      {settings.offerSubtitle}
-                    </p>
-                  </div>
-                </div>
-
-                <ImageDropzone
-                  label="Drag & drop Desktop Offer Banner image"
-                  hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and saves immediately."
-                  disabled={uploadingImage || savingSettings}
-                  onFiles={(files) => {
-                    if (files[0]) {
-                      void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
-                        setSettings((prev) => ({ ...prev, offerImageUrl: url }))
-                        void persistBannerPatch(
-                          { offerImageUrl: url },
-                          'Offer banner image uploaded to Cloudinary and saved.'
-                        )
-                      })
-                    }
-                  }}
-                />
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Offer Eyebrow</span>
-                    <input
-                      value={settings.offerEyebrow}
-                      onChange={(e) => setSettings({ ...settings, offerEyebrow: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Offer Banner Title</span>
-                    <input
-                      value={settings.offerTitle}
-                      onChange={(e) => setSettings({ ...settings, offerTitle: e.target.value })}
-                      className="min-h-10 w-full border border-slate-300 px-3"
-                    />
-                  </label>
-                </div>
-
-                <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Offer Subtitle</span>
-                  <input
-                    value={settings.offerSubtitle}
-                    onChange={(e) => setSettings({ ...settings, offerSubtitle: e.target.value })}
-                    className="min-h-10 w-full border border-slate-300 px-3"
-                  />
-                </label>
-
-                <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Desktop Offer Image URL</span>
-                  <input
-                    value={settings.offerImageUrl}
-                    onChange={(e) => setSettings({ ...settings, offerImageUrl: e.target.value })}
-                    placeholder="https://res.cloudinary.com/..."
-                    className="min-h-10 w-full border border-slate-300 px-3 font-mono text-xs"
-                  />
-                </label>
-
-                {mediaAssets.length > 0 && (
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Or pick Desktop image from Media Library</span>
-                    <select
-                      value={
-                        mediaAssets.some((a) => a.url === settings.offerImageUrl)
-                          ? settings.offerImageUrl
-                          : ''
-                      }
-                      onChange={(e) => {
-                        const url = e.target.value
-                        if (!url) return
-                        setSettings((prev) => ({ ...prev, offerImageUrl: url }))
-                        void persistBannerPatch(
-                          { offerImageUrl: url },
-                          'Offer banner updated from Media Library.'
-                        )
-                      }}
-                      className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
-                    >
-                      <option value="">Select uploaded image...</option>
-                      {mediaAssets.map((a) => (
-                        <option key={a.id} value={a.url}>
-                          {a.folder} — {a.publicId.split('/').pop()}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-
-                {/* Mobile Responsive Offer Banner Upload */}
-                <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold tracking-wider text-ink uppercase">
-                        Mobile Responsive Offer Image (Optional)
-                      </p>
-                      <p className="text-[11px] text-neutral-500">
-                        Shown on mobile screens (&lt; 640px). Leave blank to use Desktop image.
-                      </p>
-                    </div>
-                    {settings.offerMobileImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSettings((prev) => ({ ...prev, offerMobileImageUrl: null }))
-                          void persistBannerPatch(
-                            { offerMobileImageUrl: null },
-                            'Mobile offer image cleared (using desktop fallback).'
-                          )
-                        }}
-                        className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
-                      >
-                        Clear Mobile Image
-                      </button>
-                    )}
-                  </div>
-
-                  <ImageDropzone
-                    label="Drag & drop Mobile Offer Banner image"
-                    hint="Max 5 MB · Original quality (uncompressed). Uploads to Cloudinary and updates mobile offer banner immediately"
-                    disabled={uploadingImage || savingSettings}
-                    onFiles={(files) => {
-                      if (files[0]) {
-                        void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
-                          setSettings((prev) => ({ ...prev, offerMobileImageUrl: url }))
-                          setOfferPreviewDevice('mobile')
-                          void persistBannerPatch(
-                            { offerMobileImageUrl: url },
-                            'Mobile offer banner image uploaded and saved.'
-                          )
-                        })
-                      }
-                    }}
-                  />
-
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-semibold">Mobile Offer Image URL</span>
-                    <input
-                      value={settings.offerMobileImageUrl ?? ''}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          offerMobileImageUrl: e.target.value || null,
-                        })
-                      }
-                      placeholder="Optional — leave blank to use Desktop image on mobile"
-                      className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
-                    />
-                  </label>
-
-                  {mediaAssets.length > 0 && (
-                    <label className="block text-xs">
-                      <span className="mb-1 block font-semibold">Pick Mobile image from Media Library</span>
-                      <select
-                        value={
-                          settings.offerMobileImageUrl &&
-                          mediaAssets.some((a) => a.url === settings.offerMobileImageUrl)
-                            ? settings.offerMobileImageUrl
-                            : ''
+                  {/* Offer Copy Fields */}
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Offer Eyebrow</span>
+                      <input
+                        value={settings.offerEyebrow}
+                        onChange={(e) =>
+                          setSettings({ ...settings, offerEyebrow: e.target.value })
                         }
-                        onChange={(e) => {
-                          const url = e.target.value || null
-                          setSettings((prev) => ({ ...prev, offerMobileImageUrl: url }))
-                          if (url) {
-                            setOfferPreviewDevice('mobile')
-                            void persistBannerPatch(
-                              { offerMobileImageUrl: url },
-                              'Mobile offer banner updated from Media Library.'
-                            )
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Offer Banner Title</span>
+                      <input
+                        value={settings.offerTitle}
+                        onChange={(e) => setSettings({ ...settings, offerTitle: e.target.value })}
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Offer Subtitle</span>
+                      <input
+                        value={settings.offerSubtitle}
+                        onChange={(e) =>
+                          setSettings({ ...settings, offerSubtitle: e.target.value })
+                        }
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Separate Desktop & Mobile Previews + Uploaders */}
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    {/* Desktop Offer Banner */}
+                    <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                      <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                        Desktop Offer Banner
+                      </p>
+                      <div className="relative aspect-[16/7] w-full overflow-hidden border border-slate-200 bg-navy text-white">
+                        {settings.offerImageUrl && (
+                          <Photo
+                            src={settings.offerImageUrl}
+                            alt="Desktop offer banner preview"
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                        <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
+                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                          Desktop
+                        </span>
+                        <div className="absolute inset-x-4 bottom-4 space-y-1">
+                          <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
+                            {settings.offerEyebrow}
+                          </p>
+                          <p className="font-display text-lg leading-tight font-bold sm:text-xl">
+                            {settings.offerTitle}
+                          </p>
+                          <p className="line-clamp-1 max-w-[38ch] text-xs text-neutral-200">
+                            {settings.offerSubtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <ImageDropzone
+                        label="Drag & drop Desktop Offer Banner image"
+                        hint="Max 5 MB · Original quality. Uploads and saves immediately."
+                        disabled={uploadingImage || savingOfferBanner}
+                        onFiles={(files) => {
+                          if (files[0]) {
+                            void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                              setSettings((prev) => ({ ...prev, offerImageUrl: url }))
+                              void persistBannerPatch(
+                                { offerImageUrl: url },
+                                'Desktop offer banner image uploaded and saved.',
+                                'offer'
+                              )
+                            })
                           }
                         }}
-                        className="min-h-9 w-full border border-slate-300 bg-white px-3 text-xs"
-                      >
-                        <option value="">Select uploaded image...</option>
-                        {mediaAssets.map((a) => (
-                          <option key={a.id} value={a.url}>
-                            {a.folder} — {a.publicId.split('/').pop()}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
+                      />
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Desktop Offer Image URL</span>
+                        <input
+                          value={settings.offerImageUrl}
+                          onChange={(e) =>
+                            setSettings({ ...settings, offerImageUrl: e.target.value })
+                          }
+                          placeholder="Enter image URL"
+                          className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                        />
+                      </label>
+                    </div>
 
-                <button
-                  type="submit"
-                  disabled={savingSettings || uploadingImage}
-                  className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
-                >
-                  {savingSettings ? 'Saving Offer Banner...' : 'Save Offer Banner'}
-                </button>
-              </form>
-            </div>
-          )}
+                    {/* Mobile Offer Banner */}
+                    <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                            Mobile Offer Banner (Optional)
+                          </p>
+                          <p className="text-[11px] text-neutral-500">
+                            Shown on mobile (&lt; 640px). Leave blank to use Desktop image.
+                          </p>
+                        </div>
+                        {settings.offerMobileImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSettings((prev) => ({ ...prev, offerMobileImageUrl: null }))
+                              void persistBannerPatch(
+                                { offerMobileImageUrl: null },
+                                'Mobile offer image cleared (using desktop fallback).',
+                                'offer'
+                              )
+                            }}
+                            className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                          >
+                            Clear Mobile Image
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="relative mx-auto aspect-[4/3] w-full max-w-[320px] overflow-hidden border border-slate-200 bg-navy text-white">
+                        {(settings.offerMobileImageUrl || settings.offerImageUrl) && (
+                          <Photo
+                            src={settings.offerMobileImageUrl || settings.offerImageUrl}
+                            alt="Mobile offer banner preview"
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                        <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
+                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                          {settings.offerMobileImageUrl
+                            ? 'Mobile Custom'
+                            : 'Mobile (Desktop Fallback)'}
+                        </span>
+                        <div className="absolute inset-x-4 bottom-4 space-y-1">
+                          <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
+                            {settings.offerEyebrow}
+                          </p>
+                          <p className="font-display text-lg leading-tight font-bold">
+                            {settings.offerTitle}
+                          </p>
+                          <p className="line-clamp-1 text-xs text-neutral-200">
+                            {settings.offerSubtitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <ImageDropzone
+                        label="Drag & drop Mobile Offer Banner image"
+                        hint="Max 5 MB · Original quality. Uploads and updates mobile banner immediately."
+                        disabled={uploadingImage || savingOfferBanner}
+                        onFiles={(files) => {
+                          if (files[0]) {
+                            void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                              setSettings((prev) => ({ ...prev, offerMobileImageUrl: url }))
+                              void persistBannerPatch(
+                                { offerMobileImageUrl: url },
+                                'Mobile offer banner image uploaded and saved.',
+                                'offer'
+                              )
+                            })
+                          }
+                        }}
+                      />
+
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Mobile Offer Image URL</span>
+                        <input
+                          value={settings.offerMobileImageUrl ?? ''}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              offerMobileImageUrl: e.target.value || null,
+                            })
+                          }
+                          placeholder="Optional — leave blank to use Desktop image on mobile"
+                          className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingOfferBanner || uploadingImage}
+                      className={`${DARK_BTN} bg-brand px-6 hover:bg-navy`}
+                    >
+                      {savingOfferBanner ? 'Saving Offer Banner...' : 'Save Offer Banner'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )
+          })()}
 
           {/* TAB 3: ORDERS */}
           {tab === 'orders' && (
             <div className="space-y-4">
+              {/* Orders Overview Boxes */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="border border-slate-200 border-t-2 border-t-brand bg-white p-4">
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Total Orders
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold text-ink">
+                    {stats.totalOrders}
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    {stats.paidCount} paid · {stats.pendingPaymentCount} pending
+                  </p>
+                </div>
+                <div className="border border-slate-200 border-t-2 border-t-amber-500 bg-white p-4">
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Open / Processing
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold text-ink">
+                    {stats.openOrders}
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-500">Confirmed or packing</p>
+                </div>
+                <div className="border border-slate-200 border-t-2 border-t-emerald-600 bg-white p-4">
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Shipped &amp; Delivered
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold text-ink">
+                    {orders.filter((o) => ['shipped', 'delivered'].includes(o.orderStatus)).length}
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-500">Fulfilled orders</p>
+                </div>
+                <div className="border border-slate-200 border-t-2 border-t-navy bg-white p-4">
+                  <p className="text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
+                    Paid Revenue
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold text-ink">
+                    {money(stats.revenue)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    Pending: {money(stats.pendingRevenue)}
+                  </p>
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white p-4">
                 <input
                   type="search"
@@ -3180,7 +3684,7 @@ export function AdminClient({
                 </p>
               ) : (
                 <div className="space-y-4">
-                  {filteredOrders.map((order) => {
+                  {paginatedOrders.map((order) => {
                     const draft = orderDrafts[order.id] || {
                       status: order.orderStatus,
                       paymentStatus: order.paymentStatus,
@@ -3349,7 +3853,7 @@ export function AdminClient({
                               }
                               className="size-4 accent-brand"
                             />
-                            Email via Brevo
+                            Send Order Update Email
                           </label>
                           <button
                             type="button"
@@ -3363,6 +3867,57 @@ export function AdminClient({
                       </article>
                     )
                   })}
+                </div>
+              )}
+
+              {filteredOrders.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3 text-xs">
+                  <p className="text-neutral-600">
+                    Showing{' '}
+                    <strong className="text-ink">
+                      {(Math.min(orderPage, totalOrderPages) - 1) * ORDERS_PER_PAGE + 1}
+                    </strong>
+                    –
+                    <strong className="text-ink">
+                      {Math.min(
+                        Math.min(orderPage, totalOrderPages) * ORDERS_PER_PAGE,
+                        filteredOrders.length
+                      )}
+                    </strong>{' '}
+                    of <strong className="text-ink">{filteredOrders.length}</strong> orders
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={orderPage <= 1}
+                      onClick={() => setOrderPage((p) => Math.max(1, p - 1))}
+                      className="min-h-8 border border-slate-300 bg-white px-2.5 font-semibold text-ink hover:border-brand disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    {Array.from({ length: totalOrderPages }, (_, i) => i + 1).map((pageNum) => (
+                      <button
+                        key={`ord-page-${pageNum}`}
+                        type="button"
+                        onClick={() => setOrderPage(pageNum)}
+                        className={`min-h-8 min-w-8 border px-2 font-bold ${
+                          Math.min(orderPage, totalOrderPages) === pageNum
+                            ? 'border-ink bg-ink text-white'
+                            : 'border-slate-200 bg-white text-neutral-700 hover:border-brand'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={orderPage >= totalOrderPages}
+                      onClick={() => setOrderPage((p) => Math.min(totalOrderPages, p + 1))}
+                      className="min-h-8 border border-slate-300 bg-white px-2.5 font-semibold text-ink hover:border-brand disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -3430,12 +3985,12 @@ export function AdminClient({
                     Gateway Mode
                   </p>
                   <p className="mt-1.5 font-display text-xl font-bold text-ink sm:text-2xl">
-                    {integrations.razorpay ? 'Razorpay Live' : 'Sandbox Demo'}
+                    {integrations.razorpay ? 'Gateway Live' : 'Sandbox Demo'}
                   </p>
                   <p className="mt-1 text-xs text-neutral-600">
                     {integrations.razorpay
                       ? 'API signature + live verify enabled'
-                      : 'Add RAZORPAY_KEY_ID & SECRET in .env'}
+                      : 'Gateway keys pending in .env'}
                   </p>
                 </div>
               </div>
@@ -3446,7 +4001,7 @@ export function AdminClient({
                   type="search"
                   value={paymentQuery}
                   onChange={(e) => setPaymentQuery(e.target.value)}
-                  placeholder="Search order #, Razorpay order/payment ID, customer..."
+                  placeholder="Search order #, payment/order ID, customer..."
                   className="min-h-10 w-full border border-slate-300 bg-[#f8fafc] px-3 text-sm sm:max-w-sm"
                 />
                 <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
@@ -3478,7 +4033,7 @@ export function AdminClient({
               {/* Transactions List */}
               {filteredPayments.length === 0 ? (
                 <p className="border border-slate-200 bg-white p-8 text-center text-sm text-neutral-600">
-                  No Razorpay transactions match the selected filter.
+                  No transactions match the selected filter.
                 </p>
               ) : (
                 <>
@@ -3547,7 +4102,7 @@ export function AdminClient({
                                 >
                                   {syncingPaymentId === order.id
                                     ? 'Checking...'
-                                    : 'Check Razorpay'}
+                                    : 'Verify Payment'}
                                 </button>
                               )}
                             {order.paymentStatus !== 'paid' && (
@@ -3595,7 +4150,7 @@ export function AdminClient({
                         <th className="px-4 py-3">Order &amp; Date</th>
                         <th className="px-4 py-3">Customer</th>
                         <th className="px-4 py-3">Amount</th>
-                        <th className="px-4 py-3">Razorpay IDs</th>
+                        <th className="px-4 py-3">Transaction IDs</th>
                         <th className="px-4 py-3">Payment Status</th>
                         <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
@@ -3613,7 +4168,7 @@ export function AdminClient({
                                 {new Date(order.createdAt).toLocaleString()}
                               </p>
                               <span className="mt-1 inline-block bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase">
-                                {order.paymentProvider === 'razorpay' ? 'Razorpay' : 'Demo'} ·{' '}
+                                {order.paymentProvider === 'razorpay' ? 'Online' : 'Demo'} ·{' '}
                                 {order.checkoutType}
                               </span>
                             </td>
@@ -3670,7 +4225,7 @@ export function AdminClient({
                                     >
                                       {syncingPaymentId === order.id
                                         ? 'Checking...'
-                                        : 'Check Razorpay'}
+                                        : 'Verify Payment'}
                                     </button>
                                   )}
                                 {order.paymentStatus !== 'paid' && (
@@ -3719,242 +4274,83 @@ export function AdminClient({
 
           {/* TAB 4: CUSTOMERS & EMAIL LOGS */}
           {tab === 'customers' && (
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-6">
               <section className="border border-slate-200 bg-white p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-xl font-bold">
-                    Registered Users ({usersList.length})
-                  </h2>
-                  <div className="flex gap-1">
-                    {(
-                      [
-                        ['all', 'All'],
-                        ['customer', 'Customers'],
-                        ['admin', 'Admins'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setRoleFilter(key)}
-                        className={`px-2.5 py-1 text-[11px] font-bold ${
-                          roleFilter === key
-                            ? 'bg-ink text-white'
-                            : 'border border-slate-200 bg-[#f8fafc] text-neutral-700'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div>
+                    <h2 className="font-display text-xl font-bold">
+                      Registered Customers ({registeredCustomers.length})
+                    </h2>
+                    <p className="text-xs text-neutral-500">
+                      Customer accounts registered on the storefront with order history and total spend.
+                    </p>
                   </div>
                 </div>
-                {/* Mobile Users List */}
-                <div className="grid gap-3 md:hidden">
-                  {usersList
-                    .filter((u) => roleFilter === 'all' || u.role === roleFilter)
-                    .map((u) => (
-                      <div
-                        key={u.id}
-                        className="flex flex-col gap-2.5 border border-slate-200 bg-[#f8fafc] p-3.5 text-xs"
-                      >
-                        <div className="flex items-start justify-between gap-2">
+
+                {registeredCustomers.length === 0 ? (
+                  <p className="border border-dashed border-slate-200 bg-[#f8fafc] p-8 text-center text-sm text-neutral-600">
+                    No registered customers yet.
+                  </p>
+                ) : (
+                  <>
+                    {/* Mobile Customers List */}
+                    <div className="grid gap-3 md:hidden">
+                      {registeredCustomers.map((u) => (
+                        <div
+                          key={u.id}
+                          className="flex flex-col gap-2 border border-slate-200 bg-[#f8fafc] p-3.5 text-xs"
+                        >
                           <div className="min-w-0">
                             <p className="truncate font-bold text-ink">{u.name}</p>
                             <p className="truncate text-neutral-500">{u.email}</p>
                           </div>
-                          <select
-                            aria-label={`Mobile role for ${u.email}`}
-                            disabled={u.id === currentUser.id || updatingRoleId === u.id}
-                            value={u.role}
-                            onChange={(e) =>
-                              void handleUpdateUserRole(
-                                u.id,
-                                e.target.value === 'admin' ? 'admin' : 'customer'
-                              )
-                            }
-                            className={`shrink-0 border px-2 py-1 text-[11px] font-bold uppercase disabled:opacity-75 ${
-                              u.role === 'admin'
-                                ? 'border-navy bg-navy text-white'
-                                : 'border-slate-300 bg-white text-neutral-800'
-                            }`}
-                          >
-                            <option value="customer" className="bg-white text-ink">
-                              customer
-                            </option>
-                            <option value="admin" className="bg-white text-ink">
-                              admin
-                            </option>
-                          </select>
+                          <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-[11px] text-neutral-600">
+                            <span>
+                              Orders: <strong>{u.orderCount}</strong>
+                            </span>
+                            <span>
+                              Spent: <strong className="text-ink">{money(u.totalSpent)}</strong>
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-[11px] text-neutral-600">
-                          <span>Orders: <strong>{u.orderCount}</strong></span>
-                          <span>Spent: <strong className="text-ink">{money(u.totalSpent)}</strong></span>
-                        </div>
-                      </div>
-                    ))}
-                </div>
+                      ))}
+                    </div>
 
-                {/* Desktop Users Table */}
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead className="border-b border-slate-200 bg-[#f8fafc] text-[11px] uppercase">
-                      <tr>
-                        <th className="px-3 py-2.5">User</th>
-                        <th className="px-3 py-2.5">MySQL Role</th>
-                        <th className="px-3 py-2.5">Orders</th>
-                        <th className="px-3 py-2.5">Spent</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {usersList
-                        .filter((u) => roleFilter === 'all' || u.role === roleFilter)
-                        .map((u) => (
-                          <tr key={u.id}>
-                            <td className="px-3 py-2.5">
-                              <p className="font-bold">{u.name}</p>
-                              <p className="text-xs text-neutral-500">{u.email}</p>
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <select
-                                aria-label={`Role for ${u.email}`}
-                                disabled={u.id === currentUser.id || updatingRoleId === u.id}
-                                value={u.role}
-                                onChange={(e) =>
-                                  void handleUpdateUserRole(
-                                    u.id,
-                                    e.target.value === 'admin' ? 'admin' : 'customer'
-                                  )
-                                }
-                                className={`border px-2 py-1 text-[11px] font-bold uppercase disabled:opacity-75 ${
-                                  u.role === 'admin'
-                                    ? 'border-navy bg-navy text-white'
-                                    : 'border-slate-300 bg-slate-100 text-neutral-800'
-                                }`}
-                              >
-                                <option value="customer" className="bg-white text-ink">
-                                  customer
-                                </option>
-                                <option value="admin" className="bg-white text-ink">
-                                  admin
-                                </option>
-                              </select>
-                            </td>
-                            <td className="px-3 py-2.5">{u.orderCount}</td>
-                            <td className="px-3 py-2.5 font-bold">{money(u.totalSpent)}</td>
+                    {/* Desktop Customers Table */}
+                    <div className="hidden overflow-x-auto md:block">
+                      <table className="w-full text-left text-xs sm:text-sm">
+                        <thead className="border-b border-slate-200 bg-[#f8fafc] text-[11px] uppercase">
+                          <tr>
+                            <th className="px-4 py-3">Customer</th>
+                            <th className="px-4 py-3">Phone</th>
+                            <th className="px-4 py-3">Orders</th>
+                            <th className="px-4 py-3">Total Spent</th>
+                            <th className="px-4 py-3">Joined</th>
                           </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section className="space-y-4 border border-slate-200 bg-white p-5">
-                <div className="border border-slate-200 bg-[#f8fafc] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-display text-lg font-bold">Brevo Live Connection Check</h2>
-                      <p className="text-xs text-neutral-600">
-                        Verify your Brevo API key &amp; active sender, or send a live test email.
-                      </p>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {registeredCustomers.map((u) => (
+                            <tr key={u.id} className="hover:bg-[#f8fafc]">
+                              <td className="px-4 py-3">
+                                <p className="font-bold text-ink">{u.name}</p>
+                                <p className="text-xs text-neutral-500">{u.email}</p>
+                              </td>
+                              <td className="px-4 py-3 text-xs text-neutral-600">
+                                {u.phone || '—'}
+                              </td>
+                              <td className="px-4 py-3 font-semibold">{u.orderCount}</td>
+                              <td className="px-4 py-3 font-bold text-ink">
+                                {money(u.totalSpent)}
+                              </td>
+                              <td className="px-4 py-3 text-xs text-neutral-500">
+                                {new Date(u.createdAt).toLocaleDateString()}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                    <button
-                      type="button"
-                      disabled={testingBrevo}
-                      onClick={handleVerifyBrevo}
-                      className="min-h-9 border border-slate-300 bg-white px-3 text-xs font-bold hover:border-brand disabled:opacity-50"
-                    >
-                      {testingBrevo ? 'Checking...' : 'Verify Brevo Key'}
-                    </button>
-                  </div>
-
-                  {brevoStatus && (
-                    <div className="mt-3 border border-slate-200 bg-white p-3 text-xs">
-                      <p>
-                        <strong>Status:</strong>{' '}
-                        <span
-                          className={
-                            brevoStatus.connected && brevoStatus.senderVerified
-                              ? 'font-bold text-emerald-700'
-                              : 'font-bold text-amber-800'
-                          }
-                        >
-                          {brevoStatus.connected
-                            ? brevoStatus.senderVerified
-                              ? 'Connected & Sender Verified'
-                              : 'Connected (Sender unverified)'
-                            : 'Disconnected'}
-                        </span>
-                      </p>
-                      {brevoStatus.accountEmail && (
-                        <p className="mt-1 text-neutral-600">
-                          Account: <strong>{brevoStatus.accountEmail}</strong> · Sender:{' '}
-                          <strong>
-                            {brevoStatus.senderName} &lt;{brevoStatus.senderEmail}&gt;
-                          </strong>
-                          {brevoStatus.creditsRemaining != null &&
-                            ` · Credits: ${brevoStatus.creditsRemaining}`}
-                        </p>
-                      )}
-                      {brevoStatus.error && (
-                        <p className="mt-1 text-red-700">{brevoStatus.error}</p>
-                      )}
-                    </div>
-                  )}
-
-                  <form onSubmit={handleSendBrevoTest} className="mt-3 flex flex-wrap gap-2">
-                    <input
-                      type="email"
-                      required
-                      value={testEmailTo}
-                      onChange={(e) => setTestEmailTo(e.target.value)}
-                      placeholder="recipient@example.com"
-                      aria-label="Test email recipient"
-                      className="min-h-10 w-full min-w-0 border border-slate-300 bg-white px-3 text-xs sm:min-w-[210px] sm:flex-1"
-                    />
-                    <button
-                      type="submit"
-                      disabled={testingBrevo}
-                      className="min-h-10 bg-brand px-4 text-xs font-bold text-white hover:bg-navy disabled:opacity-50"
-                    >
-                      {testingBrevo ? 'Sending...' : 'Send Test Email'}
-                    </button>
-                  </form>
-                </div>
-
-                <h2 className="font-display text-xl font-bold">
-                  Brevo Email Delivery Logs ({emailLogs.length})
-                </h2>
-                {emailLogs.length === 0 ? (
-                  <p className="border border-dashed border-slate-200 bg-[#f8fafc] p-6 text-center text-sm text-neutral-600">
-                    No transactional emails triggered yet.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-slate-200 text-xs sm:text-sm">
-                    {emailLogs.map((log) => (
-                      <li key={log.id} className="py-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-bold">{log.subject}</span>
-                          <span
-                            className={`shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase ${
-                              log.status === 'sent'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : log.status === 'failed'
-                                  ? 'bg-red-100 text-red-800'
-                                  : 'bg-amber-100 text-amber-900'
-                            }`}
-                          >
-                            {log.status}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-neutral-600">
-                          To: {log.recipientEmail} · {log.templateType}
-                        </p>
-                        {log.errorMessage && (
-                          <p className="mt-1 text-xs text-amber-800">{log.errorMessage}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                  </>
                 )}
               </section>
             </div>
@@ -3962,7 +4358,7 @@ export function AdminClient({
 
           {/* TAB: SHIPPING & WEIGHT SETTINGS */}
           {tab === 'shipping' && (
-            <div className="max-w-4xl space-y-6">
+            <div className="w-full space-y-6">
               <form
                 onSubmit={handleSaveSettings}
                 className="space-y-6 border border-slate-200 bg-white p-6"
@@ -4317,12 +4713,17 @@ export function AdminClient({
 
           {/* TAB 5: SETTINGS & TAXONOMY */}
           {tab === 'settings' && (
-            <div className="max-w-4xl">
+            <div className="w-full">
               <form
                 onSubmit={handleSaveSettings}
-                className="space-y-5 border border-slate-200 bg-white p-6"
+                className="space-y-6 border border-slate-200 bg-white p-6"
               >
-                <h2 className="font-display text-xl font-bold">Storefront &amp; Currency Settings</h2>
+                <div className="border-b border-slate-200 pb-3">
+                  <h2 className="font-display text-xl font-bold">Storefront &amp; Currency Settings</h2>
+                  <p className="text-xs text-neutral-500">
+                    Configure store identity, currency, support contact, and storefront copy.
+                  </p>
+                </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-sm">
@@ -4347,7 +4748,7 @@ export function AdminClient({
                       }}
                       className="min-h-10 w-full border border-slate-300 bg-white px-3"
                     >
-                      <option value="INR">INR (₹) — Razorpay India</option>
+                      <option value="INR">INR (₹) — India</option>
                       <option value="USD">USD ($) — International</option>
                     </select>
                   </label>
@@ -4377,33 +4778,6 @@ export function AdminClient({
                     />
                   </label>
                 </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-[#f8fafc] p-4">
-                  <div>
-                    <p className="text-sm font-bold text-ink">Weight &amp; Shipping Rates</p>
-                    <p className="text-xs text-neutral-500">
-                      Manage base kg rate, per-additional-kg price, and non-weight shipping rules on the dedicated Shipping &amp; Weight page.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('shipping')}
-                    className="border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-ink hover:border-brand hover:text-brand"
-                  >
-                    Open Shipping &amp; Weight →
-                  </button>
-                </div>
-
-                <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">Announcement Bar Text</span>
-                  <input
-                    value={settings.announcementText}
-                    onChange={(e) =>
-                      setSettings({ ...settings, announcementText: e.target.value })
-                    }
-                    className="min-h-10 w-full border border-slate-300 px-3"
-                  />
-                </label>
 
                 <label className="block text-sm">
                   <span className="mb-1 block font-semibold">Store Tagline</span>
@@ -4457,82 +4831,210 @@ export function AdminClient({
                   </label>
                 </div>
 
-                <label className="block text-sm">
-                  <span className="mb-1 block font-semibold">About Moto Master Copy</span>
-                  <textarea
-                    rows={3}
-                    value={settings.aboutText}
-                    onChange={(e) => setSettings({ ...settings, aboutText: e.target.value })}
-                    className="w-full border border-slate-300 p-3"
-                  />
-                </label>
-
-                <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-ink">About Page Image</p>
-                      <p className="text-xs text-neutral-600">
-                        Displayed on the About Moto Master page alongside your store story.
-                      </p>
-                    </div>
-                    {settings.aboutImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSettings((prev) => ({ ...prev, aboutImageUrl: null }))
-                          void persistBannerPatch(
-                            { aboutImageUrl: null },
-                            'About page image cleared.'
-                          )
-                        }}
-                        className="border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
-                      >
-                        Remove Image
-                      </button>
-                    )}
+                {/* Separate About Page Section */}
+                <div className="space-y-4 border-t border-slate-200 pt-5">
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-ink">About Page</h3>
+                    <p className="text-xs text-neutral-500">
+                      Manage the story text and featured image displayed on your storefront&apos;s About page.
+                    </p>
                   </div>
 
-                  {settings.aboutImageUrl && (
-                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white p-2">
-                      <img
-                        src={settings.aboutImageUrl}
-                        alt="About page preview"
-                        className="h-44 w-full rounded object-cover"
-                      />
-                    </div>
-                  )}
-
-                  <ImageDropzone
-                    label="Drag & drop About Page image"
-                    hint="Compressed to WebP & uploaded to Cloudinary automatically"
-                    disabled={uploadingImage || savingSettings}
-                    onFiles={(files) => {
-                      if (files[0]) {
-                        void handleCloudinaryUpload(files[0], 'motomaster/about', (url) => {
-                          setSettings((prev) => ({ ...prev, aboutImageUrl: url }))
-                          void persistBannerPatch(
-                            { aboutImageUrl: url },
-                            'About page image uploaded and saved.'
-                          )
-                        })
-                      }
-                    }}
-                  />
-
-                  <label className="block text-xs">
-                    <span className="mb-1 block font-semibold">About Image URL</span>
-                    <input
-                      value={settings.aboutImageUrl ?? ''}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          aboutImageUrl: e.target.value || null,
-                        })
-                      }
-                      placeholder="https://res.cloudinary.com/..."
-                      className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">About Page Story Copy</span>
+                    <textarea
+                      rows={4}
+                      value={settings.aboutText}
+                      onChange={(e) => setSettings({ ...settings, aboutText: e.target.value })}
+                      className="w-full border border-slate-300 p-3"
                     />
                   </label>
+
+                  <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-ink">About Page Image</p>
+                        <p className="text-xs text-neutral-600">
+                          Displayed on the About Moto Master page alongside your store story.
+                        </p>
+                      </div>
+                      {settings.aboutImageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSettings((prev) => ({ ...prev, aboutImageUrl: null }))
+                            void persistBannerPatch(
+                              { aboutImageUrl: null },
+                              'About page image cleared.'
+                            )
+                          }}
+                          className="border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50"
+                        >
+                          Remove Image
+                        </button>
+                      )}
+                    </div>
+
+                    {settings.aboutImageUrl && (
+                      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white p-2">
+                        <img
+                          src={settings.aboutImageUrl}
+                          alt="About page preview"
+                          className="h-44 w-full rounded object-cover"
+                        />
+                      </div>
+                    )}
+
+                    <ImageDropzone
+                      label="Drag & drop About Page image"
+                      hint="Compressed to WebP and uploaded automatically"
+                      disabled={uploadingImage || savingSettings}
+                      onFiles={(files) => {
+                        if (files[0]) {
+                          void handleCloudinaryUpload(files[0], 'motomaster/about', (url) => {
+                            setSettings((prev) => ({ ...prev, aboutImageUrl: url }))
+                            void persistBannerPatch(
+                              { aboutImageUrl: url },
+                              'About page image uploaded and saved.'
+                            )
+                          })
+                        }
+                      }}
+                    />
+
+                    <label className="block text-xs">
+                      <span className="mb-1 block font-semibold">About Image URL</span>
+                      <input
+                        value={settings.aboutImageUrl ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            aboutImageUrl: e.target.value || null,
+                          })
+                        }
+                        placeholder="Enter image URL"
+                        className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {/* Footer Address & Social Media Links */}
+                <div className="space-y-4 border-t border-slate-200 pt-5">
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-ink">
+                      Footer Address &amp; Social Media
+                    </h3>
+                    <p className="text-xs text-neutral-500">
+                      Enter your store address and social media links to display in the storefront footer. Leave any field blank to hide it.
+                    </p>
+                  </div>
+
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Store Address</span>
+                    <textarea
+                      rows={2}
+                      value={settings.storeAddress ?? ''}
+                      onChange={(e) => setSettings({ ...settings, storeAddress: e.target.value })}
+                      placeholder="Enter store address..."
+                      className="w-full border border-slate-300 p-3 text-sm"
+                    />
+                  </label>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Instagram URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.instagram ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              instagram: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://instagram.com/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Facebook URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.facebook ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              facebook: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://facebook.com/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">YouTube URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.youtube ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              youtube: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://youtube.com/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">WhatsApp URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.whatsapp ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              whatsapp: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://wa.me/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-[#f8fafc] p-4 text-sm">
@@ -5198,7 +5700,7 @@ export function AdminClient({
                           ? `Drag & drop product image(s) (${productImages.length}/${MAX_PRODUCT_IMAGES})`
                           : '4 of 4 product images added'
                       }
-                      hint="Drop 1 to 4 photos at once to auto-fill empty slots via Cloudinary"
+                      hint="Drop 1 to 4 photos at once to auto-fill empty slots"
                       multiple
                       disabled={uploadingImage || remainingSlots <= 0}
                       onFiles={(files) => {
@@ -5405,7 +5907,7 @@ export function AdminClient({
                               ].slice(0, MAX_PRODUCT_IMAGES),
                             })
                           }}
-                          placeholder="https://res.cloudinary.com/... or /assets/..."
+                          placeholder="Enter image URL"
                           className="min-h-9 w-full border border-slate-300 bg-white px-2.5 font-mono text-xs"
                         />
                       </div>
@@ -5422,7 +5924,7 @@ export function AdminClient({
                             placeholder={
                               remainingSlots <= 0
                                 ? 'Maximum 4 images reached'
-                                : 'Paste extra Cloudinary / image URL...'
+                                : 'Paste extra image URL...'
                             }
                             className="min-h-9 min-w-0 flex-1 border border-slate-300 bg-white px-2.5 font-mono text-xs disabled:bg-slate-100"
                           />

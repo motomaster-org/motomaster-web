@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Outfit, Plus_Jakarta_Sans } from 'next/font/google'
+import { Inter, Outfit, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
 import { StoreProvider } from '@/components/StoreContext'
 import { getBrands, getCategories, getStoreSettings } from '@/lib/db/catalog-repo'
@@ -21,6 +21,13 @@ const outfit = Outfit({
   display: 'swap',
 })
 
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter',
+  display: 'swap',
+})
+
 export const dynamic = 'force-dynamic'
 
 export const viewport: Viewport = {
@@ -32,7 +39,8 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getStoreSettings()
   const origin = getSiteOrigin()
-  const ogImage = absoluteUrl(settings.heroImageUrl || settings.logoUrl)
+  const firstHero = settings.heroImageUrl?.split(',')[0]?.trim()
+  const ogImage = absoluteUrl(firstHero || settings.logoUrl)
   const localDescription = `${settings.heroSubtitle} Automotive care products retail store in Angamaly, Ernakulam, Kerala.`
   return {
     metadataBase: new URL(origin),
@@ -87,7 +95,7 @@ export default async function RootLayout({
   const wishlistIds = user ? await getUserWishlistIds(user.id) : []
 
   return (
-    <html lang="en" className={`${plusJakartaSans.variable} ${outfit.variable}`}>
+    <html lang="en" className={`${plusJakartaSans.variable} ${outfit.variable} ${inter.variable}`}>
       <body
         className="min-h-dvh bg-white font-sans text-ink antialiased"
         suppressHydrationWarning

@@ -548,7 +548,7 @@ export function AccountClient({
                           updateBag(p, 1)
                           setPanel('bag')
                         }}
-                        className="rounded-lg bg-ink px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand"
+                        className="rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-navy"
                       >
                         Add to bag
                       </button>

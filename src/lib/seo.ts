@@ -56,7 +56,8 @@ export const NOINDEX_METADATA: Pick<Metadata, 'robots'> = {
 export function buildLocalBusinessJsonLd(settings: StoreSettings): Record<string, unknown> {
   const origin = getSiteOrigin()
   const logoUrl = absoluteUrl(settings.logoUrl)
-  const heroUrl = absoluteUrl(settings.heroImageUrl || settings.logoUrl)
+  const firstHero = settings.heroImageUrl?.split(',')[0]?.trim()
+  const heroUrl = absoluteUrl(firstHero || settings.logoUrl)
 
   return {
     '@context': 'https://schema.org',

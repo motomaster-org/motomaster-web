@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { setSessionCookie, verifyPassword } from '@/lib/auth'
-import { getUserByEmail, stripPassword } from '@/lib/db/user-repo'
+import { getUserByEmailOrName, stripPassword } from '@/lib/db/user-repo'
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Please enter a valid email address.'),
+  email: z.string().trim().min(1, 'Please enter your username or email.'),
   password: z.string().min(1, 'Please enter your password.'),
 })
 
@@ -19,9 +19,9 @@ export async function POST(req: Request) {
       )
     }
 
-    const user = await getUserByEmail(parsed.data.email)
+    const user = await getUserByEmailOrName(parsed.data.email)
     if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
-      return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 })
+      return NextResponse.json({ error: 'Invalid username/email or password.' }, { status: 401 })
     }
 
     const cleanUser = stripPassword(user)

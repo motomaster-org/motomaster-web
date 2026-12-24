@@ -14,7 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getStoreSettings()
   const title = `${settings.storeName} — Car Care & Detailing Products in Angamaly, Ernakulam`
   const description = `${settings.heroSubtitle} Shop car care products and detailing essentials in Angamaly, Ernakulam, Kerala.`
-  const image = absoluteUrl(settings.heroImageUrl || settings.logoUrl)
+  const firstHero = settings.heroImageUrl?.split(',')[0]?.trim()
+  const image = absoluteUrl(firstHero || settings.logoUrl)
   return {
     title,
     description,
