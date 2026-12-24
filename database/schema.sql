@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS store_settings (
   hero_subtitle TEXT NOT NULL,
   hero_image_url TEXT NOT NULL,
   hero_mobile_image_url TEXT NULL,
+  hero_banners JSON NULL,
   offer_eyebrow VARCHAR(120) NOT NULL DEFAULT '03 / Shipping offer',
   offer_title VARCHAR(160) NOT NULL DEFAULT 'Free shipping on orders ₹4,999+',
   offer_subtitle TEXT NOT NULL,
@@ -35,6 +36,8 @@ CREATE TABLE IF NOT EXISTS store_settings (
   footer_badge_text VARCHAR(160) NOT NULL DEFAULT 'Rupes & Menzerna Paint Correction Specialists',
   about_text TEXT NOT NULL,
   about_image_url TEXT NULL,
+  store_address TEXT NULL,
+  social_links JSON NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

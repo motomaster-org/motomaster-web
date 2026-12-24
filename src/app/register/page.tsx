@@ -47,7 +47,7 @@ function RegisterForm() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#f8fafc]">
+    <div className="min-h-dvh bg-white">
       <header className="border-b border-slate-200 bg-white">
         <div className={`${SHELL} flex items-center justify-between py-3`}>
           <Link href="/" aria-label="Moto Master home">

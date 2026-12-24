@@ -1134,6 +1134,8 @@ export function AdminClient({
           footerBadgeText: settings.footerBadgeText,
           aboutText: settings.aboutText,
           aboutImageUrl: settings.aboutImageUrl?.trim() || null,
+          storeAddress: settings.storeAddress,
+          socialLinks: settings.socialLinks,
         }),
       })
       const data = (await res.json()) as { settings?: StoreSettings; error?: string }
@@ -1618,8 +1620,10 @@ export function AdminClient({
                 </span>
                 {item.badge !== undefined && (
                   <span
-                    className={`px-2 py-0.5 text-[11px] font-bold ${
-                      active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
+                    className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      active
+                        ? 'bg-white text-brand'
+                        : 'bg-brand/25 text-[#93c5fd]'
                     }`}
                   >
                     {item.badge}
@@ -1767,8 +1771,10 @@ export function AdminClient({
                         </span>
                         {item.badge !== undefined && (
                           <span
-                            className={`px-2 py-0.5 text-[11px] font-bold ${
-                              active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
+                            className={`inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              active
+                                ? 'bg-white text-brand'
+                                : 'bg-brand/25 text-[#93c5fd]'
                             }`}
                           >
                             {item.badge}
@@ -4908,6 +4914,124 @@ export function AdminClient({
                         }
                         placeholder="Enter image URL"
                         className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {/* Footer Address & Social Media Links */}
+                <div className="space-y-4 border-t border-slate-200 pt-5">
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-ink">
+                      Footer Address &amp; Social Media
+                    </h3>
+                    <p className="text-xs text-neutral-500">
+                      Enter your store address and social media links to display in the storefront footer. Leave any field blank to hide it.
+                    </p>
+                  </div>
+
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Store Address</span>
+                    <textarea
+                      rows={2}
+                      value={settings.storeAddress ?? ''}
+                      onChange={(e) => setSettings({ ...settings, storeAddress: e.target.value })}
+                      placeholder="Enter store address..."
+                      className="w-full border border-slate-300 p-3 text-sm"
+                    />
+                  </label>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Instagram URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.instagram ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              instagram: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://instagram.com/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">Facebook URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.facebook ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              facebook: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://facebook.com/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">YouTube URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.youtube ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              youtube: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://youtube.com/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-semibold">WhatsApp URL</span>
+                      <input
+                        type="url"
+                        value={settings.socialLinks?.whatsapp ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            socialLinks: {
+                              ...(settings.socialLinks ?? {
+                                instagram: '',
+                                facebook: '',
+                                youtube: '',
+                                whatsapp: '',
+                              }),
+                              whatsapp: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://wa.me/..."
+                        className="min-h-10 w-full border border-slate-300 px-3"
                       />
                     </label>
                   </div>

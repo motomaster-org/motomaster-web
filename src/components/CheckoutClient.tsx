@@ -293,7 +293,7 @@ export function CheckoutClient({
   return (
     <SiteShell products={products} categories={categories}>
       <div className={`${SHELL} overflow-x-clip py-6 pb-24 lg:py-12`}>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 md:mb-8 md:border-b md:border-neutral-200 md:pb-5">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 md:mb-8 md:pb-5">
           <div>
             <p className="mb-1 text-xs font-semibold tracking-[.17em] text-brand uppercase">
               Secure Checkout
@@ -325,7 +325,7 @@ export function CheckoutClient({
             <div className="min-w-0 space-y-6 lg:col-span-7">
               {/* Account / Saved Addresses Banner */}
               {!user ? (
-                <div className="flex items-center justify-between gap-3 border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
                   <div className="min-w-0 flex-1">
                     <p className="font-display text-sm font-bold text-ink">
                       Already have an account?
@@ -343,7 +343,7 @@ export function CheckoutClient({
                   </button>
                 </div>
               ) : (
-                <div className="border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
+                <div className="rounded-xl border border-slate-200 bg-[#f8fafc] p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold tracking-widest text-brand uppercase">
@@ -413,57 +413,57 @@ export function CheckoutClient({
                         required
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
-                        placeholder="Enter full name"
-                        className="min-h-11 w-full border border-neutral-300 px-3"
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      <span className="mb-1 block font-semibold">Phone Number *</span>
-                      <input
-                        required
-                        type="tel"
-                        value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
-                        placeholder="Enter phone number"
-                        className="min-h-11 w-full border border-neutral-300 px-3"
-                      />
-                    </label>
-                  </div>
+                      placeholder="Enter full name"
+                      className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
+                    />
+                  </label>
                   <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">
-                      Email Address (Optional)
-                    </span>
+                    <span className="mb-1 block font-semibold">Phone Number *</span>
                     <input
-                      type="email"
-                      value={customerEmail}
-                      onChange={(e) => setCustomerEmail(e.target.value)}
-                      placeholder="Enter email address (optional)"
-                      className="min-h-11 w-full border border-neutral-300 px-3"
+                      required
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="Enter phone number"
+                      className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
                     />
                   </label>
                 </div>
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">
+                    Email Address (Optional)
+                  </span>
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="Enter email address (optional)"
+                    className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
+                  />
+                </label>
+              </div>
 
-                <div className="space-y-4 md:border md:border-neutral-200 md:p-5">
-                  <h2 className="font-display text-lg font-bold">Shipping Address</h2>
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Address Line 1 *</span>
-                    <input
-                      required
-                      value={line1}
-                      onChange={(e) => setLine1(e.target.value)}
-                      placeholder="Enter address line 1"
-                      className="min-h-11 w-full border border-neutral-300 px-3"
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-semibold">Address Line 2 (Optional)</span>
-                    <input
-                      value={line2}
-                      onChange={(e) => setLine2(e.target.value)}
-                      placeholder="Enter address line 2"
-                      className="min-h-11 w-full border border-neutral-300 px-3"
-                    />
-                  </label>
+              <div className="space-y-4 md:border md:border-neutral-200 md:p-5">
+                <h2 className="font-display text-lg font-bold">Shipping Address</h2>
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Address Line 1 *</span>
+                  <input
+                    required
+                    value={line1}
+                    onChange={(e) => setLine1(e.target.value)}
+                    placeholder="Enter address line 1"
+                    className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Address Line 2 (Optional)</span>
+                  <input
+                    value={line2}
+                    onChange={(e) => setLine2(e.target.value)}
+                    placeholder="Enter address line 2"
+                    className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
+                  />
+                </label>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     {/* State Dropdown */}
                     <div ref={stateRef} className="relative text-sm">
@@ -476,7 +476,7 @@ export function CheckoutClient({
                           setDistrictOpen(false)
                           setStateOpen((v) => !v)
                         }}
-                        className="flex min-h-11 w-full items-center justify-between border border-neutral-300 bg-white px-3 text-left transition-colors hover:border-brand"
+                        className="flex min-h-11 w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-3 text-left text-xs transition-colors hover:border-brand sm:text-sm"
                       >
                         <span className={`truncate ${stateName ? 'text-ink' : 'text-neutral-500'}`}>
                           {stateName || 'Select state'}
@@ -549,7 +549,7 @@ export function CheckoutClient({
                           setStateOpen(false)
                           setDistrictOpen((v) => !v)
                         }}
-                        className="flex min-h-11 w-full items-center justify-between border border-neutral-300 bg-white px-3 text-left transition-colors hover:border-brand disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+                        className="flex min-h-11 w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-3 text-left text-xs transition-colors hover:border-brand disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400 sm:text-sm"
                       >
                         <span className={`truncate ${city ? 'text-ink' : 'text-neutral-500'}`}>
                           {city || (stateName ? 'Select district' : 'Select state first')}
@@ -617,7 +617,7 @@ export function CheckoutClient({
                         value={postalCode}
                         onChange={(e) => setPostalCode(e.target.value)}
                         placeholder="Enter PIN code"
-                        className="min-h-11 w-full border border-neutral-300 px-3"
+                        className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
                       />
                     </label>
                   </div>
@@ -627,7 +627,7 @@ export function CheckoutClient({
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Enter delivery notes"
-                      className="min-h-11 w-full border border-neutral-300 px-3"
+                      className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
                     />
                   </label>
 
@@ -651,7 +651,7 @@ export function CheckoutClient({
                             value={addressLabel}
                             onChange={(e) => setAddressLabel(e.target.value)}
                             placeholder="Enter address label"
-                            className="min-h-9 w-full max-w-xs border border-neutral-300 px-2.5 text-sm"
+                            className="min-h-9 w-full max-w-xs rounded-lg border border-neutral-300 px-2.5 text-xs placeholder:text-xs sm:text-sm sm:placeholder:text-sm"
                           />
                         </label>
                       )}
@@ -680,21 +680,21 @@ export function CheckoutClient({
 
             {/* Order Summary */}
             <aside className="min-w-0 lg:col-span-5">
-              <div className="sticky top-24 border border-slate-200 bg-[#f8fafc] p-5 sm:p-6">
+              <div className="sticky top-24 rounded-xl border border-slate-200 bg-[#f8fafc] p-5 sm:p-6">
                 <h2 className="font-display text-xl font-bold">Order Summary</h2>
                 <ul className="mt-4 divide-y divide-slate-200 border-b border-slate-200">
                   {bagItems.map(({ key, product, variant, quantity, unitPrice, sizeLabel }) => (
                     <li key={key} className="flex items-center gap-3 py-3">
                       <ProductPhoto
                         product={product}
-                        className="size-16 shrink-0 bg-white p-1.5"
+                        className="size-16 shrink-0 rounded-lg bg-white p-1.5"
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold">{product.name}</p>
                         <p className="text-xs text-neutral-600">
                           {product.brandName} · {sizeLabel}
                         </p>
-                        <div className="mt-1.5 inline-flex items-center border border-slate-300 bg-white">
+                        <div className="mt-1.5 inline-flex items-center rounded-lg border border-slate-300 bg-white">
                           <button
                             type="button"
                             aria-label={`Remove one ${product.name}`}
@@ -763,7 +763,7 @@ export function CheckoutClient({
                   </div>
                 </dl>
 
-                <div className="mt-5 flex items-start gap-2.5 border border-slate-200 bg-white p-3 text-xs text-neutral-600">
+                <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-neutral-600">
                   <Icon name="shield" size={16} />
                   <span>
                     Payments processed securely (UPI, Cards, Netbanking, Wallets).

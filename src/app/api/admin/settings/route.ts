@@ -55,6 +55,15 @@ const settingsSchema = z.object({
   footerBadgeText: z.string().trim().optional(),
   aboutText: z.string().trim().optional(),
   aboutImageUrl: z.string().trim().nullable().optional(),
+  storeAddress: z.string().trim().max(400).optional(),
+  socialLinks: z
+    .object({
+      instagram: z.string().trim().max(300),
+      facebook: z.string().trim().max(300),
+      youtube: z.string().trim().max(300),
+      whatsapp: z.string().trim().max(300),
+    })
+    .optional(),
 })
 
 export async function GET() {

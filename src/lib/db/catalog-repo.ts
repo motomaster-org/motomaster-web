@@ -7,6 +7,7 @@ import type {
   Product,
   ProductSizeVariant,
   ShippingType,
+  SocialLinks,
   StoreSettings,
   WeightPricingMode,
   WeightShippingSlab,
@@ -117,10 +118,40 @@ async function ensureHybridShippingColumns(): Promise<void> {
     if (!sColNames.has('hero_banners')) {
       await dbExecute('ALTER TABLE store_settings ADD COLUMN hero_banners JSON NULL')
     }
+    if (!sColNames.has('store_address')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN store_address TEXT NULL')
+    }
+    if (!sColNames.has('social_links')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN social_links JSON NULL')
+    }
 
     ensuredHybridShippingCols = true
   } catch (err) {
     console.warn('[ensureHybridShippingColumns warning]', err)
+  }
+}
+
+function parseSocialLinks(raw: unknown): SocialLinks {
+  const empty: SocialLinks = { instagram: '', facebook: '', youtube: '', whatsapp: '' }
+  let obj: Record<string, unknown> | null = null
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    obj = raw as Record<string, unknown>
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        obj = parsed as Record<string, unknown>
+      }
+    } catch {
+      obj = null
+    }
+  }
+  if (!obj) return empty
+  return {
+    instagram: String(obj.instagram || '').trim(),
+    facebook: String(obj.facebook || '').trim(),
+    youtube: String(obj.youtube || '').trim(),
+    whatsapp: String(obj.whatsapp || '').trim(),
   }
 }
 
@@ -347,6 +378,8 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     footerBadgeText: String(row.footer_badge_text || ''),
     aboutText: String(row.about_text || ''),
     aboutImageUrl: row.about_image_url ? String(row.about_image_url) : null,
+    storeAddress: String(row.store_address || ''),
+    socialLinks: parseSocialLinks(row.social_links),
   }
 }
 
@@ -395,7 +428,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       announcement_text = ?,
       header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?, hero_banners = ?,
       offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?,
-      logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?
+      logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?, store_address = ?, social_links = ?
      WHERE id = 1`,
     [
       next.storeName,
@@ -431,6 +464,8 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.footerBadgeText,
       next.aboutText,
       next.aboutImageUrl?.trim() || null,
+      next.storeAddress?.trim() || '',
+      JSON.stringify(next.socialLinks ?? { instagram: '', facebook: '', youtube: '', whatsapp: '' }),
     ]
   )
   return next

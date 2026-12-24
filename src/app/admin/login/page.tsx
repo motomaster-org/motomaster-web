@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Icon } from '@/components/Icons'
+import { Logo } from '@/components/ProductVisuals'
 import { DARK_BTN } from '@/components/SiteHeaderFooter'
 import { useStore } from '@/components/StoreContext'
 import type { User } from '@/types/store'
@@ -121,23 +122,25 @@ export default function AdminLoginPage() {
     <div className="admin-font grid min-h-dvh place-items-center bg-[#f8fafc] px-4 py-10 text-ink">
       <div className="w-full max-w-md">
         <div className="animate-fade-up border border-slate-200 bg-white p-6 text-ink shadow-sm sm:p-8">
-          <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
-            Moto Master Operations
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
-            {mode === 'login'
-              ? 'Admin Sign In'
-              : mode === 'forgot_email'
-                ? 'Reset Admin Password'
-                : 'Verify Email OTP'}
-          </h1>
-          <p className="mt-2 text-sm text-neutral-600">
-            {mode === 'login'
-              ? 'Sign in with an administrator account to manage catalog, orders, and store settings.'
-              : mode === 'forgot_email'
-                ? 'Enter your registered admin email to receive a 6-digit OTP.'
-                : 'Enter the 6-digit OTP sent to your registered admin email and set a new password.'}
-          </p>
+          <div className="flex flex-col items-center text-center">
+            <div className="inline-flex items-center justify-center rounded-xl bg-navy px-4 py-2 shadow-xs">
+              <Logo className="h-12 w-16 object-contain sm:h-14 sm:w-20" />
+            </div>
+            <h1 className="mt-4 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              {mode === 'login'
+                ? 'Admin Sign In'
+                : mode === 'forgot_email'
+                  ? 'Reset Admin Password'
+                  : 'Verify Email OTP'}
+            </h1>
+            {mode !== 'login' && (
+              <p className="mt-2 text-sm text-neutral-600">
+                {mode === 'forgot_email'
+                  ? 'Enter your registered admin email to receive a 6-digit OTP.'
+                  : 'Enter the 6-digit OTP sent to your registered admin email and set a new password.'}
+              </p>
+            )}
+          </div>
 
           {notice && (
             <p className="mt-4 border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">

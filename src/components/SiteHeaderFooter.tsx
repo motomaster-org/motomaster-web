@@ -15,7 +15,7 @@ import { calculateBagShipping, resolveBagLines, useStore } from './StoreContext'
 import { TrackOrderDrawer } from './TrackOrderDrawer'
 
 export const SHELL =
-  'mx-auto w-[calc(100%-32px)] max-w-[1512px] sm:w-[calc(100%-64px)] lg:w-[calc(100%-112px)]'
+  'mx-auto w-[calc(100%-32px)] max-w-7xl sm:w-[calc(100%-64px)] lg:w-[calc(100%-112px)]'
 export const ICON_BTN =
   'inline-flex size-11 shrink-0 items-center justify-center transition-colors hover:bg-neutral-100'
 export const DARK_BTN =
@@ -97,6 +97,31 @@ export function SiteShell({
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [newsletterMessage, setNewsletterMessage] = useState('')
+  const [mobileHeaderVisible, setMobileHeaderVisible] = useState(true)
+  const [footerAccordion, setFooterAccordion] = useState<'categories' | 'care' | null>(null)
+  const lastScrollYRef = useRef(0)
+
+  useEffect(() => {
+    setMobileHeaderVisible(true)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [pathname])
+
+  useEffect(() => {
+    function onScroll() {
+      const y = window.scrollY
+      const last = lastScrollYRef.current
+      if (y <= 16 || mobileSearchOpen || openNavDropdown || panel) {
+        setMobileHeaderVisible(true)
+      } else if (y > last + 4 && y > 64) {
+        setMobileHeaderVisible(false)
+      } else if (y < last - 4) {
+        setMobileHeaderVisible(true)
+      }
+      lastScrollYRef.current = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [mobileSearchOpen, openNavDropdown, panel])
 
   useEffect(() => {
     if (!profileMenuOpen && !searchFocused && !openNavDropdown) return
@@ -320,9 +345,13 @@ export function SiteShell({
     <>
 
       {/* Main Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-white/15 bg-brand text-white shadow-[0_2px_12px_rgba(16,27,42,0.14)]">
+      <header
+        className={`sticky top-0 z-40 border-b border-white/15 bg-brand text-white shadow-[0_2px_12px_rgba(16,27,42,0.14)] transition-transform duration-300 ease-out ${
+          mobileHeaderVisible ? 'translate-y-0' : '-translate-y-full md:translate-y-0'
+        }`}
+      >
         <div
-          className={`${SHELL} flex items-center justify-between gap-3 py-2 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:py-2 lg:gap-x-10`}
+          className={`${SHELL} flex items-center justify-between gap-3 py-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-6 md:py-3.5 lg:gap-x-10`}
         >
           <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
@@ -348,7 +377,7 @@ export function SiteShell({
 
           <div
             ref={searchBoxRef}
-            className="relative col-start-2 row-start-1 mx-auto hidden w-full min-w-0 max-w-[680px] md:block"
+            className="relative col-start-2 row-start-1 mx-auto hidden w-full min-w-0 max-w-[540px] md:block"
           >
             <form
               role="search"
@@ -1068,49 +1097,259 @@ export function SiteShell({
 
       <main className="bg-white">{children}</main>
 
-      {pathname === '/' && (
-      <footer className="bg-[#f8f8f8] pb-20 md:pb-0">
+      <footer
+        className={`${
+          pathname === '/' ? 'block' : 'hidden md:block'
+        } border-t border-white/10 bg-black pb-20 text-white md:pb-0`}
+      >
         <div
-          className={`${SHELL} grid items-center gap-x-6 gap-y-5 py-7 md:grid-cols-[auto_1fr_minmax(0,380px)] lg:py-9`}
+          className={`${SHELL} grid grid-cols-1 gap-x-8 gap-y-10 py-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.9fr_0.9fr_1.15fr] lg:py-16`}
         >
-          <Link
-            href="/"
-            aria-label="Moto Master home"
-            className="inline-flex min-h-11 w-fit items-center rounded-lg bg-brand px-2 py-1"
-          >
-            <Logo src={settings.logoUrl} />
-          </Link>
+          {/* Column 1: Brand, Address & Social Media */}
+          <div className="space-y-4">
+            <Link
+              href="/"
+              aria-label="Moto Master home"
+              className="inline-flex min-h-11 w-fit items-center"
+            >
+              <Logo
+                src={settings.logoUrl}
+                className="h-12 w-[68px] rounded-lg object-contain sm:h-[54px] sm:w-[84px]"
+              />
+            </Link>
 
-          <div className="flex flex-col items-start gap-2 md:items-center">
-            <p className="text-sm text-neutral-700">{settings.tagline}</p>
-            <nav aria-label="Footer links" className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <Link
-                href="/about"
-                className="inline-flex min-h-9 items-center text-sm font-semibold text-ink hover:text-brand hover:underline"
-              >
-                About Moto Master
-              </Link>
-              <button
-                type="button"
-                className="min-h-9 text-sm font-semibold text-ink hover:text-brand hover:underline"
-                onClick={() => setPanel('shipping')}
-              >
-                Shipping &amp; returns
-              </button>
-              <button
-                type="button"
-                className="inline-flex min-h-9 items-center text-sm font-semibold text-ink hover:text-brand hover:underline"
-                onClick={() => setPanel('track')}
-              >
-                Track Order
-              </button>
-            </nav>
+            {settings.tagline && (
+              <p className="max-w-[34ch] text-sm leading-relaxed text-neutral-300">
+                {settings.tagline}
+              </p>
+            )}
+
+            {settings.storeAddress?.trim() && (
+              <p className="max-w-[36ch] whitespace-pre-line text-sm leading-relaxed text-neutral-400">
+                {settings.storeAddress.trim()}
+              </p>
+            )}
+
+            {(settings.socialLinks?.instagram ||
+              settings.socialLinks?.facebook ||
+              settings.socialLinks?.youtube ||
+              settings.socialLinks?.whatsapp) && (
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {settings.socialLinks.instagram && (
+                  <a
+                    href={settings.socialLinks.instagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Instagram"
+                    className="inline-flex size-9 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:border-brand hover:bg-brand"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="2" y="2" width="20" height="20" rx="5" />
+                      <circle cx="12" cy="12" r="4" />
+                      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                    </svg>
+                  </a>
+                )}
+                {settings.socialLinks.facebook && (
+                  <a
+                    href={settings.socialLinks.facebook}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Facebook"
+                    className="inline-flex size-9 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:border-brand hover:bg-brand"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+                    </svg>
+                  </a>
+                )}
+                {settings.socialLinks.youtube && (
+                  <a
+                    href={settings.socialLinks.youtube}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="YouTube"
+                    className="inline-flex size-9 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:border-brand hover:bg-brand"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
+                      <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="currentColor" stroke="none" />
+                    </svg>
+                  </a>
+                )}
+                {settings.socialLinks.whatsapp && (
+                  <a
+                    href={settings.socialLinks.whatsapp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="WhatsApp"
+                    className="inline-flex size-9 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:border-brand hover:bg-brand"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                    </svg>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="w-full">
+          {/* Column 2: Categories */}
+          <div>
+            <button
+              type="button"
+              onClick={() =>
+                setFooterAccordion((cur) => (cur === 'categories' ? null : 'categories'))
+              }
+              aria-expanded={footerAccordion === 'categories'}
+              className="flex w-full items-center justify-between text-left font-display text-xs font-bold tracking-[.16em] text-neutral-300 uppercase sm:hidden"
+            >
+              <span>Categories</span>
+              <span
+                className={`transition-transform duration-200 ${
+                  footerAccordion === 'categories' ? 'rotate-180' : ''
+                }`}
+              >
+                <Icon name="chevron" size={16} />
+              </span>
+            </button>
+            <h3 className="hidden font-display text-xs font-bold tracking-[.16em] text-neutral-400 uppercase sm:block">
+              Categories
+            </h3>
+            <div
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out sm:grid-rows-[1fr] sm:opacity-100 ${
+                footerAccordion === 'categories'
+                  ? 'grid-rows-[1fr] opacity-100'
+                  : 'grid-rows-[0fr] opacity-0'
+              }`}
+            >
+              <div className="overflow-hidden">
+                <ul className="mt-3 space-y-2.5 text-sm sm:mt-4">
+                  <li>
+                    <Link
+                      href="/shop"
+                      className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                    >
+                      Shop All
+                    </Link>
+                  </li>
+                  {navCategories
+                    .filter((c) => c.parentId === null)
+                    .slice(0, 6)
+                    .map((cat) => (
+                      <li key={cat.id}>
+                        <Link
+                          href={`/category/${cat.slug}`}
+                          className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                        >
+                          {cat.name}
+                        </Link>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Column 3: Customer Care */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setFooterAccordion((cur) => (cur === 'care' ? null : 'care'))}
+              aria-expanded={footerAccordion === 'care'}
+              className="flex w-full items-center justify-between text-left font-display text-xs font-bold tracking-[.16em] text-neutral-300 uppercase sm:hidden"
+            >
+              <span>Customer Care</span>
+              <span
+                className={`transition-transform duration-200 ${
+                  footerAccordion === 'care' ? 'rotate-180' : ''
+                }`}
+              >
+                <Icon name="chevron" size={16} />
+              </span>
+            </button>
+            <h3 className="hidden font-display text-xs font-bold tracking-[.16em] text-neutral-400 uppercase sm:block">
+              Customer Care
+            </h3>
+            <div
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out sm:grid-rows-[1fr] sm:opacity-100 ${
+                footerAccordion === 'care'
+                  ? 'grid-rows-[1fr] opacity-100'
+                  : 'grid-rows-[0fr] opacity-0'
+              }`}
+            >
+              <div className="overflow-hidden">
+                <ul className="mt-3 space-y-2.5 text-sm sm:mt-4">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setPanel('track')}
+                      className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                    >
+                      Track Order
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setPanel('shipping')}
+                      className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                    >
+                      Shipping &amp; Returns
+                    </button>
+                  </li>
+                  <li>
+                    <Link
+                      href="/about"
+                      className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                    >
+                      About Moto Master
+                    </Link>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setPanel('privacy')}
+                      className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                    >
+                      Privacy Policy
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setPanel('terms')}
+                      className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                    >
+                      Terms &amp; Conditions
+                    </button>
+                  </li>
+                  {settings.supportEmail && (
+                    <li>
+                      <a
+                        href={`mailto:${settings.supportEmail}`}
+                        className="text-neutral-300 transition-colors hover:text-[#93c5fd]"
+                      >
+                        {settings.supportEmail}
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Column 4: Newsletter */}
+          <div className="space-y-3">
+            <h3 className="font-display text-xs font-bold tracking-[.16em] text-neutral-400 uppercase">
+              Newsletter
+            </h3>
+            <p className="text-sm text-neutral-300">
+              Get product drops, detailing guides, and exclusive offers.
+            </p>
             <form
               onSubmit={handleNewsletterSubmit}
-              className="flex min-w-0 overflow-hidden rounded-lg border border-neutral-300 bg-white focus-within:border-brand"
+              className="flex min-w-0 overflow-hidden rounded-lg bg-white/10"
             >
               <label htmlFor="footer-newsletter-email" className="sr-only">
                 Email address
@@ -1122,12 +1361,12 @@ export function SiteShell({
                 value={newsletterEmail}
                 onChange={(event) => setNewsletterEmail(event.target.value)}
                 placeholder="Enter your email"
-                className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-sm text-ink placeholder:text-neutral-500"
+                className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-neutral-400"
               />
               <button
                 type="submit"
                 disabled={newsletterStatus === 'loading'}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-none bg-ink px-4 text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-brand disabled:opacity-50"
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-none bg-brand px-4 text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-navy disabled:opacity-50"
               >
                 {newsletterStatus === 'loading' ? 'Saving...' : 'Subscribe'}
                 <Icon name="arrow" size={14} />
@@ -1137,7 +1376,7 @@ export function SiteShell({
               <p
                 role="status"
                 className={`mt-1.5 text-xs font-semibold ${
-                  newsletterStatus === 'error' ? 'text-red-700' : 'text-brand'
+                  newsletterStatus === 'error' ? 'text-red-400' : 'text-[#93c5fd]'
                 }`}
               >
                 {newsletterMessage}
@@ -1146,31 +1385,17 @@ export function SiteShell({
           </div>
         </div>
 
-        <div className="border-t border-neutral-200">
+        <div className="border-t border-white/15">
           <div
-            className={`${SHELL} flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs text-neutral-600`}
+            className={`${SHELL} flex flex-wrap items-center justify-between gap-3 py-5 text-xs text-neutral-400`}
           >
-            <p>&copy; {new Date().getFullYear()} {settings.storeName}</p>
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setPanel('privacy')}
-                className="font-semibold hover:text-brand hover:underline"
-              >
-                Privacy Policy
-              </button>
-              <button
-                type="button"
-                onClick={() => setPanel('terms')}
-                className="font-semibold hover:text-brand hover:underline"
-              >
-                Terms &amp; Conditions
-              </button>
-            </div>
+            <p>&copy; {new Date().getFullYear()} {settings.storeName}. All rights reserved.</p>
+            {settings.dispatchHours && (
+              <p className="text-neutral-400">{settings.dispatchHours}</p>
+            )}
           </div>
         </div>
       </footer>
-      )}
 
       <p role="status" className="sr-only">
         {statusMessage}
@@ -1265,7 +1490,7 @@ export function SiteShell({
                   <button
                     type="button"
                     disabled={detail.stockQty <= 0}
-                    className={`${DARK_BTN} w-full px-3`}
+                    className={`${DARK_BTN} w-full bg-brand px-3 hover:bg-navy`}
                     onClick={() => {
                       updateBag(detail, 1)
                       setPanel('bag')
@@ -1700,23 +1925,23 @@ export function SiteShell({
         </Drawer>
       )}
 
-      {/* Mobile Bottom Navigation Bar (floating transparent glass pill, mobile only) */}
+      {/* Mobile Bottom Navigation Bar (full-width white bar, mobile only) */}
       {pathname !== '/checkout' && (
         <nav
           aria-label="Mobile bottom navigation"
-          className="fixed inset-x-3 bottom-3 z-40 rounded-full border border-white/70 bg-white/65 p-1 shadow-[0_8px_32px_rgba(16,27,42,0.14)] backdrop-blur-xl md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(16,27,42,0.06)] md:hidden"
         >
-          <div className="grid h-11 grid-cols-5 items-center gap-1">
+          <div className="grid h-14 grid-cols-5 items-center gap-1 py-1">
             {/* 1: Home */}
             <Link
               href="/"
-              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+              className={`flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[10px] leading-none font-semibold transition-colors ${
                 pathname === '/' && panel !== 'bag' && !mobileCategoriesOpen && !loginOpen
-                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
-                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
+                  ? 'bg-brand/10 font-bold text-brand'
+                  : 'text-neutral-600 hover:bg-slate-50 hover:text-ink'
               }`}
             >
-              <Icon name="home" size={17} />
+              <Icon name="home" size={18} />
               <span>Home</span>
             </Link>
 
@@ -1724,13 +1949,13 @@ export function SiteShell({
             <button
               type="button"
               onClick={() => setMobileCategoriesOpen(true)}
-              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+              className={`flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[10px] leading-none font-semibold transition-colors ${
                 (pathname.startsWith('/category/') || mobileCategoriesOpen) && panel !== 'bag'
-                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
-                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
+                  ? 'bg-brand/10 font-bold text-brand'
+                  : 'text-neutral-600 hover:bg-slate-50 hover:text-ink'
               }`}
             >
-              <Icon name="filter" size={17} />
+              <Icon name="filter" size={18} />
               <span>Category</span>
             </button>
 
@@ -1739,14 +1964,14 @@ export function SiteShell({
               type="button"
               onClick={() => setPanel('bag')}
               aria-label={`Shopping bag, ${bagCount} items`}
-              className={`relative flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+              className={`relative flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[10px] leading-none font-semibold transition-colors ${
                 panel === 'bag'
-                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
-                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
+                  ? 'bg-brand/10 font-bold text-brand'
+                  : 'text-neutral-600 hover:bg-slate-50 hover:text-ink'
               }`}
             >
               <span className="relative inline-flex">
-                <Icon name="bag" size={17} />
+                <Icon name="bag" size={18} />
                 {bagCount > 0 && (
                   <span className="absolute -top-1.5 -right-2.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white ring-1 ring-white">
                     {bagCount}
@@ -1759,13 +1984,13 @@ export function SiteShell({
             {/* 4: Shop */}
             <Link
               href="/shop"
-              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+              className={`flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[10px] leading-none font-semibold transition-colors ${
                 pathname === '/shop' && panel !== 'bag' && !mobileCategoriesOpen && !loginOpen
-                  ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
-                  : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
+                  ? 'bg-brand/10 font-bold text-brand'
+                  : 'text-neutral-600 hover:bg-slate-50 hover:text-ink'
               }`}
             >
-              <Icon name="box" size={17} />
+              <Icon name="box" size={18} />
               <span>Shop</span>
             </Link>
 
@@ -1773,26 +1998,26 @@ export function SiteShell({
             {user ? (
               <Link
                 href="/account"
-                className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+                className={`flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[10px] leading-none font-semibold transition-colors ${
                   pathname === '/account' && panel !== 'bag' && !mobileCategoriesOpen
-                    ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
-                    : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
+                    ? 'bg-brand/10 font-bold text-brand'
+                    : 'text-neutral-600 hover:bg-slate-50 hover:text-ink'
                 }`}
               >
-                <Icon name="user" size={17} />
+                <Icon name="user" size={18} />
                 <span className="max-w-[52px] truncate">{user.name.split(' ')[0]}</span>
               </Link>
             ) : (
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] leading-none font-semibold transition-all ${
+                className={`flex h-full flex-col items-center justify-center gap-1 rounded-xl text-[10px] leading-none font-semibold transition-colors ${
                   loginOpen && panel !== 'bag' && !mobileCategoriesOpen
-                    ? 'bg-brand text-white shadow-[0_4px_14px_rgba(35,70,255,0.38)]'
-                    : 'text-ink/75 hover:bg-ink/5 hover:text-ink'
+                    ? 'bg-brand/10 font-bold text-brand'
+                    : 'text-neutral-600 hover:bg-slate-50 hover:text-ink'
                 }`}
               >
-                <Icon name="user" size={17} />
+                <Icon name="user" size={18} />
                 <span>Account</span>
               </button>
             )}
