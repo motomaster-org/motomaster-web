@@ -198,7 +198,7 @@ export function SiteHeader({
               <button
                 type="submit"
                 aria-label="Search products"
-                className="flex min-h-10 min-w-11 shrink-0 items-center justify-center bg-navy text-white transition-colors hover:bg-ink focus-visible:-outline-offset-4 sm:min-h-10 sm:min-w-13"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center bg-navy text-white transition-colors hover:bg-ink focus-visible:-outline-offset-4 sm:min-h-11 sm:min-w-13"
               >
                 <Icon name="search" size={19} />
               </button>

@@ -81,18 +81,8 @@ export function Drawer({
       }`}
     >
       <div className={lockOuterScroll ? 'flex h-full flex-col overflow-hidden' : 'flex min-h-full flex-col'}>
-        <div
-          className={`sticky top-0 z-10 items-center gap-4 bg-[#f8fafc] px-5 py-3 sm:px-7 ${
-            side === 'left' ? 'grid grid-cols-[44px_1fr_44px]' : 'flex justify-between'
-          }`}
-        >
-          <h2
-            id="drawer-title"
-            tabIndex={-1}
-            className={`font-display text-xl font-bold tracking-tight ${
-              side === 'left' ? 'col-start-2 text-center' : ''
-            }`}
-          >
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#f8fafc] px-5 py-3 sm:px-7">
+          <h2 id="drawer-title" tabIndex={-1} className="font-display text-xl font-bold tracking-tight">
             {title}
           </h2>
           <button

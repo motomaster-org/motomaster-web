@@ -20,6 +20,7 @@ export interface AdminOrderDraft {
   paymentStatus: PaymentStatus
   carrier: string
   tracking: string
+  cancelReason?: string
   notify: boolean
 }
 
