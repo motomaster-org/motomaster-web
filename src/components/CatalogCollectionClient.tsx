@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Brand, Category, Product } from '@/types/store'
+import { useDismissableLayer } from '@/hooks/useDismissableLayer'
 import { Icon } from './Icons'
 import { ProductCard } from './ProductCard'
 import {
@@ -106,23 +107,9 @@ export function CatalogCollectionClient({
     closeMobileFilters()
   }
 
-  useEffect(() => {
-    if (!sortOpen) return
-    function handleOutside(e: MouseEvent) {
-      if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
-        setSortOpen(false)
-      }
-    }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') setSortOpen(false)
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [sortOpen])
+  useDismissableLayer([
+    { open: sortOpen, ref: sortRef, onDismiss: () => setSortOpen(false) },
+  ])
 
   const sortOptions = [
     { value: 'featured', label: 'Featured' },

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDismissableLayer } from '@/hooks/useDismissableLayer'
 import { INDIA_STATES, INDIA_STATES_DISTRICTS } from '@/lib/india-locations'
 import type { Category, CustomerAddress, Order, Product, User } from '@/types/store'
 import { formatMoney } from '@/lib/format'
@@ -71,30 +72,10 @@ export function AccountClient({
     return q ? districts.filter((d) => d.toLowerCase().includes(q)) : districts
   }, [districts, districtQuery])
 
-  useEffect(() => {
-    if (!stateOpen && !districtOpen) return
-    function handleOutside(e: MouseEvent) {
-      const target = e.target as Node
-      if (stateOpen && stateRef.current && !stateRef.current.contains(target)) {
-        setStateOpen(false)
-      }
-      if (districtOpen && districtRef.current && !districtRef.current.contains(target)) {
-        setDistrictOpen(false)
-      }
-    }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setStateOpen(false)
-        setDistrictOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [stateOpen, districtOpen])
+  useDismissableLayer([
+    { open: stateOpen, ref: stateRef, onDismiss: () => setStateOpen(false) },
+    { open: districtOpen, ref: districtRef, onDismiss: () => setDistrictOpen(false) },
+  ])
 
   const wishlistProducts = products.filter((p) => savedIds.includes(p.id))
 

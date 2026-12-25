@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 })
   }
 
-  const event = JSON.parse(rawBody) as {
+  let event: {
     event?: string
     payload?: {
       payment?: {
@@ -25,6 +25,11 @@ export async function POST(req: Request) {
         }
       }
     }
+  }
+  try {
+    event = JSON.parse(rawBody) as typeof event
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 })
   }
 
   if (event.event === 'payment.captured') {

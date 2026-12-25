@@ -452,7 +452,10 @@ export function StorefrontHome({
             </div>
           </>
         )}
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-[55%] bg-linear-to-r from-black/75 via-black/35 to-transparent sm:block" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 hidden bg-[linear-gradient(90deg,rgba(0,0,0,0.75)_0%,rgba(0,0,0,0.45)_38%,rgba(0,0,0,0.12)_62%,transparent_82%)] sm:block"
+        />
         <div
           key={`hero-copy-${activeHeroSlide.id}-${heroSlideIndex}`}
           className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]"

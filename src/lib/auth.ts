@@ -6,8 +6,27 @@ import { getUserById } from './db/user-repo'
 const SESSION_COOKIE = 'mm_session'
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 14 // 14 days
 
+declare global {
+  var __motoMasterDevAuthSecret: string | undefined
+}
+
 function getAuthSecret(): string {
-  return process.env.AUTH_SECRET?.trim() || 'motomaster-dev-secret-change-in-production'
+  const secret = process.env.AUTH_SECRET?.trim()
+  if (process.env.NODE_ENV === 'production') {
+    if (!secret || secret.length < 32) {
+      throw new Error(
+        'AUTH_SECRET environment variable must be set and at least 32 characters long in production.'
+      )
+    }
+    return secret
+  }
+  if (secret && secret.length > 0) {
+    return secret
+  }
+  if (!globalThis.__motoMasterDevAuthSecret) {
+    globalThis.__motoMasterDevAuthSecret = crypto.randomBytes(32).toString('hex')
+  }
+  return globalThis.__motoMasterDevAuthSecret
 }
 
 export function hashPassword(password: string): string {

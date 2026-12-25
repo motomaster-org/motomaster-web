@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getOrderByNumberAndEmail, getOrderByToken } from '@/lib/db/order-repo'
+import { enforceRateLimit } from '@/lib/rate-limit'
 
 export async function GET(req: Request) {
+  const limited = enforceRateLimit(req, {
+    keyPrefix: 'orders-track',
+    limit: 20,
+    windowMs: 10 * 60 * 1000,
+  })
+  if (limited) return limited
+
   const { searchParams } = new URL(req.url)
   const token = searchParams.get('token')?.trim()
   if (!token) {
@@ -21,7 +29,20 @@ const lookupSchema = z.object({
 })
 
 export async function POST(req: Request) {
-  const body = await req.json()
+  const limited = enforceRateLimit(req, {
+    keyPrefix: 'orders-track',
+    limit: 20,
+    windowMs: 10 * 60 * 1000,
+  })
+  if (limited) return limited
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 })
+  }
+
   const parsed = lookupSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
