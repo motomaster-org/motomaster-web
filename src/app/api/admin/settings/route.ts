@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdminUser } from '@/lib/auth'
 import { getStoreSettings, updateStoreSettings } from '@/lib/db/catalog-repo'
+import { cleanupUnusedCloudinaryAsset } from '@/lib/db/order-repo'
+import type { StoreSettings } from '@/types/store'
 
 const weightSlabSchema = z.object({
   id: z.string().trim().min(1).max(60),
@@ -19,6 +21,7 @@ const heroBannerSlideSchema = z.object({
   subtitle: z.string().trim().max(400),
   desktopImageUrl: z.string().trim().min(1, 'Desktop banner image is required.'),
   mobileImageUrl: z.string().trim().nullable(),
+  categorySlug: z.string().trim().max(160).nullable().optional(),
 })
 
 const settingsSchema = z.object({
@@ -45,10 +48,11 @@ const settingsSchema = z.object({
   heroMobileImageUrl: z.string().trim().nullable().optional(),
   heroBanners: z.array(heroBannerSlideSchema).min(1).max(15).optional(),
   offerEyebrow: z.string().trim().optional(),
-  offerTitle: z.string().trim().min(1).optional(),
+  offerTitle: z.string().trim().optional(),
   offerSubtitle: z.string().trim().optional(),
-  offerImageUrl: z.string().trim().min(1).optional(),
+  offerImageUrl: z.string().trim().optional(),
   offerMobileImageUrl: z.string().trim().nullable().optional(),
+  offerProductSlug: z.string().trim().max(160).nullable().optional(),
   logoUrl: z.string().trim().min(1).optional(),
   supportEmail: z.string().trim().optional(),
   dispatchHours: z.string().trim().optional(),
@@ -87,7 +91,36 @@ export async function PATCH(req: Request) {
         { status: 400 }
       )
     }
+    const prev = await getStoreSettings()
     const settings = await updateStoreSettings(parsed.data)
+
+    const collectUrls = (s: StoreSettings): Set<string> => {
+      const urls = new Set<string>()
+      for (const u of (s.heroImageUrl || '').split(',')) {
+        const trimmed = u.trim()
+        if (trimmed) urls.add(trimmed)
+      }
+      for (const u of (s.heroMobileImageUrl || '').split(',')) {
+        const trimmed = u.trim()
+        if (trimmed) urls.add(trimmed)
+      }
+      for (const b of s.heroBanners || []) {
+        if (b.desktopImageUrl?.trim()) urls.add(b.desktopImageUrl.trim())
+        if (b.mobileImageUrl?.trim()) urls.add(b.mobileImageUrl.trim())
+      }
+      if (s.offerImageUrl?.trim()) urls.add(s.offerImageUrl.trim())
+      if (s.offerMobileImageUrl?.trim()) urls.add(s.offerMobileImageUrl.trim())
+      if (s.aboutImageUrl?.trim()) urls.add(s.aboutImageUrl.trim())
+      return urls
+    }
+
+    const oldUrls = collectUrls(prev)
+    const nextUrls = collectUrls(settings)
+    for (const oldUrl of oldUrls) {
+      if (!nextUrls.has(oldUrl)) {
+        await cleanupUnusedCloudinaryAsset(oldUrl)
+      }
+    }
 
     revalidatePath('/', 'layout')
     revalidatePath('/')

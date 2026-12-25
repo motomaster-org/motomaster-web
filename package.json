@@ -8,9 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit",
-    "db:setup": "node scripts/setup-db.mjs",
-    "media:cloudinary": "node scripts/upload-assets-cloudinary.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",

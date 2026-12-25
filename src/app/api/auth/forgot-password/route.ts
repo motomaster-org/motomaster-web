@@ -5,6 +5,7 @@ import { hashResetCode } from '@/lib/auth'
 import { sendPasswordResetCodeEmail } from '@/lib/brevo'
 import { getStoreSettings } from '@/lib/db/catalog-repo'
 import { createPasswordResetCode, getUserByEmail } from '@/lib/db/user-repo'
+import { enforceRateLimit } from '@/lib/rate-limit'
 
 const forgotSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.'),
@@ -12,6 +13,13 @@ const forgotSchema = z.object({
 })
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, {
+    keyPrefix: 'auth-forgot-password',
+    limit: 5,
+    windowMs: 15 * 60 * 1000,
+  })
+  if (limited) return limited
+
   try {
     const body = await req.json()
     const parsed = forgotSchema.safeParse(body)

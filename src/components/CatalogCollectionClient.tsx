@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Brand, Category, Product } from '@/types/store'
+import { useDismissableLayer } from '@/hooks/useDismissableLayer'
 import { Icon } from './Icons'
 import { ProductCard } from './ProductCard'
 import {
@@ -106,23 +107,9 @@ export function CatalogCollectionClient({
     closeMobileFilters()
   }
 
-  useEffect(() => {
-    if (!sortOpen) return
-    function handleOutside(e: MouseEvent) {
-      if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
-        setSortOpen(false)
-      }
-    }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') setSortOpen(false)
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [sortOpen])
+  useDismissableLayer([
+    { open: sortOpen, ref: sortRef, onDismiss: () => setSortOpen(false) },
+  ])
 
   const sortOptions = [
     { value: 'featured', label: 'Featured' },
@@ -198,10 +185,14 @@ export function CatalogCollectionClient({
         <div className="relative z-20 mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
           <div>
           
-            <h1 className="font-display text-[clamp(2.1rem,4vw,3.5rem)] leading-[1.05] font-bold tracking-[-.04em]">
+            <h1
+              className={`font-display text-[clamp(2.1rem,4vw,3.5rem)] leading-[1.05] font-normal tracking-[-.04em] ${
+                initialBrand !== 'All brands' || eyebrow === 'Shop by Brand' ? 'uppercase' : ''
+              }`}
+            >
               {title}
             </h1>
-            <p className="mt-2 max-w-[52ch] text-sm text-neutral-600 sm:text-base">
+            <p className="mt-2 max-w-[52ch] text-xs text-neutral-600 sm:text-sm">
               {description}
             </p>
           </div>
