@@ -223,7 +223,15 @@ export function OrdersTab() {
                           </p>
                         )}
 
-                        <div className="mt-4 grid gap-2.5 border-t border-slate-200 bg-[#f8fafc] p-3.5 sm:grid-cols-2 lg:grid-cols-6">
+                        <div
+                          className={`mt-4 grid gap-2.5 border-t border-slate-200 bg-[#f8fafc] p-3.5 sm:grid-cols-2 ${
+                            draft.status === 'shipped'
+                              ? 'lg:grid-cols-6'
+                              : draft.status === 'cancelled'
+                                ? 'lg:grid-cols-5'
+                                : 'lg:grid-cols-4'
+                          }`}
+                        >
                           <select
                             value={draft.status}
                             onChange={(e) =>
@@ -262,28 +270,45 @@ export function OrdersTab() {
                             <option value="failed">Pay: Failed</option>
                             <option value="refunded">Pay: Refunded</option>
                           </select>
-                          <input
-                            value={draft.carrier}
-                            onChange={(e) =>
-                              setOrderDrafts((prev) => ({
-                                ...prev,
-                                [order.id]: { ...draft, carrier: e.target.value },
-                              }))
-                            }
-                            placeholder="Courier (e.g. Delhivery)"
-                            className="min-h-10 border border-slate-300 bg-white px-2.5 text-xs"
-                          />
-                          <input
-                            value={draft.tracking}
-                            onChange={(e) =>
-                              setOrderDrafts((prev) => ({
-                                ...prev,
-                                [order.id]: { ...draft, tracking: e.target.value },
-                              }))
-                            }
-                            placeholder="Tracking Number"
-                            className="min-h-10 border border-slate-300 bg-white px-2.5 text-xs"
-                          />
+                          {draft.status === 'shipped' && (
+                            <>
+                              <input
+                                value={draft.carrier}
+                                onChange={(e) =>
+                                  setOrderDrafts((prev) => ({
+                                    ...prev,
+                                    [order.id]: { ...draft, carrier: e.target.value },
+                                  }))
+                                }
+                                placeholder="Courier Link (e.g. https://www.indiapost.gov.in/)"
+                                className="min-h-10 border border-slate-300 bg-white px-2.5 text-xs"
+                              />
+                              <input
+                                value={draft.tracking}
+                                onChange={(e) =>
+                                  setOrderDrafts((prev) => ({
+                                    ...prev,
+                                    [order.id]: { ...draft, tracking: e.target.value },
+                                  }))
+                                }
+                                placeholder="Tracking Number"
+                                className="min-h-10 border border-slate-300 bg-white px-2.5 text-xs"
+                              />
+                            </>
+                          )}
+                          {draft.status === 'cancelled' && (
+                            <input
+                              value={draft.cancelReason ?? ''}
+                              onChange={(e) =>
+                                setOrderDrafts((prev) => ({
+                                  ...prev,
+                                  [order.id]: { ...draft, cancelReason: e.target.value },
+                                }))
+                              }
+                              placeholder="Cancellation reason (sent in email)"
+                              className="min-h-10 border border-slate-300 bg-white px-2.5 text-xs"
+                            />
+                          )}
                           <label className="flex min-h-10 items-center gap-2 px-1 text-xs font-medium">
                             <input
                               type="checkbox"

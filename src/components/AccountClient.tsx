@@ -9,7 +9,7 @@ import type { Category, CustomerAddress, Order, Product, User } from '@/types/st
 import { formatMoney } from '@/lib/format'
 import { ConfirmModal } from './ConfirmModal'
 import { Icon } from './Icons'
-import { ProductPhoto } from './ProductVisuals'
+import { Photo, ProductPhoto } from './ProductVisuals'
 import { DARK_BTN, SHELL, SiteShell } from './SiteHeaderFooter'
 import { useStore } from './StoreContext'
 
@@ -166,8 +166,8 @@ export function AccountClient({
 
   return (
     <SiteShell products={products} categories={categories}>
-      <div className={`${SHELL} py-8 lg:py-12`}>
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 pb-2">
+      <div className={`${SHELL} overflow-x-hidden pt-8 pb-24 md:py-8 lg:py-12`}>
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
             <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
               Customer Account
@@ -181,57 +181,63 @@ export function AccountClient({
             <button
               type="button"
               onClick={() => setSignOutConfirmOpen(true)}
-              className="min-h-12 rounded-lg bg-[#f8fafc] px-5 text-sm font-semibold text-ink transition-colors hover:bg-slate-200"
+              className="min-h-11 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-ink transition-colors hover:border-ink hover:bg-slate-50"
             >
               Sign out
             </button>
           </div>
         </div>
 
-        <div className="grid gap-10 lg:grid-cols-12">
+        <div className="grid min-w-0 gap-8 lg:grid-cols-12">
           {/* Left: Profile Settings, Saved Addresses & Wishlist */}
-          <aside className="space-y-8 lg:col-span-5">
-            <section className="rounded-xl bg-[#f8fafc] p-5 sm:p-6">
+          <aside className="min-w-0 space-y-8 lg:col-span-5">
+            <section className="border-b border-slate-200 pb-8 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-6">
               <h2 className="mb-4 font-display text-xl font-bold">Profile Settings</h2>
               <form onSubmit={handleSaveProfile} className="space-y-3.5 text-sm">
                 <label className="block">
-                  <span className="mb-1 block font-semibold">Full Name</span>
+                  <span className="mb-1 block text-xs font-normal text-neutral-700">Full Name</span>
                   <input
                     required
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
                     placeholder="Enter full name"
-                    className="min-h-11 w-full rounded-lg bg-white px-3"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block font-semibold">Phone</span>
+                  <span className="mb-1 block text-xs font-normal text-neutral-700">Phone</span>
                   <input
                     value={profilePhone}
                     onChange={(e) => setProfilePhone(e.target.value)}
                     placeholder="Enter phone number"
-                    className="min-h-11 w-full rounded-lg bg-white px-3"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block font-semibold">New Password (Optional)</span>
+                  <span className="mb-1 block text-xs font-normal text-neutral-700">
+                    New Password (Optional)
+                  </span>
                   <input
                     type="password"
                     minLength={6}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Leave blank to keep current"
-                    className="min-h-11 w-full rounded-lg bg-white px-3"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                   />
                 </label>
                 {profileMsg && <p className="text-xs font-semibold text-brand">{profileMsg}</p>}
-                <button type="submit" disabled={savingProfile} className={`${DARK_BTN} w-full`}>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-navy disabled:opacity-50"
+                >
                   {savingProfile ? 'Saving...' : 'Update Profile'}
                 </button>
               </form>
             </section>
 
-            <section className="rounded-xl bg-[#f8fafc] p-5 sm:p-6">
+            <section className="border-b border-slate-200 pb-8 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-6">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">Saved Addresses</h2>
                 <button
@@ -249,10 +255,10 @@ export function AccountClient({
               {showAddForm && (
                 <form
                   onSubmit={handleSaveAddress}
-                  className="mb-4 space-y-3.5 rounded-lg bg-white p-4 text-sm"
+                  className="mb-4 space-y-3.5 rounded-lg border border-slate-200 bg-[#f8fafc] p-4 text-sm"
                 >
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                    <span className="mb-1 block text-xs font-normal text-neutral-600">
                       Address Label *
                     </span>
                     <input
@@ -260,12 +266,12 @@ export function AccountClient({
                       value={label}
                       onChange={(e) => setLabel(e.target.value)}
                       placeholder="Enter address label (Home / Studio)"
-                      className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                      className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                     />
                   </label>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <label className="block">
-                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                      <span className="mb-1 block text-xs font-normal text-neutral-600">
                         Full Name *
                       </span>
                       <input
@@ -273,11 +279,11 @@ export function AccountClient({
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Enter full name"
-                        className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                        className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                       />
                     </label>
                     <label className="block">
-                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                      <span className="mb-1 block text-xs font-normal text-neutral-600">
                         Phone Number *
                       </span>
                       <input
@@ -286,12 +292,12 @@ export function AccountClient({
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="Enter phone number"
-                        className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                        className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                       />
                     </label>
                   </div>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                    <span className="mb-1 block text-xs font-normal text-neutral-600">
                       Address Line 1 *
                     </span>
                     <input
@@ -299,18 +305,18 @@ export function AccountClient({
                       value={line1}
                       onChange={(e) => setLine1(e.target.value)}
                       placeholder="Enter address line 1"
-                      className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                      className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                    <span className="mb-1 block text-xs font-normal text-neutral-600">
                       Address Line 2 (Optional)
                     </span>
                     <input
                       value={line2}
                       onChange={(e) => setLine2(e.target.value)}
                       placeholder="Enter address line 2"
-                      className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                      className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                     />
                   </label>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -327,7 +333,7 @@ export function AccountClient({
                           setDistrictOpen(false)
                           setStateOpen((v) => !v)
                         }}
-                        className="flex min-h-10 w-full items-center justify-between rounded-lg bg-[#f8fafc] px-3 text-left text-sm"
+                        className="flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 text-left text-sm"
                       >
                         <span className={`truncate ${stateName ? 'text-ink' : 'text-neutral-500'}`}>
                           {stateName || 'Select state'}
@@ -338,7 +344,7 @@ export function AccountClient({
                         <div
                           role="listbox"
                           aria-label="Select state"
-                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full rounded-lg bg-white shadow-xl"
+                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-xl"
                         >
                           <div className="p-2">
                             <input
@@ -396,7 +402,7 @@ export function AccountClient({
                           setStateOpen(false)
                           setDistrictOpen((v) => !v)
                         }}
-                        className="flex min-h-10 w-full items-center justify-between rounded-lg bg-[#f8fafc] px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <span className={`truncate ${city ? 'text-ink' : 'text-neutral-500'}`}>
                           {city || (stateName ? 'Select district' : 'Select state')}
@@ -407,7 +413,7 @@ export function AccountClient({
                         <div
                           role="listbox"
                           aria-label="Select district"
-                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full rounded-lg bg-white shadow-xl"
+                          className="animate-dropdown-open absolute left-0 top-full z-40 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-xl"
                         >
                           <div className="p-2">
                             <input
@@ -452,7 +458,7 @@ export function AccountClient({
                     </div>
 
                     <label className="block">
-                      <span className="mb-1 block text-xs font-semibold text-neutral-600">
+                      <span className="mb-1 block text-xs font-normal text-neutral-600">
                         PIN Code *
                       </span>
                       <input
@@ -460,29 +466,33 @@ export function AccountClient({
                         value={postalCode}
                         onChange={(e) => setPostalCode(e.target.value)}
                         placeholder="Enter PIN code"
-                        className="min-h-10 w-full rounded-lg bg-[#f8fafc] px-3"
+                        className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs placeholder:text-xs focus:border-brand focus:outline-none"
                       />
                     </label>
                   </div>
                   {addrError && (
-                    <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">
+                    <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
                       {addrError}
                     </p>
                   )}
-                  <button type="submit" disabled={saving} className={`${DARK_BTN} w-full`}>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-navy disabled:opacity-50"
+                  >
                     {saving ? 'Saving...' : 'Save Address'}
                   </button>
                 </form>
               )}
 
               {addresses.length === 0 ? (
-                <p className="rounded-lg bg-white p-4 text-sm text-neutral-600">
+                <p className="rounded-lg border border-slate-200 bg-[#f8fafc] p-4 text-sm text-neutral-600">
                   No saved addresses yet. Add one here or during checkout.
                 </p>
               ) : (
                 <div className="space-y-3">
                   {addresses.map((addr) => (
-                    <div key={addr.id} className="flex justify-between gap-3 rounded-lg bg-white p-4 text-sm">
+                    <div key={addr.id} className="flex justify-between gap-3 rounded-lg border border-slate-200 bg-[#f8fafc] p-4 text-sm">
                       <div>
                         <p className="font-bold">{addr.label}</p>
                         <p className="text-neutral-700">{addr.fullName} · {addr.phone}</p>
@@ -506,16 +516,16 @@ export function AccountClient({
               )}
             </section>
 
-            <section className="rounded-xl bg-[#f8fafc] p-5 sm:p-6">
+            <section className="border-b border-slate-200 pb-8 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-6">
               <h2 className="mb-3 font-display text-xl font-bold">Saved Wishlist</h2>
               {wishlistProducts.length === 0 ? (
-                <p className="rounded-lg bg-white p-4 text-sm text-neutral-600">
+                <p className="rounded-lg border border-slate-200 bg-[#f8fafc] p-4 text-sm text-neutral-600">
                   Tap the heart icon on any product to save it here.
                 </p>
               ) : (
                 <ul className="space-y-2.5">
                   {wishlistProducts.map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 rounded-lg bg-white p-3">
+                    <li key={p.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-[#f8fafc] p-3">
                       <ProductPhoto product={p} className="size-14 rounded-md bg-[#f8fafc] p-1.5" />
                       <div className="min-w-0 flex-1">
                         <Link href={`/products/${p.slug}`} className="block truncate font-bold hover:text-brand">
@@ -541,19 +551,25 @@ export function AccountClient({
           </aside>
 
           {/* Right: Order History */}
-          <section className="space-y-4 lg:col-span-7">
+          <section className="min-w-0 space-y-4 lg:col-span-7">
             <h2 className="font-display text-2xl font-bold">Order History</h2>
             {initialOrders.length === 0 ? (
-              <div className="rounded-xl bg-[#f8fafc] p-6">
+              <div className="border-b border-slate-200 pb-6 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-6">
                 <p className="text-sm text-neutral-700">You have not placed any orders yet.</p>
-                <Link href="/#catalog" className={`${DARK_BTN} mt-4`}>
+                <Link
+                  href="/#catalog"
+                  className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-navy"
+                >
                   Start shopping <Icon name="arrow" size={16} />
                 </Link>
               </div>
             ) : (
               <div className="space-y-4">
                 {initialOrders.map((order) => (
-                  <article key={order.id} className="rounded-xl bg-[#f8fafc] p-5">
+                  <article
+                    key={order.id}
+                    className="rounded-xl border border-slate-200 bg-[#f8fafc] p-4 sm:bg-white sm:p-5"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                       <div>
                         <p className="font-display text-lg font-bold">{order.orderNumber}</p>
@@ -562,18 +578,35 @@ export function AccountClient({
                           <span className="font-semibold uppercase">{order.paymentStatus}</span>
                         </p>
                       </div>
-                      <span className="rounded-md bg-white px-3 py-1 text-xs font-bold tracking-wider text-brand uppercase">
+                      <span
+                        className={`rounded-full px-3 py-1 text-[11px] font-bold tracking-wider uppercase ${
+                          order.orderStatus === 'delivered'
+                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                            : order.orderStatus === 'cancelled'
+                              ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
+                              : order.orderStatus === 'shipped'
+                                ? 'bg-purple-50 text-purple-700 ring-1 ring-purple-200'
+                                : 'bg-blue-50 text-brand ring-1 ring-blue-200'
+                        }`}
+                      >
                         {order.orderStatus.replace('_', ' ')}
                       </span>
                     </div>
 
-                    <ul className="my-2 space-y-2 rounded-lg bg-white p-3.5 text-sm">
+                    <ul className="my-2 divide-y divide-slate-200/70 rounded-lg border border-slate-200 bg-white px-3.5 text-sm sm:bg-[#f8fafc]">
                       {order.items.map((item) => (
-                        <li key={item.id} className="flex justify-between gap-3">
-                          <span>
-                            {item.brandName} {item.productName} × {item.quantity}
-                          </span>
-                          <span className="font-semibold">
+                        <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <Photo
+                              src={item.imageUrl}
+                              alt={item.productName}
+                              className="size-10 shrink-0 rounded-md border border-slate-200 bg-white object-contain p-1"
+                            />
+                            <span className="truncate font-medium text-ink">
+                              {item.brandName} {item.productName} × {item.quantity}
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-semibold text-ink">
                             {formatMoney(
                               item.lineTotal,
                               order.currencyCode,
@@ -593,13 +626,6 @@ export function AccountClient({
                           order.currencyCode === 'USD' ? '$' : '₹'
                         )}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setPanel('track')}
-                        className="text-sm font-bold text-brand hover:underline"
-                      >
-                        Track order →
-                      </button>
                     </div>
                   </article>
                 ))}

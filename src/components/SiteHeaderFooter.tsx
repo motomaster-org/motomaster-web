@@ -10,6 +10,7 @@ import { LoginModal } from './LoginModal'
 import { useStore } from './StoreContext'
 import { TrackOrderDrawer } from './TrackOrderDrawer'
 import { MobileBottomNav } from './layout/MobileBottomNav'
+import { ScrollToTopButton } from './layout/ScrollToTopButton'
 import { SiteFooter } from './layout/SiteFooter'
 import { SiteHeader } from './layout/SiteHeader'
 import { BagDrawer } from './layout/drawers/BagDrawer'
@@ -202,6 +203,7 @@ export function SiteShell({
       )}
 
       <MobileBottomNav pathname={pathname} navCategories={navCategories} />
+      <ScrollToTopButton />
 
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
       <ConfirmModal
