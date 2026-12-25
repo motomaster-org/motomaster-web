@@ -1,5 +1,6 @@
 import type { Order, StoreSettings, User } from '@/types/store'
 import { formatMoney } from './format'
+import { generateOrderInvoicePdfBase64 } from './invoice-pdf'
 import { logEmail } from './db/order-repo'
 
 export function isBrevoConfigured(): boolean {
@@ -39,6 +40,7 @@ interface SendBrevoParams {
   htmlContent: string
   templateType: string
   orderId?: number | null
+  attachments?: Array<{ name: string; content: string }>
 }
 
 async function sendViaBrevo(params: SendBrevoParams): Promise<BrevoSendResult> {
@@ -77,6 +79,9 @@ async function sendViaBrevo(params: SendBrevoParams): Promise<BrevoSendResult> {
         to: [{ email: params.toEmail, name: params.toName }],
         subject: params.subject,
         htmlContent: params.htmlContent,
+        ...(params.attachments && params.attachments.length > 0
+          ? { attachment: params.attachments }
+          : {}),
       }),
     })
 
@@ -483,8 +488,8 @@ export async function sendOrderStatusEmail(
     delivered: {
       heading: 'Order Delivered!',
       subject: `Delivered: Order ${order.orderNumber} — ${settings.storeName}`,
-      message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> has been delivered. Thank you for choosing ${escapeHtml(settings.storeName)}!`,
-      cta: 'View Order Receipt',
+      message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> has been delivered. Thank you for choosing ${escapeHtml(settings.storeName)}! Your invoice PDF is attached to this email.`,
+      cta: null,
     },
     cancelled: {
       heading: 'Order Cancelled',
@@ -513,6 +518,16 @@ export async function sendOrderStatusEmail(
     </div>
   </div>`
 
+  const attachments =
+    order.orderStatus === 'delivered'
+      ? [
+          {
+            name: `Invoice-${order.orderNumber}.pdf`,
+            content: generateOrderInvoicePdfBase64(order, settings),
+          },
+        ]
+      : undefined
+
   return sendViaBrevo({
     toEmail: order.customerEmail,
     toName: order.customerName,
@@ -520,6 +535,7 @@ export async function sendOrderStatusEmail(
     htmlContent: html,
     templateType: `order_status_${order.orderStatus}`,
     orderId: order.id,
+    attachments,
   })
 }
 
