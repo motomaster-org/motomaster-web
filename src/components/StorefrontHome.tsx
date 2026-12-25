@@ -168,7 +168,7 @@ function CategoryShelf({
             href={`/category/${item.slug}`}
             className="group flex min-w-0 snap-start flex-col items-center gap-2.5"
           >
-            <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#27007c] p-2 shadow-xs transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_30px_rgba(16,27,42,0.12)] sm:p-3">
+            <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#f1f5f9] p-2 shadow-xs transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_30px_rgba(16,27,42,0.12)] sm:p-3">
               {item.imageUrl ? (
                 <Photo
                   src={item.imageUrl}
@@ -365,6 +365,7 @@ export function StorefrontHome({
       onJumpSection={jump}
     >
       {/* Hero */}
+      <div className="pt-4 lg:pt-6">
       <section
         aria-labelledby="hero-heading"
         onTouchStart={(e) => {
@@ -379,7 +380,7 @@ export function StorefrontHome({
             stepHeroSlide(deltaX < 0 ? 1 : -1)
           }
         }}
-        className={`${SHELL} relative isolate mt-2 flex aspect-[4/3] min-h-[260px] touch-pan-y items-end overflow-hidden rounded-lg bg-[#110708] text-white sm:mt-4 sm:aspect-auto sm:min-h-[440px] sm:items-center lg:mt-6 lg:min-h-[470px] lg:rounded-3xl`}
+        className={`${SHELL} relative isolate flex aspect-[4/3] min-h-[260px] touch-pan-y items-end overflow-hidden rounded-lg bg-white text-white sm:aspect-auto sm:min-h-[440px] sm:items-center sm:bg-[#110708] lg:min-h-[470px] lg:rounded-3xl`}
       >
         <div
           className="absolute inset-0 z-0 flex h-full w-full transition-transform duration-500 ease-out sm:hidden"
@@ -528,6 +529,7 @@ export function StorefrontHome({
           </div>
         )}
       </section>
+      </div>
 
       {/* Shop by Brand */}
       <RevealOnScroll>
