@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import type {
   HeroBannerSlide,
@@ -13,11 +14,13 @@ import { calculateWeightChargeForGrams } from '@/lib/shipping'
 import { Icon } from '../../Icons'
 import { Photo } from '../../ProductVisuals'
 import { DARK_BTN } from '../../SiteHeaderFooter'
-import { emptyProductForm, ImageDropzone, ORDER_STATUS_STYLE, toProductForm } from '../helpers'
+import { ImageDropzone, ORDER_STATUS_STYLE, emptyProductForm, toProductForm } from '../helpers'
 import { useAdminTab } from '../AdminTabContext'
+import { downloadOrderInvoicesPdf, downloadShippingLabelsPdf } from '../orderPdf'
 
 export function OrdersTab() {
   const {
+    settings,
     orders,
     money,
     notify,
@@ -37,6 +40,31 @@ export function OrdersTab() {
     ORDERS_PER_PAGE,
     handleUpdateOrder,
   } = useAdminTab()
+
+  const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([])
+  const allPageSelected =
+    paginatedOrders.length > 0 && paginatedOrders.every((o) => selectedOrderIds.includes(o.id))
+  const targetBulkOrders =
+    selectedOrderIds.length > 0
+      ? filteredOrders.filter((o) => selectedOrderIds.includes(o.id))
+      : filteredOrders
+
+  function toggleSelectOrder(orderId: number) {
+    setSelectedOrderIds((prev) =>
+      prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]
+    )
+  }
+
+  function toggleSelectPage() {
+    if (allPageSelected) {
+      const pageSet = new Set(paginatedOrders.map((o) => o.id))
+      setSelectedOrderIds((prev) => prev.filter((id) => !pageSet.has(id)))
+    } else {
+      setSelectedOrderIds((prev) =>
+        Array.from(new Set([...prev, ...paginatedOrders.map((o) => o.id)]))
+      )
+    }
+  }
 
 
   return (
@@ -127,6 +155,58 @@ export function OrdersTab() {
                 </p>
               ) : (
                 <div className="space-y-4">
+                  {/* Bulk PDF Download Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
+                      <input
+                        type="checkbox"
+                        checked={allPageSelected}
+                        onChange={toggleSelectPage}
+                        className="size-4 accent-brand"
+                      />
+                      <span>
+                        {selectedOrderIds.length > 0
+                          ? `${selectedOrderIds.length} selected`
+                          : `Select page (${paginatedOrders.length})`}
+                      </span>
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedOrderIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderIds([])}
+                          className="min-h-8 border border-slate-300 bg-white px-2.5 text-xs font-semibold text-neutral-600 hover:border-ink"
+                        >
+                          Clear
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadOrderInvoicesPdf(targetBulkOrders, settings)
+                          notify(
+                            `Downloaded Invoices PDF for ${targetBulkOrders.length} order(s).`
+                          )
+                        }}
+                        className="min-h-8 border border-slate-300 bg-white px-3 text-xs font-bold text-ink hover:border-brand hover:text-brand"
+                      >
+                        Invoices PDF ({targetBulkOrders.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadShippingLabelsPdf(targetBulkOrders, settings)
+                          notify(
+                            `Downloaded Shipping Labels PDF for ${targetBulkOrders.length} order(s).`
+                          )
+                        }}
+                        className="min-h-8 bg-brand px-3 text-xs font-bold text-white hover:bg-navy"
+                      >
+                        Shipping Labels PDF ({targetBulkOrders.length})
+                      </button>
+                    </div>
+                  </div>
+
                   {paginatedOrders.map((order) => {
                     const draft = orderDrafts[order.id] || {
                       status: order.orderStatus,
@@ -135,11 +215,19 @@ export function OrdersTab() {
                       tracking: order.trackingNumber || '',
                       notify: true,
                     }
+                    const isChecked = selectedOrderIds.includes(order.id)
                     return (
                       <article key={order.id} className="border border-slate-200 bg-white p-5">
                         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleSelectOrder(order.id)}
+                                aria-label={`Select order ${order.orderNumber}`}
+                                className="size-4 accent-brand"
+                              />
                               <span className="font-display text-lg font-bold">
                                 {order.orderNumber}
                               </span>
@@ -189,6 +277,22 @@ export function OrdersTab() {
                                 {order.razorpayPaymentId}
                               </p>
                             )}
+                            <div className="mt-2 flex flex-wrap justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => downloadOrderInvoicesPdf([order], settings)}
+                                className="min-h-7 border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-ink hover:border-brand hover:text-brand"
+                              >
+                                Invoice PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadShippingLabelsPdf([order], settings)}
+                                className="min-h-7 border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-ink hover:border-brand hover:text-brand"
+                              >
+                                Shipping Label PDF
+                              </button>
+                            </div>
                           </div>
                         </div>
 
