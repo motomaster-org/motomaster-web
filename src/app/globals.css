@@ -4,6 +4,7 @@
   --font-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   font-family: var(--font-sans);
+  font-size: 13px;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   font-variant-numeric: tabular-nums;
 }
@@ -11,6 +12,55 @@
 .admin-font .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+}
+
+.admin-font .text-xs {
+  font-size: 0.7rem;
+  line-height: 1rem;
+}
+
+.admin-font .text-sm {
+  font-size: 0.8rem;
+  line-height: 1.2rem;
+}
+
+.admin-font .text-base {
+  font-size: 0.875rem;
+  line-height: 1.35rem;
+}
+
+.admin-font .text-lg {
+  font-size: 1rem;
+  line-height: 1.4rem;
+}
+
+.admin-font .text-xl {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.admin-font .text-2xl {
+  font-size: 1.3rem;
+  line-height: 1.75rem;
+}
+
+@layer base {
+  .admin-font :where(input:not([type='checkbox']):not([type='radio']), select, textarea, button) {
+    border-radius: 0.5rem;
+  }
+
+  .admin-font
+    :where(
+      form,
+      table,
+      [class*='border-slate-'],
+      [class*='border-red-'],
+      [class*='border-amber-'],
+      [class*='border-blue-'],
+      [class*='border-emerald-']
+    ) {
+    border-radius: 0.75rem;
+  }
 }
 
 @theme {

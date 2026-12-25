@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { RowDataPacket } from 'mysql2/promise'
 import type {
   Brand,
@@ -25,7 +26,6 @@ import {
 import { dbExecute, dbQuery } from './pool'
 
 let ensuredSizeVariantsCol = false
-let ensuredHybridShippingCols = false
 let ensuredCategoryHierarchyCols = false
 
 async function ensureCategoryHierarchyColumns(): Promise<void> {
@@ -56,78 +56,6 @@ async function ensureProductSizeVariantsColumn(): Promise<void> {
     ensuredSizeVariantsCol = true
   } catch (err) {
     console.warn('[ensureProductSizeVariantsColumn warning]', err)
-  }
-}
-
-async function ensureHybridShippingColumns(): Promise<void> {
-  if (ensuredHybridShippingCols) return
-  try {
-    const productCols = await dbQuery<RowDataPacket[]>('SHOW COLUMNS FROM products')
-    const pColNames = new Set(productCols.map((c) => String(c.Field)))
-    if (!pColNames.has('shipping_type')) {
-      await dbExecute(
-        "ALTER TABLE products ADD COLUMN shipping_type ENUM('weight_based', 'non_weight_based') NOT NULL DEFAULT 'non_weight_based'"
-      )
-    }
-    if (!pColNames.has('weight')) {
-      await dbExecute('ALTER TABLE products ADD COLUMN weight DECIMAL(10,3) NULL')
-    }
-    if (!pColNames.has('weight_unit')) {
-      await dbExecute("ALTER TABLE products ADD COLUMN weight_unit ENUM('g', 'kg') NOT NULL DEFAULT 'g'")
-    }
-    if (!pColNames.has('shipping_review_required')) {
-      await dbExecute('ALTER TABLE products ADD COLUMN shipping_review_required TINYINT(1) NOT NULL DEFAULT 0')
-      await dbExecute('UPDATE products SET shipping_review_required = 1 WHERE weight IS NULL')
-    }
-
-    const settingsCols = await dbQuery<RowDataPacket[]>('SHOW COLUMNS FROM store_settings')
-    const sColNames = new Set(settingsCols.map((c) => String(c.Field)))
-    if (!sColNames.has('non_weight_shipping_enabled')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN non_weight_shipping_enabled TINYINT(1) NOT NULL DEFAULT 1')
-    }
-    if (!sColNames.has('non_weight_fixed_charge')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN non_weight_fixed_charge DECIMAL(10,2) NOT NULL DEFAULT 149.00')
-    }
-    if (!sColNames.has('non_weight_free_shipping_threshold')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN non_weight_free_shipping_threshold DECIMAL(10,2) NOT NULL DEFAULT 1000.00')
-    }
-    if (!sColNames.has('weight_pricing_mode')) {
-      await dbExecute("ALTER TABLE store_settings ADD COLUMN weight_pricing_mode ENUM('per_kg', 'slabs') NOT NULL DEFAULT 'per_kg'")
-    }
-    if (!sColNames.has('weight_base_grams')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_base_grams INT UNSIGNED NOT NULL DEFAULT 1000')
-    }
-    if (!sColNames.has('weight_base_charge')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_base_charge DECIMAL(10,2) NOT NULL DEFAULT 99.00')
-    }
-    if (!sColNames.has('weight_additional_kg_charge')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_additional_kg_charge DECIMAL(10,2) NOT NULL DEFAULT 50.00')
-    }
-    if (!sColNames.has('weight_shipping_slabs')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN weight_shipping_slabs JSON NULL')
-    }
-    if (!sColNames.has('hero_mobile_image_url')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN hero_mobile_image_url TEXT NULL')
-    }
-    if (!sColNames.has('about_image_url')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN about_image_url TEXT NULL')
-    }
-    if (!sColNames.has('offer_mobile_image_url')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN offer_mobile_image_url TEXT NULL')
-    }
-    if (!sColNames.has('hero_banners')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN hero_banners JSON NULL')
-    }
-    if (!sColNames.has('store_address')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN store_address TEXT NULL')
-    }
-    if (!sColNames.has('social_links')) {
-      await dbExecute('ALTER TABLE store_settings ADD COLUMN social_links JSON NULL')
-    }
-
-    ensuredHybridShippingCols = true
-  } catch (err) {
-    console.warn('[ensureHybridShippingColumns warning]', err)
   }
 }
 
@@ -182,6 +110,7 @@ function parseHeroBanners(row: RowDataPacket): HeroBannerSlide[] {
           subtitle: String(obj.subtitle || ''),
           desktopImageUrl: desktopImageUrl || String(row.hero_image_url || ''),
           mobileImageUrl: obj.mobileImageUrl ? String(obj.mobileImageUrl).trim() || null : null,
+          categorySlug: obj.categorySlug ? String(obj.categorySlug).trim() || null : null,
         }
       })
       .filter((x): x is HeroBannerSlide => x !== null)
@@ -320,8 +249,7 @@ function mapProductRow(row: RowDataPacket): Product {
   }
 }
 
-export async function getStoreSettings(): Promise<StoreSettings> {
-  await ensureHybridShippingColumns()
+export const getStoreSettings = cache(async (): Promise<StoreSettings> => {
   const rows = await dbQuery<RowDataPacket[]>('SELECT * FROM store_settings WHERE id = 1 LIMIT 1')
   const row = rows[0]
   if (!row) {
@@ -367,11 +295,12 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     heroImageUrl: String(row.hero_image_url),
     heroMobileImageUrl: row.hero_mobile_image_url ? String(row.hero_mobile_image_url) : null,
     heroBanners: parseHeroBanners(row),
-    offerEyebrow: String(row.offer_eyebrow),
-    offerTitle: String(row.offer_title),
-    offerSubtitle: String(row.offer_subtitle),
+    offerEyebrow: String(row.offer_eyebrow || ''),
+    offerTitle: String(row.offer_title || ''),
+    offerSubtitle: String(row.offer_subtitle || ''),
     offerImageUrl: String(row.offer_image_url),
     offerMobileImageUrl: row.offer_mobile_image_url ? String(row.offer_mobile_image_url) : null,
+    offerProductSlug: row.offer_product_slug ? String(row.offer_product_slug) : null,
     logoUrl: String(row.logo_url),
     supportEmail: String(row.support_email || ''),
     dispatchHours: String(row.dispatch_hours || ''),
@@ -381,10 +310,9 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     storeAddress: String(row.store_address || ''),
     socialLinks: parseSocialLinks(row.social_links),
   }
-}
+})
 
 export async function updateStoreSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
-  await ensureHybridShippingColumns()
   const current = await getStoreSettings()
   const nextHeroBanners =
     patch.heroBanners && patch.heroBanners.length > 0
@@ -427,7 +355,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       weight_shipping_slabs = ?,
       announcement_text = ?,
       header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?, hero_banners = ?,
-      offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?,
+      offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?, offer_product_slug = ?,
       logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?, store_address = ?, social_links = ?
      WHERE id = 1`,
     [
@@ -458,6 +386,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.offerSubtitle,
       next.offerImageUrl,
       next.offerMobileImageUrl?.trim() || null,
+      next.offerProductSlug?.trim() || null,
       next.logoUrl,
       next.supportEmail,
       next.dispatchHours,
@@ -471,7 +400,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
   return next
 }
 
-export async function getBrands(includeInactive = false): Promise<Brand[]> {
+export const getBrands = cache(async (includeInactive = false): Promise<Brand[]> => {
   const sql = includeInactive
     ? 'SELECT * FROM brands ORDER BY sort_order ASC, id ASC'
     : 'SELECT * FROM brands WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'
@@ -485,7 +414,7 @@ export async function getBrands(includeInactive = false): Promise<Brand[]> {
     isActive: Boolean(r.is_active),
     sortOrder: Number(r.sort_order),
   }))
-}
+})
 
 export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
   const res = await dbExecute(
@@ -521,7 +450,7 @@ export async function deleteBrand(id: number): Promise<boolean> {
   return res.affectedRows > 0
 }
 
-export async function getCategories(includeInactive = false): Promise<Category[]> {
+export const getCategories = cache(async (includeInactive = false): Promise<Category[]> => {
   await ensureCategoryHierarchyColumns()
   const sql = includeInactive
     ? `SELECT c.*, p.name AS parent_name
@@ -545,7 +474,7 @@ export async function getCategories(includeInactive = false): Promise<Category[]
     sortOrder: Number(r.sort_order),
     isActive: Boolean(r.is_active),
   }))
-}
+})
 
 export async function createCategory(
   input: Omit<Category, 'id' | 'parentName'>
@@ -633,21 +562,22 @@ const PRODUCT_SELECT = `
   LEFT JOIN categories pc ON pc.id = c.parent_id
 `
 
-export async function getProducts(options?: { includeInactive?: boolean }): Promise<Product[]> {
+const getProductsCached = cache(async (includeInactive: boolean): Promise<Product[]> => {
   await ensureProductSizeVariantsColumn()
-  await ensureHybridShippingColumns()
   await ensureCategoryHierarchyColumns()
-  const includeInactive = options?.includeInactive ?? false
   const sql = includeInactive
     ? `${PRODUCT_SELECT} ORDER BY p.id ASC`
     : `${PRODUCT_SELECT} WHERE p.is_active = 1 ORDER BY p.id ASC`
   const rows = await dbQuery<RowDataPacket[]>(sql)
   return rows.map(mapProductRow)
+})
+
+export async function getProducts(options?: { includeInactive?: boolean }): Promise<Product[]> {
+  return getProductsCached(options?.includeInactive ?? false)
 }
 
 export async function getProductById(id: number): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
-  await ensureHybridShippingColumns()
   await ensureCategoryHierarchyColumns()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.id = ? LIMIT 1`, [id])
   return rows[0] ? mapProductRow(rows[0]) : null
@@ -655,7 +585,6 @@ export async function getProductById(id: number): Promise<Product | null> {
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
-  await ensureHybridShippingColumns()
   await ensureCategoryHierarchyColumns()
   const rows = await dbQuery<RowDataPacket[]>(`${PRODUCT_SELECT} WHERE p.slug = ? LIMIT 1`, [slug])
   return rows[0] ? mapProductRow(rows[0]) : null
@@ -693,7 +622,6 @@ export interface ProductWriteInput {
 
 export async function createProduct(input: ProductWriteInput): Promise<Product> {
   await ensureProductSizeVariantsColumn()
-  await ensureHybridShippingColumns()
   const isWeightBased = input.shippingType === 'weight_based'
   const res = await dbExecute(
     `INSERT INTO products (
@@ -742,7 +670,6 @@ export async function updateProduct(
   input: Partial<ProductWriteInput>
 ): Promise<Product | null> {
   await ensureProductSizeVariantsColumn()
-  await ensureHybridShippingColumns()
   const current = await getProductById(id)
   if (!current) return null
   const nextShippingType = input.shippingType ?? current.shippingType

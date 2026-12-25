@@ -41,13 +41,15 @@ export default async function ShopAllPage({
     getCategories(),
   ])
 
-  const initialCategory =
-    sp.category &&
-    (sp.category === 'All products' ||
-      categories.some((c) => c.name.toLowerCase() === sp.category?.toLowerCase()))
-      ? categories.find((c) => c.name.toLowerCase() === sp.category?.toLowerCase())?.name ??
-        'All products'
-      : 'All products'
+  const matchedCategory = sp.category
+    ? categories.find(
+        (c) =>
+          c.slug.toLowerCase() === sp.category?.toLowerCase() ||
+          c.name.toLowerCase() === sp.category?.toLowerCase()
+      )
+    : undefined
+
+  const initialCategory = matchedCategory ? matchedCategory.name : 'All products'
 
   const initialBrand =
     sp.brand &&

@@ -26,6 +26,7 @@ export interface HeroBannerSlide {
   subtitle: string
   desktopImageUrl: string
   mobileImageUrl: string | null
+  categorySlug?: string | null
 }
 
 export interface StoreSettings {
@@ -57,6 +58,7 @@ export interface StoreSettings {
   offerSubtitle: string
   offerImageUrl: string
   offerMobileImageUrl: string | null
+  offerProductSlug: string | null
   logoUrl: string
   supportEmail: string
   dispatchHours: string
