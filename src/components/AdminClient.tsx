@@ -322,6 +322,7 @@ export function AdminClient({
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [testWeightKg, setTestWeightKg] = useState('2.5')
   const [heroPreviewSlide, setHeroPreviewSlide] = useState(0)
+  const [offerCategoryFilter, setOfferCategoryFilter] = useState('')
   const [analyticsRange, setAnalyticsRange] = useState<'today' | '7d' | '30d' | 'all' | 'custom'>('7d')
   const [analyticsFrom, setAnalyticsFrom] = useState('')
   const [analyticsTo, setAnalyticsTo] = useState('')
@@ -391,6 +392,7 @@ export function AdminClient({
   const [newCategoryParentId, setNewCategoryParentId] = useState<number | ''>('')
   const [newCategoryDesc, setNewCategoryDesc] = useState('')
   const [newCategoryImageUrl, setNewCategoryImageUrl] = useState('')
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null)
   const [addingCategory, setAddingCategory] = useState(false)
   const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null)
   const [categoryDeleteModal, setCategoryDeleteModal] = useState<{
@@ -1263,6 +1265,24 @@ export function AdminClient({
     })
   }
 
+  function startEditCategory(cat: Category) {
+    setEditingCategoryId(cat.id)
+    setNewCategoryType(cat.parentId ? 'sub' : 'main')
+    setNewCategoryParentId(cat.parentId ?? '')
+    setNewCategoryName(cat.name)
+    setNewCategoryDesc(cat.description ?? '')
+    setNewCategoryImageUrl(cat.imageUrl ?? '')
+  }
+
+  function cancelEditCategory() {
+    setEditingCategoryId(null)
+    setNewCategoryName('')
+    setNewCategoryDesc('')
+    setNewCategoryImageUrl('')
+    setNewCategoryType('main')
+    setNewCategoryParentId('')
+  }
+
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault()
     if (!newCategoryName.trim() || addingCategory) return
@@ -1272,33 +1292,42 @@ export function AdminClient({
     }
     setAddingCategory(true)
     try {
-      const res = await fetch('/api/admin/categories', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newCategoryName.trim(),
-          parentId: newCategoryType === 'sub' ? Number(newCategoryParentId) : null,
-          description: newCategoryDesc.trim() || null,
-          imageUrl: newCategoryType === 'main' ? newCategoryImageUrl.trim() || null : null,
-        }),
-      })
+      const isEdit = editingCategoryId !== null
+      const res = await fetch(
+        isEdit ? `/api/admin/categories/${editingCategoryId}` : '/api/admin/categories',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: newCategoryName.trim(),
+            parentId: newCategoryType === 'sub' ? Number(newCategoryParentId) : null,
+            description: newCategoryDesc.trim() || null,
+            imageUrl: newCategoryType === 'main' ? newCategoryImageUrl.trim() || null : null,
+          }),
+        }
+      )
       const data = (await res.json().catch(() => ({}))) as { category?: Category; error?: string }
       if (res.ok && data.category) {
-        setCategories((prev) => [...prev, data.category!])
-        setNewCategoryName('')
-        setNewCategoryDesc('')
-        setNewCategoryImageUrl('')
-        notify(
-          data.category.parentId
-            ? `Added subcategory "${data.category.name}".`
-            : `Added main category "${data.category.name}".`
-        )
+        if (isEdit) {
+          setCategories((prev) =>
+            prev.map((c) => (c.id === data.category!.id ? data.category! : c))
+          )
+          notify(`Updated "${data.category.name}".`)
+        } else {
+          setCategories((prev) => [...prev, data.category!])
+          notify(
+            data.category.parentId
+              ? `Added subcategory "${data.category.name}".`
+              : `Added main category "${data.category.name}".`
+          )
+        }
+        cancelEditCategory()
         router.refresh()
       } else {
-        fail(data.error || 'Failed to add category.')
+        fail(data.error || (isEdit ? 'Failed to update category.' : 'Failed to add category.'))
       }
     } catch (err) {
-      fail(err instanceof Error ? err.message : 'Failed to add category.')
+      fail(err instanceof Error ? err.message : 'Failed to save category.')
     } finally {
       setAddingCategory(false)
     }
@@ -2584,6 +2613,13 @@ export function AdminClient({
                                 )}
                                 <button
                                   type="button"
+                                  onClick={() => startEditCategory(mainCat)}
+                                  className="border border-slate-300 px-2.5 py-1.5 text-xs font-semibold hover:border-brand"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleToggleCategory(mainCat)}
                                   className="border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:border-brand"
                                 >
@@ -2629,6 +2665,13 @@ export function AdminClient({
                                     <div className="flex flex-wrap gap-1.5">
                                       <button
                                         type="button"
+                                        onClick={() => startEditCategory(sub)}
+                                        className="border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold hover:border-brand"
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        type="button"
                                         onClick={() => handleToggleCategory(sub)}
                                         className="border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold hover:border-brand"
                                       >
@@ -2658,9 +2701,26 @@ export function AdminClient({
                 onSubmit={handleAddCategory}
                 className="h-fit space-y-4 border border-slate-200 bg-white p-5 lg:col-span-5"
               >
-                <h2 className="font-display text-xl font-bold">
-                  {newCategoryType === 'main' ? 'Add Main Category' : 'Add Subcategory'}
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-xl font-bold">
+                    {editingCategoryId !== null
+                      ? newCategoryType === 'main'
+                        ? 'Edit Main Category'
+                        : 'Edit Subcategory'
+                      : newCategoryType === 'main'
+                        ? 'Add Main Category'
+                        : 'Add Subcategory'}
+                  </h2>
+                  {editingCategoryId !== null && (
+                    <button
+                      type="button"
+                      onClick={cancelEditCategory}
+                      className="border border-slate-300 px-2.5 py-1 text-xs font-semibold text-neutral-600 hover:border-ink hover:text-ink"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
 
                 <div>
                   <span className="mb-1.5 block text-sm font-semibold">Category Type *</span>
@@ -2710,7 +2770,7 @@ export function AdminClient({
                     >
                       <option value="">Choose Main Category...</option>
                       {categories
-                        .filter((c) => c.parentId === null)
+                        .filter((c) => c.parentId === null && c.id !== editingCategoryId)
                         .map((main) => (
                           <option key={main.id} value={main.id}>
                             {main.name}
@@ -2806,9 +2866,11 @@ export function AdminClient({
                     ? 'Saving...'
                     : uploadingImage
                       ? 'Uploading Image...'
-                      : newCategoryType === 'main'
-                        ? 'Add Main Category'
-                        : 'Add Subcategory'}
+                      : editingCategoryId !== null
+                        ? 'Save Changes'
+                        : newCategoryType === 'main'
+                          ? 'Add Main Category'
+                          : 'Add Subcategory'}
                 </button>
               </form>
             </div>
@@ -3021,6 +3083,7 @@ export function AdminClient({
                 subtitle: '',
                 desktopImageUrl: '',
                 mobileImageUrl: null,
+                categorySlug: null,
               }
               const next = [...heroBanners, newSlide]
               setBannersState(next)
@@ -3147,6 +3210,37 @@ export function AdminClient({
                         className="min-h-10 w-full border border-slate-300 px-3"
                       />
                     </label>
+                  </div>
+
+                  {/* Linked Category for Shop Now / Shop the collection */}
+                  <div className="flex flex-col gap-3 border border-slate-200 bg-[#f8fafc] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                        Linked Category (&ldquo;Shop Now&rdquo; Button)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-neutral-500">
+                        Clicking &ldquo;Shop Now&rdquo; on this banner opens the Shop page filtered by this category.
+                      </p>
+                    </div>
+                    <select
+                      aria-label="Linked category for hero banner"
+                      value={activeBanner.categorySlug ?? ''}
+                      onChange={(e) =>
+                        updateSlide(activeSlideIdx, {
+                          categorySlug: e.target.value || null,
+                        })
+                      }
+                      className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm font-medium text-ink focus:border-brand focus:outline-none sm:w-72"
+                    >
+                      <option value="">All Categories (/shop)</option>
+                      {categories
+                        .filter((cat) => !cat.parentId)
+                        .map((cat) => (
+                          <option key={cat.id} value={cat.slug}>
+                            {cat.name}
+                          </option>
+                        ))}
+                    </select>
                   </div>
 
                   {/* Active Slide Desktop & Mobile Images (Image shows in its current place) */}
@@ -3378,11 +3472,9 @@ export function AdminClient({
                     e.preventDefault()
                     void persistBannerPatch(
                       {
-                        offerEyebrow: settings.offerEyebrow,
-                        offerTitle: settings.offerTitle,
-                        offerSubtitle: settings.offerSubtitle,
                         offerImageUrl: settings.offerImageUrl,
                         offerMobileImageUrl: settings.offerMobileImageUrl?.trim() || null,
+                        offerProductSlug: settings.offerProductSlug?.trim() || null,
                       },
                       'Offer banner saved.',
                       'offer'
@@ -3393,72 +3485,50 @@ export function AdminClient({
                   <div className="border-b border-slate-200 pb-4">
                     <h2 className="font-display text-xl font-bold">Offer Banner</h2>
                     <p className="text-xs text-neutral-500">
-                      Mid-page promotional offer banner with separate Desktop &amp; Mobile image previews and uploads.
+                      Mid-page promotional offer banner images for Desktop &amp; Mobile screens.
                     </p>
-                  </div>
-
-                  {/* Offer Copy Fields */}
-                  <div className="grid gap-4 md:grid-cols-3">
-                    <label className="block text-sm">
-                      <span className="mb-1 block font-semibold">Offer Eyebrow</span>
-                      <input
-                        value={settings.offerEyebrow}
-                        onChange={(e) =>
-                          setSettings({ ...settings, offerEyebrow: e.target.value })
-                        }
-                        className="min-h-10 w-full border border-slate-300 px-3"
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      <span className="mb-1 block font-semibold">Offer Banner Title</span>
-                      <input
-                        value={settings.offerTitle}
-                        onChange={(e) => setSettings({ ...settings, offerTitle: e.target.value })}
-                        className="min-h-10 w-full border border-slate-300 px-3"
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      <span className="mb-1 block font-semibold">Offer Subtitle</span>
-                      <input
-                        value={settings.offerSubtitle}
-                        onChange={(e) =>
-                          setSettings({ ...settings, offerSubtitle: e.target.value })
-                        }
-                        className="min-h-10 w-full border border-slate-300 px-3"
-                      />
-                    </label>
                   </div>
 
                   {/* Separate Desktop & Mobile Previews + Uploaders */}
                   <div className="grid gap-6 lg:grid-cols-2">
                     {/* Desktop Offer Banner */}
                     <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
-                      <p className="text-xs font-bold tracking-wider text-ink uppercase">
-                        Desktop Offer Banner
-                      </p>
-                      <div className="relative aspect-[16/7] w-full overflow-hidden border border-slate-200 bg-navy text-white">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                          Desktop Offer Banner
+                        </p>
                         {settings.offerImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSettings((prev) => ({ ...prev, offerImageUrl: '' }))
+                              void persistBannerPatch(
+                                { offerImageUrl: '' },
+                                'Desktop offer banner image deleted.',
+                                'offer'
+                              )
+                            }}
+                            className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                          >
+                            Delete Image
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative aspect-[16/7] w-full overflow-hidden border border-slate-200 bg-white">
+                        {settings.offerImageUrl ? (
                           <Photo
                             src={settings.offerImageUrl}
                             alt="Desktop offer banner preview"
                             className="h-full w-full object-cover"
                           />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center text-xs text-neutral-400">
+                            No Desktop Offer image uploaded
+                          </div>
                         )}
-                        <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
-                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
                           Desktop
                         </span>
-                        <div className="absolute inset-x-4 bottom-4 space-y-1">
-                          <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
-                            {settings.offerEyebrow}
-                          </p>
-                          <p className="font-display text-lg leading-tight font-bold sm:text-xl">
-                            {settings.offerTitle}
-                          </p>
-                          <p className="line-clamp-1 max-w-[38ch] text-xs text-neutral-200">
-                            {settings.offerSubtitle}
-                          </p>
-                        </div>
                       </div>
                       <ImageDropzone
                         label="Drag & drop Desktop Offer Banner image"
@@ -3519,7 +3589,7 @@ export function AdminClient({
                         )}
                       </div>
 
-                      <div className="relative mx-auto aspect-[4/3] w-full max-w-[320px] overflow-hidden border border-slate-200 bg-navy text-white">
+                      <div className="relative mx-auto aspect-[4/3] w-full max-w-[320px] overflow-hidden border border-slate-200 bg-white">
                         {(settings.offerMobileImageUrl || settings.offerImageUrl) && (
                           <Photo
                             src={settings.offerMobileImageUrl || settings.offerImageUrl}
@@ -3527,23 +3597,11 @@ export function AdminClient({
                             className="h-full w-full object-cover"
                           />
                         )}
-                        <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
-                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
                           {settings.offerMobileImageUrl
                             ? 'Mobile Custom'
                             : 'Mobile (Desktop Fallback)'}
                         </span>
-                        <div className="absolute inset-x-4 bottom-4 space-y-1">
-                          <p className="text-[10px] font-bold tracking-[.18em] text-[#c6dfff] uppercase">
-                            {settings.offerEyebrow}
-                          </p>
-                          <p className="font-display text-lg leading-tight font-bold">
-                            {settings.offerTitle}
-                          </p>
-                          <p className="line-clamp-1 text-xs text-neutral-200">
-                            {settings.offerSubtitle}
-                          </p>
-                        </div>
                       </div>
 
                       <ImageDropzone
@@ -3577,6 +3635,63 @@ export function AdminClient({
                           placeholder="Optional — leave blank to use Desktop image on mobile"
                           className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
                         />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="border border-slate-200 bg-[#f8fafc] p-4">
+                    <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                      Linked Product (&ldquo;Shop Now&rdquo; Button)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      Filter by category and select the product that the Offer Banner&apos;s
+                      &ldquo;Shop Now&rdquo; button opens. Leave blank to link to all products.
+                    </p>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Category</span>
+                        <select
+                          value={offerCategoryFilter}
+                          onChange={(e) => setOfferCategoryFilter(e.target.value)}
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                        >
+                          <option value="">All Categories</option>
+                          {categories
+                            .filter((cat) => !cat.parentId)
+                            .map((cat) => (
+                              <option key={cat.id} value={String(cat.id)}>
+                                {cat.name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Product</span>
+                        <select
+                          value={settings.offerProductSlug ?? ''}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              offerProductSlug: e.target.value || null,
+                            })
+                          }
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                        >
+                          <option value="">All Products (/shop)</option>
+                          {products
+                            .filter((p) => {
+                              if (!offerCategoryFilter) return true
+                              const selectedId = Number(offerCategoryFilter)
+                              if (p.categoryId === selectedId) return true
+                              const prodCat = categories.find((c) => c.id === p.categoryId)
+                              return prodCat?.parentId === selectedId
+                            })
+                            .map((p) => (
+                              <option key={p.id} value={p.slug}>
+                                {p.name}
+                              </option>
+                            ))}
+                        </select>
                       </label>
                     </div>
                   </div>
@@ -4515,7 +4630,64 @@ export function AdminClient({
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      <div className="flex justify-end">
+                      <div className="border border-slate-200 bg-[#f8fafc] p-4">
+                    <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                      Linked Product (&ldquo;Shop Now&rdquo; Button)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      Filter by category and select the product that the Offer Banner&apos;s
+                      &ldquo;Shop Now&rdquo; button opens. Leave blank to link to all products.
+                    </p>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Category</span>
+                        <select
+                          value={offerCategoryFilter}
+                          onChange={(e) => setOfferCategoryFilter(e.target.value)}
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                        >
+                          <option value="">All Categories</option>
+                          {categories
+                            .filter((cat) => !cat.parentId)
+                            .map((cat) => (
+                              <option key={cat.id} value={String(cat.id)}>
+                                {cat.name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label className="block text-xs">
+                        <span className="mb-1 block font-semibold">Product</span>
+                        <select
+                          value={settings.offerProductSlug ?? ''}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              offerProductSlug: e.target.value || null,
+                            })
+                          }
+                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                        >
+                          <option value="">All Products (/shop)</option>
+                          {products
+                            .filter((p) => {
+                              if (!offerCategoryFilter) return true
+                              const selectedId = Number(offerCategoryFilter)
+                              if (p.categoryId === selectedId) return true
+                              const prodCat = categories.find((c) => c.id === p.categoryId)
+                              return prodCat?.parentId === selectedId
+                            })
+                            .map((p) => (
+                              <option key={p.id} value={p.slug}>
+                                {p.name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
                         <button
                           type="button"
                           onClick={() =>

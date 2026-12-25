@@ -24,7 +24,6 @@ export type StoreDrawerPanel =
   | 'shipping'
   | 'privacy'
   | 'terms'
-  | Product
 
 export interface ResolvedBagLine {
   key: string

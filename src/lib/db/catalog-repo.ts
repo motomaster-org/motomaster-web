@@ -124,6 +124,9 @@ async function ensureHybridShippingColumns(): Promise<void> {
     if (!sColNames.has('social_links')) {
       await dbExecute('ALTER TABLE store_settings ADD COLUMN social_links JSON NULL')
     }
+    if (!sColNames.has('offer_product_slug')) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN offer_product_slug VARCHAR(160) NULL')
+    }
 
     ensuredHybridShippingCols = true
   } catch (err) {
@@ -182,6 +185,7 @@ function parseHeroBanners(row: RowDataPacket): HeroBannerSlide[] {
           subtitle: String(obj.subtitle || ''),
           desktopImageUrl: desktopImageUrl || String(row.hero_image_url || ''),
           mobileImageUrl: obj.mobileImageUrl ? String(obj.mobileImageUrl).trim() || null : null,
+          categorySlug: obj.categorySlug ? String(obj.categorySlug).trim() || null : null,
         }
       })
       .filter((x): x is HeroBannerSlide => x !== null)
@@ -367,11 +371,12 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     heroImageUrl: String(row.hero_image_url),
     heroMobileImageUrl: row.hero_mobile_image_url ? String(row.hero_mobile_image_url) : null,
     heroBanners: parseHeroBanners(row),
-    offerEyebrow: String(row.offer_eyebrow),
-    offerTitle: String(row.offer_title),
-    offerSubtitle: String(row.offer_subtitle),
+    offerEyebrow: String(row.offer_eyebrow || ''),
+    offerTitle: String(row.offer_title || ''),
+    offerSubtitle: String(row.offer_subtitle || ''),
     offerImageUrl: String(row.offer_image_url),
     offerMobileImageUrl: row.offer_mobile_image_url ? String(row.offer_mobile_image_url) : null,
+    offerProductSlug: row.offer_product_slug ? String(row.offer_product_slug) : null,
     logoUrl: String(row.logo_url),
     supportEmail: String(row.support_email || ''),
     dispatchHours: String(row.dispatch_hours || ''),
@@ -427,7 +432,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       weight_shipping_slabs = ?,
       announcement_text = ?,
       header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?, hero_banners = ?,
-      offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?,
+      offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?, offer_product_slug = ?,
       logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?, store_address = ?, social_links = ?
      WHERE id = 1`,
     [
@@ -458,6 +463,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.offerSubtitle,
       next.offerImageUrl,
       next.offerMobileImageUrl?.trim() || null,
+      next.offerProductSlug?.trim() || null,
       next.logoUrl,
       next.supportEmail,
       next.dispatchHours,

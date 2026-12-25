@@ -285,6 +285,7 @@ export function StorefrontHome({
       subtitle: activeSettings.heroSubtitle,
       desktopImageUrl: desktopUrls[idx] || fallbackDesktop,
       mobileImageUrl: mobileUrls[idx] || null,
+      categorySlug: null as string | null,
     }))
   }, [
     activeSettings.heroBanners,
@@ -365,7 +366,7 @@ export function StorefrontHome({
       onJumpSection={jump}
     >
       {/* Hero */}
-      <div className="pt-4 lg:pt-6">
+      <div className="pt-2 sm:pt-4 lg:pt-6">
       <section
         aria-labelledby="hero-heading"
         onTouchStart={(e) => {
@@ -380,7 +381,7 @@ export function StorefrontHome({
             stepHeroSlide(deltaX < 0 ? 1 : -1)
           }
         }}
-        className={`${SHELL} relative isolate flex aspect-[4/3] min-h-[260px] touch-pan-y items-end overflow-hidden rounded-lg bg-white text-white sm:aspect-auto sm:min-h-[440px] sm:items-center sm:bg-[#110708] lg:min-h-[470px] lg:rounded-3xl`}
+        className="relative isolate mx-auto flex aspect-[4/3] min-h-[260px] w-[calc(100%-16px)] max-w-7xl touch-pan-y items-end overflow-hidden rounded-lg bg-white text-white sm:aspect-auto sm:min-h-[440px] sm:w-[calc(100%-64px)] sm:items-center sm:bg-[#110708] lg:min-h-[470px] lg:w-[calc(100%-112px)] lg:rounded-3xl"
       >
         <div
           className="absolute inset-0 z-0 flex h-full w-full transition-transform duration-500 ease-out sm:hidden"
@@ -477,57 +478,31 @@ export function StorefrontHome({
           >
             {activeHeroSlide.subtitle}
           </p>
-          <button
-            type="button"
+          <Link
+            href={
+              activeHeroSlide.categorySlug
+                ? `/shop?category=${encodeURIComponent(activeHeroSlide.categorySlug)}`
+                : '/shop'
+            }
             style={{ animationDelay: '420ms' }}
-            onClick={() => shop()}
             className={`${LIGHT_BTN} hero-slide-in-left mt-5`}
           >
             Shop the collection <Icon name="arrow" size={17} />
-          </button>
+          </Link>
         </div>
 
-        {heroFeaturedProducts.length > 0 && (
-          <div
-            onMouseEnter={() => setFeaturedPaused(true)}
-            onMouseLeave={() => setFeaturedPaused(false)}
-            onFocus={() => setFeaturedPaused(true)}
-            onBlur={() => setFeaturedPaused(false)}
-            style={{ animationDelay: '240ms' }}
-            className="animate-fade-up absolute right-5 bottom-5 z-30 hidden w-[320px] overflow-hidden rounded-xl bg-[#ffe83d] shadow-[0_8px_24px_rgba(16,27,42,0.22)] lg:block"
-          >
-            <div
-              className="flex transition-transform duration-500 ease-out"
-              style={{ transform: `translateX(-${featuredIndex * 100}%)` }}
-            >
-              {heroFeaturedProducts.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setPanel(item)}
-                  className="flex min-h-[72px] w-full shrink-0 items-center gap-3 p-2.5 pr-4 text-left text-ink transition-colors hover:bg-black/5"
-                >
-                  <ProductPhoto
-                    product={item}
-                    className="size-[54px] shrink-0 overflow-hidden rounded-lg bg-[#f2f3f5] p-1.5"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2 text-xs font-semibold tracking-[.12em] text-brand uppercase">
-                      <span>Featured</span>
-                      <span className="text-[11px] font-bold text-ink">
-                        {money(item.price)}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block truncate text-sm font-semibold">
-                      {item.brandName} {item.name}
-                    </span>
-                  </span>
-                  <Icon name="arrow" size={16} />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <Link
+          href={
+            activeHeroSlide.categorySlug
+              ? `/shop?category=${encodeURIComponent(activeHeroSlide.categorySlug)}`
+              : '/shop'
+          }
+          className={`absolute left-1/2 z-20 inline-flex h-7 w-fit -translate-x-1/2 items-center justify-center rounded-lg bg-white px-3.5 text-[11px] font-semibold text-ink shadow-md transition-all duration-200 hover:bg-neutral-200 active:translate-y-px sm:hidden ${
+            heroSlides.length > 1 ? 'bottom-7' : 'bottom-3'
+          }`}
+        >
+          Shop Now
+        </Link>
       </section>
       </div>
 
@@ -684,7 +659,7 @@ export function StorefrontHome({
                     <button
                       type="button"
                       disabled={product.stockQty <= 0}
-                      className="inline-flex size-11 shrink-0 items-center justify-center bg-ink text-white transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex size-11 shrink-0 items-center justify-center bg-brand text-white transition-colors hover:bg-navy disabled:cursor-not-allowed disabled:opacity-40"
                       aria-label={`Add ${product.name} to bag`}
                       onClick={() => {
                         updateBag(product, 1)
@@ -704,53 +679,50 @@ export function StorefrontHome({
 
       {/* 03 Offers */}
       <RevealOnScroll>
-      <section
-        id="offers"
-        aria-labelledby="offers-heading"
-        className="relative isolate my-10 flex min-h-[330px] w-full scroll-mt-20 items-end overflow-hidden rounded-none bg-navy text-white sm:mx-auto sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-7xl sm:items-center sm:rounded-2xl lg:my-14 lg:w-[calc(100%-112px)]"
-      >
-        {activeSettings.offerMobileImageUrl ? (
-          <>
-            <Photo
-              key={`offer-mobile-${activeSettings.offerMobileImageUrl}`}
-              src={activeSettings.offerMobileImageUrl}
-              alt=""
-              className="absolute inset-0 z-0 h-full w-full object-cover object-center sm:hidden"
-            />
-            <Photo
-              key={`offer-desktop-${activeSettings.offerImageUrl}`}
-              src={activeSettings.offerImageUrl}
-              alt=""
-              className="absolute inset-0 z-0 hidden h-full w-full object-cover object-[66%_center] sm:block"
-            />
-          </>
-        ) : (
-          <Photo
-            key={activeSettings.offerImageUrl}
-            src={activeSettings.offerImageUrl}
-            alt=""
-            className="absolute inset-0 z-0 h-full w-full object-cover object-[66%_center]"
-          />
-        )}
-        <div className="pointer-events-none absolute inset-0 z-10 bg-linear-to-t from-black via-black/60 to-transparent sm:bg-linear-to-r sm:from-black sm:via-black/60 sm:to-transparent" />
-        <div className="relative z-20 px-6 py-8 sm:px-10 lg:px-[52px]">
-          <p className="mb-3 text-xs font-semibold tracking-[.17em] text-[#c6dfff] uppercase">
-            {activeSettings.offerEyebrow}
-          </p>
-          <h2 id="offers-heading" tabIndex={-1} className={`${SECTION_TITLE} max-w-[16ch]`}>
-            {activeSettings.offerTitle}
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-neutral-200 sm:text-base">
-            {activeSettings.offerSubtitle}
-          </p>
-          <Link
-            href="/shop"
-            className={`${LIGHT_BTN} mt-5`}
+      {(() => {
+        const offerHref = activeSettings.offerProductSlug
+          ? `/products/${activeSettings.offerProductSlug}`
+          : '/shop'
+        return (
+          <section
+            id="offers"
+            aria-label="Promotional Offer Banner"
+            className="relative isolate my-10 min-h-[330px] w-full scroll-mt-20 overflow-hidden rounded-none bg-white sm:mx-auto sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-7xl sm:rounded-2xl lg:my-14 lg:w-[calc(100%-112px)]"
           >
-            Shop all products <Icon name="arrow" size={17} />
-          </Link>
-        </div>
-      </section>
+            <Link href={offerHref} className="block w-full" aria-label="Shop promotional offer">
+              {activeSettings.offerMobileImageUrl ? (
+                <>
+                  <Photo
+                    key={`offer-mobile-${activeSettings.offerMobileImageUrl}`}
+                    src={activeSettings.offerMobileImageUrl}
+                    alt="Promotional offer"
+                    className="h-[330px] w-full object-cover object-center sm:hidden"
+                  />
+                  <Photo
+                    key={`offer-desktop-${activeSettings.offerImageUrl}`}
+                    src={activeSettings.offerImageUrl}
+                    alt="Promotional offer"
+                    className="hidden h-[300px] w-full object-cover object-center sm:block"
+                  />
+                </>
+              ) : (
+                <Photo
+                  key={activeSettings.offerImageUrl}
+                  src={activeSettings.offerImageUrl}
+                  alt="Promotional offer"
+                  className="h-[330px] w-full object-cover object-center sm:h-[300px]"
+                />
+              )}
+            </Link>
+            <Link
+              href={offerHref}
+              className="absolute bottom-3 left-1/2 z-20 inline-flex h-7 w-fit -translate-x-1/2 items-center justify-center rounded-lg bg-white px-3.5 text-[11px] font-semibold text-ink shadow-md transition-all duration-200 hover:bg-neutral-200 active:translate-y-px sm:right-6 sm:bottom-6 sm:left-auto sm:h-9 sm:translate-x-0 sm:px-5 sm:text-xs"
+            >
+              Shop Now
+            </Link>
+          </section>
+        )
+      })()}
       </RevealOnScroll>
 
       {/* 04 Full Range Catalog */}

@@ -257,7 +257,6 @@ export function SiteShell({
     }
   }
 
-  const detail = panel && typeof panel === 'object' ? panel : null
   const panelTitles: Record<string, string> = {
     search: 'Search Moto Master',
     bag: `Shopping bag (${bagCount})`,
@@ -1403,118 +1402,12 @@ export function SiteShell({
 
       {panel && (
         <Drawer
-          title={detail?.name ?? (typeof panel === 'string' ? panelTitles[panel] : '')}
+          title={panelTitles[panel] ?? ''}
           side={panel === 'menu' ? 'left' : 'right'}
           autoFocusSelector={panel === 'search' ? '#product-search' : '#drawer-title'}
-          lockOuterScroll={panel === 'bag' || Boolean(detail)}
+          lockOuterScroll={panel === 'bag'}
           close={() => setPanel(null)}
         >
-          {detail && (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4 sm:px-7">
-              <div className="min-h-0 flex-1 space-y-3.5 overflow-hidden">
-                <div className="relative">
-                  <ProductPhoto
-                    product={detail}
-                    className="aspect-[1.55] w-full bg-[#f8fafc] p-4"
-                  />
-                  <div className="absolute top-2 right-2">
-                    {renderSaveButton(detail)}
-                  </div>
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-brand sm:text-sm">
-                      {detail.brandName} / {detail.categoryName}
-                    </p>
-                    <span className="text-xs font-medium text-neutral-600">
-                      {detail.volumeLabel} · SKU {detail.sku}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-baseline gap-3">
-                    <p className="text-2xl font-bold">{money(detail.price)}</p>
-                    {detail.compareAtPrice && detail.compareAtPrice > detail.price && (
-                      <p className="text-sm text-neutral-500 line-through">
-                        {money(detail.compareAtPrice)}
-                      </p>
-                    )}
-                  </div>
-                  <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-neutral-700">
-                    {detail.description}
-                  </p>
-                </div>
-
-                {(detail.cutLevel != null || detail.glossLevel != null) && (
-                  <div className="grid grid-cols-2 gap-4 rounded-lg bg-white p-3">
-                    {detail.cutLevel != null && (
-                      <div>
-                        <div className="mb-1 flex justify-between text-xs font-semibold uppercase">
-                          <span>Cut</span>
-                          <span>{detail.cutLevel}/10</span>
-                        </div>
-                        <div className="h-1.5 bg-neutral-200">
-                          <div
-                            className="h-full bg-brand"
-                            style={{ width: `${Math.min(100, detail.cutLevel * 10)}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                    {detail.glossLevel != null && (
-                      <div>
-                        <div className="mb-1 flex justify-between text-xs font-semibold uppercase">
-                          <span>Gloss</span>
-                          <span>{detail.glossLevel}/10</span>
-                        </div>
-                        <div className="h-1.5 bg-neutral-200">
-                          <div
-                            className="h-full bg-ink"
-                            style={{ width: `${Math.min(100, detail.glossLevel * 10)}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <Link
-                  href={`/products/${detail.slug}`}
-                  onClick={() => setPanel(null)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase hover:underline"
-                >
-                  View full specifications <Icon name="arrow" size={14} />
-                </Link>
-              </div>
-
-              <div className="mt-auto shrink-0 pt-4">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    disabled={detail.stockQty <= 0}
-                    className={`${DARK_BTN} w-full bg-brand px-3 hover:bg-navy`}
-                    onClick={() => {
-                      updateBag(detail, 1)
-                      setPanel('bag')
-                    }}
-                  >
-                    {detail.stockQty > 0 ? 'Add to cart' : 'Out of stock'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={detail.stockQty <= 0}
-                    className={`${DARK_BTN} w-full bg-brand px-3 hover:bg-navy`}
-                    onClick={() => {
-                      updateBag(detail, 1)
-                      setPanel(null)
-                      router.push('/checkout')
-                    }}
-                  >
-                    Buy now <Icon name="arrow" size={16} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
           {panel === 'bag' && (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-5 sm:px-7">
               {bagCount > 0 ? (
