@@ -381,7 +381,7 @@ export function StorefrontHome({
             stepHeroSlide(deltaX < 0 ? 1 : -1)
           }
         }}
-        className="relative isolate mx-auto flex aspect-[4/3] min-h-[260px] w-[calc(100%-16px)] max-w-7xl touch-pan-y items-end overflow-hidden rounded-lg bg-white text-white sm:aspect-auto sm:min-h-[440px] sm:w-[calc(100%-64px)] sm:items-center sm:bg-[#110708] lg:min-h-[470px] lg:w-[calc(100%-112px)] lg:rounded-3xl"
+        className="relative isolate mx-auto flex aspect-[16/10] min-h-[210px] w-[calc(100%-16px)] max-w-7xl touch-pan-y items-end overflow-hidden rounded-lg bg-white text-white sm:aspect-auto sm:min-h-[440px] sm:w-[calc(100%-64px)] sm:items-center sm:bg-[#110708] lg:min-h-[470px] lg:w-[calc(100%-112px)] lg:rounded-3xl"
       >
         <div
           className="absolute inset-0 z-0 flex h-full w-full transition-transform duration-500 ease-out sm:hidden"
@@ -530,7 +530,7 @@ export function StorefrontHome({
                 <Link
                   key={`${index}-${item.id}`}
                   href={`/brand/${item.slug}`}
-                  className="grid min-h-20 w-40 shrink-0 place-items-center border-r border-slate-200 px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl"
+                  className="grid min-h-20 w-40 shrink-0 place-items-center px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl md:border-r md:border-slate-200"
                 >
                   {item.logoUrl ? (
                     <Photo

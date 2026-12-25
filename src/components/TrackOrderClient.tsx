@@ -31,6 +31,7 @@ export function TrackOrderClient({
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [copiedTracking, setCopiedTracking] = useState(false)
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault()
@@ -165,11 +166,37 @@ export function TrackOrderClient({
                   </div>
                 )}
 
-                {order.trackingNumber && (
+                {(order.trackingNumber || order.trackingCarrier) && (
                   <div className="mt-5 border-t border-slate-200 pt-4 text-sm">
                     <span className="text-neutral-600">Courier Tracking:</span>{' '}
-                    <strong>{order.trackingCarrier || 'Courier'}</strong> —{' '}
-                    <code className="bg-white px-2 py-0.5 font-bold">{order.trackingNumber}</code>
+                    {order.trackingCarrier && /^https?:\/\//i.test(order.trackingCarrier.trim()) ? (
+                      <a
+                        href={order.trackingCarrier.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-brand underline"
+                      >
+                        Track on Courier Website
+                      </a>
+                    ) : (
+                      <strong>{order.trackingCarrier || 'Courier'}</strong>
+                    )}
+                    {order.trackingNumber && (
+                      <>
+                        {' '}— <code className="bg-white px-2 py-0.5 font-bold">{order.trackingNumber}</code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(order.trackingNumber || '')
+                            setCopiedTracking(true)
+                            window.setTimeout(() => setCopiedTracking(false), 2000)
+                          }}
+                          className="ml-2 inline-flex items-center rounded border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+                        >
+                          {copiedTracking ? 'Copied!' : 'Copy Tracking ID'}
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

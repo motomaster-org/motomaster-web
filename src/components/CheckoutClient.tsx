@@ -107,6 +107,12 @@ export function CheckoutClient({
     razorpayOrderId: string
     totalAmount: number
   } | null>(null)
+  const [confirmedOrder, setConfirmedOrder] = useState<{
+    orderNumber: string
+    trackingToken: string
+    totalAmount: number
+    customerEmail: string
+  } | null>(null)
 
   useEffect(() => {
     if (selectedAddressId === 'new') return
@@ -144,14 +150,26 @@ export function CheckoutClient({
       body: JSON.stringify(payload),
     })
     const verifyData = (await verifyRes.json()) as {
-      order?: { trackingToken: string }
+      order?: {
+        orderNumber: string
+        trackingToken: string
+        totalAmount: number
+        customerEmail: string
+      }
       error?: string
     }
     if (!verifyRes.ok || !verifyData.order) {
       throw new Error(verifyData.error || 'Payment verification failed.')
     }
     clearBag()
-    router.push(`/orders/track?token=${encodeURIComponent(verifyData.order.trackingToken)}&new=1`)
+    setDemoOrderPrompt(null)
+    setSubmitting(false)
+    setConfirmedOrder({
+      orderNumber: verifyData.order.orderNumber,
+      trackingToken: verifyData.order.trackingToken,
+      totalAmount: verifyData.order.totalAmount,
+      customerEmail: verifyData.order.customerEmail,
+    })
   }
 
   async function handleCheckoutSubmit(event: React.FormEvent) {
@@ -826,6 +844,69 @@ export function CheckoutClient({
                 className="min-h-12 border border-neutral-300 px-4 text-sm font-semibold hover:border-ink"
               >
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Order Confirmation Popup Modal */}
+      {confirmedOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="order-confirmed-title"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-[2px] animate-fade-in"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl animate-fade-up sm:p-8">
+            <div className="relative mx-auto grid size-16 place-items-center">
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 animate-ping rounded-full bg-emerald-400/35"
+              />
+              <span className="relative grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-4 ring-emerald-100 transition-transform duration-300">
+                <Icon name="check" size={28} />
+              </span>
+            </div>
+            <p className="mt-4 text-xs font-bold tracking-[0.18em] text-brand uppercase">
+              Order Confirmed
+            </p>
+            <h2
+              id="order-confirmed-title"
+              className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ink"
+            >
+              Thank you for your order!
+            </h2>
+            <p className="mt-2 text-sm text-neutral-600">
+              Your order{' '}
+              <strong className="font-semibold text-ink">{confirmedOrder.orderNumber}</strong>{' '}
+              for <strong className="font-semibold text-ink">{money(confirmedOrder.totalAmount)}</strong>{' '}
+              has been placed successfully.
+            </p>
+            {confirmedOrder.customerEmail && (
+              <p className="mt-1.5 text-xs text-neutral-500">
+                A confirmation email has been sent to {confirmedOrder.customerEmail}.
+              </p>
+            )}
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+              <Link
+                href="/shop"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-brand px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
+              >
+                Continue Shopping <Icon name="arrow" size={16} />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  if (user) {
+                    router.push('/account')
+                  } else {
+                    setConfirmedOrder(null)
+                    setLoginOpen(true)
+                  }
+                }}
+                className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-slate-50"
+              >
+                Track Order
               </button>
             </div>
           </div>

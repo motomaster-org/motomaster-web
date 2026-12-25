@@ -251,20 +251,61 @@ function resolveAdminNotificationEmails(settings: StoreSettings): string[] {
   return unique
 }
 
+function resolveEmailAssetUrl(url?: string | null): string | null {
+  const trimmed = url?.trim()
+  if (!trimmed) return null
+  const resolved = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `${siteUrl()}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`
+
+  // Email clients (Gmail / Apple Mail / Outlook) cannot fetch localhost URLs
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(resolved)) {
+    return null
+  }
+
+  // Convert Cloudinary WebP/AVIF URLs to PNG for universal email client support
+  if (resolved.includes('res.cloudinary.com') && resolved.includes('/image/upload/') && !resolved.includes('/image/upload/f_')) {
+    return resolved.replace('/image/upload/', '/image/upload/f_png,q_auto/')
+  }
+
+  return resolved
+}
+
+function buildEmailHeaderHtml(settings: StoreSettings, heading: string, badge?: string): string {
+  const logoSrc = resolveEmailAssetUrl(settings.logoUrl)
+  return `<div style="background:#101b2a;color:#ffffff;padding:24px 28px;">
+    ${
+      logoSrc
+        ? `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(settings.storeName)}" style="height:38px;width:auto;max-width:150px;object-fit:contain;display:block;margin-bottom:12px;" />`
+        : ''
+    }
+    <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6dfff;">${escapeHtml(badge ? `${settings.storeName} · ${badge}` : settings.storeName)}</p>
+    <h1 style="margin:0;font-size:22px;">${heading}</h1>
+  </div>`
+}
+
 function buildOrderItemsHtml(order: Order, symbol: string): string {
   return order.items
-    .map(
-      (item) => `
+    .map((item) => {
+      const imgUrl = resolveEmailAssetUrl(item.imageUrl)
+      return `
       <tr>
-        <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;font-size:14px;">
+        <td style="padding:10px 10px 10px 0;border-bottom:1px solid #e5e7eb;width:56px;vertical-align:top;">
+          ${
+            imgUrl
+              ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(item.productName)}" width="48" height="48" style="width:48px;height:48px;object-fit:contain;border:1px solid #e5e7eb;border-radius:6px;background:#f8fafc;display:block;" />`
+              : ''
+          }
+        </td>
+        <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;font-size:14px;vertical-align:top;">
           <strong>${escapeHtml(item.brandName)} ${escapeHtml(item.productName)}</strong><br/>
           <span style="color:#525252;">SKU: ${escapeHtml(item.sku)} · Qty: ${item.quantity} × ${formatMoney(item.unitPrice, order.currencyCode, symbol)}</span>
         </td>
-        <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:700;font-size:14px;">
+        <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:700;font-size:14px;vertical-align:top;white-space:nowrap;">
           ${formatMoney(item.lineTotal, order.currencyCode, symbol)}
         </td>
       </tr>`
-    )
+    })
     .join('')
 }
 
@@ -281,10 +322,7 @@ export async function sendAdminNewOrderEmail(
 
   const html = `
   <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#121212;background:#ffffff;border:1px solid #e5e7eb;">
-    <div style="background:#101b2a;color:#ffffff;padding:24px 28px;">
-      <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6dfff;">${escapeHtml(settings.storeName)} · Admin Alert</p>
-      <h1 style="margin:0;font-size:22px;">New Paid Order — ${escapeHtml(order.orderNumber)}</h1>
-    </div>
+    ${buildEmailHeaderHtml(settings, `New Paid Order — ${escapeHtml(order.orderNumber)}`, 'Admin Alert')}
     <div style="padding:28px;">
       <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">
         A new order has been paid and confirmed (${order.checkoutType === 'account' ? 'Registered Customer' : 'Guest Checkout'}).
@@ -322,16 +360,12 @@ export async function sendAdminNewOrderEmail(
 }
 
 export async function sendOrderConfirmationEmail(order: Order, settings: StoreSettings): Promise<void> {
-  const trackUrl = `${siteUrl()}/orders/track?token=${encodeURIComponent(order.trackingToken)}`
   const symbol = order.currencyCode === 'USD' ? '$' : '₹'
   const itemsRows = buildOrderItemsHtml(order, symbol)
 
   const html = `
   <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#121212;background:#ffffff;border:1px solid #e5e7eb;">
-    <div style="background:#101b2a;color:#ffffff;padding:24px 28px;">
-      <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6dfff;">${escapeHtml(settings.storeName)}</p>
-      <h1 style="margin:0;font-size:24px;">Order Confirmed — ${escapeHtml(order.orderNumber)}</h1>
-    </div>
+    ${buildEmailHeaderHtml(settings, `Order Confirmed — ${escapeHtml(order.orderNumber)}`)}
     <div style="padding:28px;">
       <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Hi ${escapeHtml(order.customerName)},</p>
       <p style="margin:0 0 20px;font-size:15px;line-height:1.5;">Thank you for your order! Your payment has been verified and our studio team is preparing your detailing essentials.</p>
@@ -341,12 +375,11 @@ export async function sendOrderConfirmationEmail(order: Order, settings: StoreSe
         <p style="margin:0 0 6px;font-size:14px;">Shipping: <strong>${order.shippingFee === 0 ? 'Complimentary' : formatMoney(order.shippingFee, order.currencyCode, symbol)}</strong></p>
         <p style="margin:0;font-size:16px;">Total Paid: <strong>${formatMoney(order.totalAmount, order.currencyCode, symbol)}</strong></p>
       </div>
-      <p style="margin:0 0 18px;font-size:14px;color:#404040;">
+      <p style="margin:0;font-size:14px;color:#404040;">
         <strong>Shipping to:</strong><br/>
         ${escapeHtml(order.shippingLine1)}${order.shippingLine2 ? ', ' + escapeHtml(order.shippingLine2) : ''}<br/>
         ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingState)} ${escapeHtml(order.shippingPostalCode)}, ${escapeHtml(order.shippingCountry)}
       </p>
-      <a href="${trackUrl}" style="display:inline-block;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">Track Your Order</a>
     </div>
   </div>`
 
@@ -365,17 +398,64 @@ export async function sendOrderConfirmationEmail(order: Order, settings: StoreSe
 
 export async function sendOrderStatusEmail(
   order: Order,
-  settings: StoreSettings
+  settings: StoreSettings,
+  cancelReason?: string | null
 ): Promise<BrevoSendResult> {
   const trackUrl = `${siteUrl()}/orders/track?token=${encodeURIComponent(order.trackingToken)}`
-  const trackingDetails = order.trackingNumber
-    ? `<div style="margin:14px 0;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;font-size:14px;">
-         Carrier: <strong>${escapeHtml(order.trackingCarrier || 'Courier')}</strong><br/>
-         Tracking ID: <strong>${escapeHtml(order.trackingNumber)}</strong>
-       </div>`
-    : ''
+  const symbol = order.currencyCode === 'USD' ? '$' : '₹'
+  const itemsRows = buildOrderItemsHtml(order, symbol)
+  const rawCarrier = order.trackingCarrier?.trim() || ''
+  const carrierUrl = /^https?:\/\//i.test(rawCarrier) ? rawCarrier : null
+  const ctaUrl = order.orderStatus === 'shipped' && carrierUrl ? carrierUrl : trackUrl
+  const cleanCancelReason = cancelReason?.trim() || ''
 
-  const statusMeta: Record<Order['orderStatus'], { heading: string; subject: string; message: string; cta: string }> = {
+  const trackingDetails =
+    (order.orderStatus === 'shipped' || order.orderStatus === 'delivered') &&
+    (order.trackingNumber || carrierUrl)
+      ? `<div style="margin:16px 0;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;font-size:14px;line-height:1.6;">
+         ${
+           carrierUrl
+             ? `Courier Tracking Link: <a href="${escapeHtml(carrierUrl)}" target="_blank" rel="noopener noreferrer" style="color:#2346ff;font-weight:700;text-decoration:underline;">${escapeHtml(carrierUrl)}</a><br/>`
+             : rawCarrier
+               ? `Carrier: <strong>${escapeHtml(rawCarrier)}</strong><br/>`
+               : ''
+         }
+         ${
+           order.trackingNumber
+             ? `<div style="margin-top:6px;">
+                  Tracking ID: <code style="background:#ffffff;border:1px solid #cbd5e1;padding:3px 8px;border-radius:4px;font-weight:700;font-size:14px;color:#101b2a;">${escapeHtml(order.trackingNumber)}</code>
+                </div>`
+             : ''
+         }
+       </div>`
+      : ''
+
+  const cancelReasonHtml =
+    order.orderStatus === 'cancelled' && cleanCancelReason
+      ? `<div style="margin:16px 0;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;font-size:14px;color:#991b1b;">
+           <strong>Cancellation Reason:</strong> ${escapeHtml(cleanCancelReason)}
+         </div>`
+      : ''
+
+  const itemsHtml =
+    order.items.length > 0
+      ? `<table style="width:100%;border-collapse:collapse;margin:18px 0;">${itemsRows}</table>`
+      : ''
+
+  const receiptHtml =
+    order.orderStatus === 'delivered'
+      ? `<div style="background:#f8fafc;padding:16px;border:1px solid #e2e8f0;margin:16px 0 20px;font-size:14px;line-height:1.6;">
+           <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#475569;">Order Receipt</p>
+           <p style="margin:0 0 4px;">Order Number: <strong>${escapeHtml(order.orderNumber)}</strong></p>
+           ${order.razorpayPaymentId ? `<p style="margin:0 0 4px;">Payment ID: <strong>${escapeHtml(order.razorpayPaymentId)}</strong></p>` : ''}
+           <p style="margin:0 0 4px;">Subtotal: <strong>${formatMoney(order.subtotal, order.currencyCode, symbol)}</strong></p>
+           <p style="margin:0 0 4px;">Shipping: <strong>${order.shippingFee === 0 ? 'Complimentary' : formatMoney(order.shippingFee, order.currencyCode, symbol)}</strong></p>
+           <p style="margin:0 0 8px;font-size:15px;">Total Paid: <strong>${formatMoney(order.totalAmount, order.currencyCode, symbol)}</strong></p>
+           <p style="margin:0;color:#404040;"><strong>Delivered To:</strong> ${escapeHtml(order.shippingLine1)}${order.shippingLine2 ? ', ' + escapeHtml(order.shippingLine2) : ''}, ${escapeHtml(order.shippingCity)}, ${escapeHtml(order.shippingState)} ${escapeHtml(order.shippingPostalCode)}</p>
+         </div>`
+      : ''
+
+  const statusMeta: Record<Order['orderStatus'], { heading: string; subject: string; message: string; cta: string | null }> = {
     pending_payment: {
       heading: 'Awaiting Payment Confirmation',
       subject: `Order ${order.orderNumber} — Pending Payment`,
@@ -386,13 +466,13 @@ export async function sendOrderStatusEmail(
       heading: 'Order Confirmed',
       subject: `Order ${order.orderNumber} Confirmed — ${settings.storeName}`,
       message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> is confirmed and queued for packing.`,
-      cta: 'View Live Order Status',
+      cta: null,
     },
     processing: {
       heading: 'Order Being Prepared',
       subject: `Order ${order.orderNumber} is Being Packed — ${settings.storeName}`,
       message: `Our team is currently packing your detailing items for order <strong>${escapeHtml(order.orderNumber)}</strong>.`,
-      cta: 'Track Order Progress',
+      cta: null,
     },
     shipped: {
       heading: 'Your Order Has Shipped!',
@@ -410,22 +490,26 @@ export async function sendOrderStatusEmail(
       heading: 'Order Cancelled',
       subject: `Order ${order.orderNumber} Cancelled — ${settings.storeName}`,
       message: `Your order <strong>${escapeHtml(order.orderNumber)}</strong> has been cancelled. If you have questions, reply to this email or contact support.`,
-      cta: 'View Order Details',
+      cta: null,
     },
   }
 
   const meta = statusMeta[order.orderStatus]
+  const ctaHtml = meta.cta
+    ? `<a href="${escapeHtml(ctaUrl)}" style="display:inline-block;margin-top:12px;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">${meta.cta}</a>`
+    : ''
+
   const html = `
   <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#121212;background:#ffffff;border:1px solid #e5e7eb;">
-    <div style="background:#101b2a;color:#ffffff;padding:24px 28px;">
-      <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c6dfff;">${escapeHtml(settings.storeName)}</p>
-      <h1 style="margin:0;font-size:22px;">${meta.heading}</h1>
-    </div>
+    ${buildEmailHeaderHtml(settings, meta.heading)}
     <div style="padding:28px;">
       <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(order.customerName)},</p>
       <p style="margin:0 0 14px;font-size:15px;line-height:1.5;">${meta.message}</p>
+      ${cancelReasonHtml}
       ${trackingDetails}
-      <a href="${trackUrl}" style="display:inline-block;margin-top:12px;background:#2346ff;color:#ffffff;text-decoration:none;padding:12px 22px;font-weight:700;font-size:14px;">${meta.cta}</a>
+      ${itemsHtml}
+      ${receiptHtml}
+      ${ctaHtml}
     </div>
   </div>`
 

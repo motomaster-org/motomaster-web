@@ -17,6 +17,7 @@ const updateSchema = z.object({
   paymentStatus: z.enum(['pending', 'paid', 'failed', 'refunded']).optional(),
   trackingCarrier: z.string().trim().nullable().optional(),
   trackingNumber: z.string().trim().nullable().optional(),
+  cancelReason: z.string().trim().max(500).nullable().optional(),
   notifyCustomer: z.boolean().optional().default(true),
 })
 
@@ -53,7 +54,7 @@ export async function PATCH(
     let emailResult: Awaited<ReturnType<typeof sendOrderStatusEmail>> | null = null
     if (parsed.data.notifyCustomer) {
       const settings = await getStoreSettings()
-      emailResult = await sendOrderStatusEmail(updated, settings)
+      emailResult = await sendOrderStatusEmail(updated, settings, parsed.data.cancelReason)
     }
 
     const emailLogs = await listEmailLogs()

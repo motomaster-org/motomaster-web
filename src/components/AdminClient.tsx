@@ -27,7 +27,7 @@ import { Icon, type IconName } from './Icons'
 import { Logo, Photo } from './ProductVisuals'
 import { DARK_BTN } from './SiteHeaderFooter'
 import { useStore } from './StoreContext'
-import { AdminTabProvider } from './admin/AdminTabContext'
+import { AdminTabProvider, type AdminOrderDraft } from './admin/AdminTabContext'
 import {
   emptyProductForm,
   generateAutoSku,
@@ -116,18 +116,7 @@ export function AdminClient({
   const [orderQuery, setOrderQuery] = useState('')
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all')
   const [orderPage, setOrderPage] = useState(1)
-  const [orderDrafts, setOrderDrafts] = useState<
-    Record<
-      number,
-      {
-        status: OrderStatus
-        paymentStatus: PaymentStatus
-        carrier: string
-        tracking: string
-        notify: boolean
-      }
-    >
-  >({})
+  const [orderDrafts, setOrderDrafts] = useState<Record<number, AdminOrderDraft>>({})
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null)
 
   // Razorpay payment filters & reconciliation
@@ -781,6 +770,7 @@ export function AdminClient({
       paymentStatus: order.paymentStatus,
       carrier: order.trackingCarrier || '',
       tracking: order.trackingNumber || '',
+      cancelReason: '',
       notify: true,
     }
     setUpdatingOrderId(order.id)
@@ -793,6 +783,7 @@ export function AdminClient({
           paymentStatus: draft.paymentStatus,
           trackingCarrier: draft.carrier || null,
           trackingNumber: draft.tracking || null,
+          cancelReason: draft.status === 'cancelled' ? draft.cancelReason?.trim() || null : null,
           notifyCustomer: draft.notify,
         }),
       })
