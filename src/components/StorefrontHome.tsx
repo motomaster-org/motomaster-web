@@ -530,7 +530,7 @@ export function StorefrontHome({
                 <Link
                   key={`${index}-${item.id}`}
                   href={`/brand/${item.slug}`}
-                  className="grid min-h-20 w-40 shrink-0 place-items-center border-r border-slate-200 px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl"
+                  className="grid min-h-20 w-40 shrink-0 place-items-center px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:border-r sm:border-slate-200 sm:text-2xl"
                 >
                   {item.logoUrl ? (
                     <Photo

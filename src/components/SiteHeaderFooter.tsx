@@ -131,7 +131,7 @@ export function SiteShell({
           {panel === 'menu' && (
             <nav
               aria-label="Store navigation"
-              className="flex flex-1 flex-col items-center justify-start px-5 py-6 text-center sm:px-7"
+              className="flex flex-1 flex-col items-start justify-start px-5 py-6 text-left sm:px-7"
             >
               <div className="w-full space-y-2">
                 <Link href="/shop" onClick={() => setPanel(null)} className={MENU_LINK}>
