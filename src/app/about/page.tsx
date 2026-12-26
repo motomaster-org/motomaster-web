@@ -1,30 +1,27 @@
 import type { Metadata } from 'next'
 import { AboutPageClient } from '@/components/AboutPageClient'
 import { getCategories, getProducts, getStoreSettings } from '@/lib/db/catalog-repo'
-import { absoluteUrl, LOCAL_SEO_KEYWORDS } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
-const aboutTitle = 'About Us | Moto Master Car Care'
 const aboutDescription =
-  'Learn about Moto Master Car Care in Angamaly, Ernakulam, Kerala — your trusted destination for authentic car wash, paint correction, and detailing products.'
+  'Learn about Moto Master Car Care — your trusted supplier of car wash machines, pressure washers, and detailing products in Angamaly (Ernakulam), Idukki, and across Kerala.'
 
 export const metadata: Metadata = {
-  title: aboutTitle,
+  title: 'About Us',
   description: aboutDescription,
-  keywords: LOCAL_SEO_KEYWORDS,
   alternates: {
     canonical: '/about',
   },
   openGraph: {
-    type: 'website',
-    url: absoluteUrl('/about'),
-    title: aboutTitle,
+    title: 'About Us | Moto Master Car Care',
     description: aboutDescription,
+    url: '/about',
+    type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: aboutTitle,
+    title: 'About Us | Moto Master Car Care',
     description: aboutDescription,
   },
 }

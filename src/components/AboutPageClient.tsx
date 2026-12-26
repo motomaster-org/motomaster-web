@@ -54,9 +54,9 @@ export function AboutPageClient({
                 'Moto Master Car Care brings together genuine car wash, paint correction, and detailing essentials for enthusiasts and detailing studios across India.'}
             </p>
             <p className="mt-4 text-sm leading-relaxed text-neutral-600 sm:text-base">
-              Based in Angamaly, Ernakulam, Kerala, we focus on proven automotive care products
-              that deliver consistent gloss, deep cleaning, and lasting surface protection—without
-              guesswork.
+              Serving customers from Angamaly (Ernakulam) and Idukki, Kerala, we focus on proven
+              automotive care products, car wash machines, and detailing essentials that deliver
+              consistent gloss, deep cleaning, and lasting surface protection—without guesswork.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -117,7 +117,7 @@ export function AboutPageClient({
         >
           <div>
             <p className="text-xs font-bold tracking-widest text-neutral-500 uppercase">
-              Angamaly · Ernakulam · Kerala
+              Angamaly (Ernakulam) · Idukki · Kerala
             </p>
             <p className="mt-1 text-sm text-neutral-600">
               Need product recommendations or order assistance?
@@ -137,12 +137,30 @@ export function AboutPageClient({
             </p>
           </div>
 
-          <Link
-            href="/shop"
-            className="inline-flex items-center gap-2 text-sm font-bold text-brand hover:underline"
-          >
-            Shop All Products <Icon name="arrow" size={15} />
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            {settings.locationUrl?.trim() && (
+              <a
+                href={settings.locationUrl.trim()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-brand hover:text-brand"
+              >
+                View Store Location <Icon name="arrow" size={14} />
+              </a>
+            )}
+            <Link
+              href="/contact"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-brand hover:text-brand"
+            >
+              Contact Us
+            </Link>
+            <Link
+              href="/shop"
+              className="inline-flex items-center gap-2 text-sm font-bold text-brand hover:underline"
+            >
+              Shop All Products <Icon name="arrow" size={15} />
+            </Link>
+          </div>
         </div>
       </section>
     </SiteShell>

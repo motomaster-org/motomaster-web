@@ -1,40 +1,40 @@
 import type { Metadata } from 'next'
+import { JsonLd } from '@/components/JsonLd'
 import { StorefrontHome } from '@/components/StorefrontHome'
 import { getBrands, getCategories, getProducts, getStoreSettings } from '@/lib/db/catalog-repo'
-import {
-  absoluteUrl,
-  buildLocalBusinessJsonLd,
-  buildWebsiteJsonLd,
-  LOCAL_SEO_KEYWORDS,
-} from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getStoreSettings()
-  const title = `${settings.storeName} — Car Care & Detailing Products in Angamaly, Ernakulam`
-  const description = `${settings.heroSubtitle} Shop car care products and detailing essentials in Angamaly, Ernakulam, Kerala.`
-  const firstHero = settings.heroImageUrl?.split(',')[0]?.trim()
-  const image = absoluteUrl(firstHero || settings.logoUrl)
+  const title = 'Moto Master Car Care | Car Wash Machines & Detailing Products in Kerala'
+  const description =
+    'Shop car wash machines, pressure washers, foam cannons, and professional car detailing products in Kerala. Serving Idukki, Angamaly (Ernakulam), and all of India with fast dispatch.'
+  const heroImg =
+    settings.heroImageUrl?.split(',')[0]?.trim() ||
+    settings.heroBanners?.[0]?.desktopImageUrl ||
+    '/moto-master-logo.png'
+
   return {
-    title,
+    title: {
+      absolute: title,
+    },
     description,
-    keywords: [settings.storeName, ...LOCAL_SEO_KEYWORDS],
     alternates: {
       canonical: '/',
     },
     openGraph: {
-      type: 'website',
-      url: absoluteUrl('/'),
       title,
       description,
-      images: [{ url: image, alt: settings.storeName }],
+      url: '/',
+      type: 'website',
+      images: [{ url: heroImg, alt: settings.storeName }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [image],
+      images: [heroImg],
     },
   }
 }
@@ -52,19 +52,49 @@ export default async function HomePage({
     getStoreSettings(),
   ])
 
-  const localBusinessJsonLd = buildLocalBusinessJsonLd(settings)
-  const websiteJsonLd = buildWebsiteJsonLd(settings)
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://motomastercarcare.in').replace(
+    /\/$/,
+    ''
+  )
+  const logoPath = settings.logoUrl?.trim() || '/moto-master-logo.png'
+  const logoUrl = logoPath.startsWith('http') ? logoPath : `${siteUrl}${logoPath}`
+  const sameAs = Object.values(settings.socialLinks || {}).filter(
+    (url) => typeof url === 'string' && url.trim().length > 0
+  )
+
+  const localBusinessSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': ['AutoPartsStore', 'LocalBusiness'],
+    name: settings.storeName || 'Moto Master Car Care',
+    description:
+      settings.aboutText ||
+      'Car care products, car wash machines, pressure washers, and detailing supplies in Kerala.',
+    url: siteUrl,
+    logo: logoUrl,
+    ...(settings.supportEmail ? { email: settings.supportEmail } : {}),
+    areaServed: ['Idukki', 'Angamaly', 'Ernakulam', 'Kerala', 'India'],
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Angamaly, Ernakulam & Idukki',
+      addressLocality: 'Angamaly',
+      addressRegion: 'Kerala',
+      addressCountry: 'IN',
+    },
+    ...(settings.dispatchHours ? { openingHours: settings.dispatchHours } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+  }
+
+  const websiteSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: settings.storeName || 'Moto Master Car Care',
+    url: siteUrl,
+  }
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
-      />
+      <JsonLd data={localBusinessSchema} />
+      <JsonLd data={websiteSchema} />
       <StorefrontHome
         products={products}
         brands={brands}

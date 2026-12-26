@@ -60,6 +60,7 @@ const settingsSchema = z.object({
   aboutText: z.string().trim().optional(),
   aboutImageUrl: z.string().trim().nullable().optional(),
   storeAddress: z.string().trim().max(400).optional(),
+  locationUrl: z.string().trim().max(500).optional(),
   socialLinks: z
     .object({
       instagram: z.string().trim().max(300),

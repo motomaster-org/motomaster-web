@@ -3,7 +3,6 @@ import { Inter, Outfit, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
 import { StoreProvider } from '@/components/StoreContext'
 import { getBrands, getCategories, getStoreSettings } from '@/lib/db/catalog-repo'
-import { absoluteUrl, getSiteOrigin, LOCAL_SEO_KEYWORDS } from '@/lib/seo'
 import { getSessionUser } from '@/lib/auth'
 import { getUserWishlistIds } from '@/lib/db/user-repo'
 
@@ -38,45 +37,45 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getStoreSettings()
-  const origin = getSiteOrigin()
-  const firstHero = settings.heroImageUrl?.split(',')[0]?.trim()
-  const ogImage = absoluteUrl(firstHero || settings.logoUrl)
-  const localDescription = `${settings.heroSubtitle} Automotive care products retail store in Angamaly, Ernakulam, Kerala.`
   return {
-    metadataBase: new URL(origin),
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://motomastercarcare.in'),
     title: {
       default: `${settings.storeName} — Polishes & Compounds`,
       template: `%s | ${settings.storeName}`,
     },
-    description: localDescription,
-    keywords: [settings.storeName, ...LOCAL_SEO_KEYWORDS],
-    icons: {
-      icon: [{ url: '/favicon.png', type: 'image/png', sizes: '512x512' }],
-      apple: [{ url: '/apple-touch-icon.png', sizes: '512x512', type: 'image/png' }],
-      shortcut: ['/favicon.png'],
+    description: settings.heroSubtitle,
+    keywords: [
+      'car care products Kerala',
+      'car care products Idukki',
+      'car care products Angamaly',
+      'car wash machines Kerala',
+      'car detailing machines Ernakulam',
+      'pressure washer Kerala',
+      'foam cannon',
+      'auto detailing supplies India',
+      'Moto Master Car Care',
+    ],
+    openGraph: {
+      siteName: settings.storeName,
+      locale: 'en_IN',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
     },
     robots: {
       index: true,
       follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-image-preview': 'large',
+      },
     },
-    openGraph: {
-      type: 'website',
-      locale: 'en_IN',
-      siteName: settings.storeName,
-      title: `${settings.storeName} — Polishes & Compounds`,
-      description: localDescription,
-      images: [
-        {
-          url: ogImage,
-          alt: settings.storeName,
-        },
-      ],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: `${settings.storeName} — Polishes & Compounds`,
-      description: localDescription,
-      images: [ogImage],
+    icons: {
+      icon: [{ url: '/favicon.png', type: 'image/png', sizes: '512x512' }],
+      apple: [{ url: '/favicon.png', sizes: '512x512', type: 'image/png' }],
+      shortcut: ['/favicon.png'],
     },
   }
 }

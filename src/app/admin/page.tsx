@@ -11,17 +11,17 @@ import {
   getProducts,
   getStoreSettings,
 } from '@/lib/db/catalog-repo'
+import { listContactMessages } from '@/lib/db/contact-repo'
 import { listAllOrders, listEmailLogs, listMediaAssets } from '@/lib/db/order-repo'
 import { isMySqlConfigured } from '@/lib/db/pool'
 import { listUsers } from '@/lib/db/user-repo'
 import { isRazorpayConfigured } from '@/lib/razorpay'
-import { NOINDEX_METADATA } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Admin Console',
-  ...NOINDEX_METADATA,
+  robots: { index: false, follow: false },
 }
 
 export default async function AdminPage() {
@@ -62,13 +62,14 @@ export default async function AdminPage() {
     )
   }
 
-  const [settings, products, brands, categories, orders, users, emailLogs, mediaAssets] =
+  const [settings, products, brands, categories, orders, contacts, users, emailLogs, mediaAssets] =
     await Promise.all([
       getStoreSettings(),
       getProducts({ includeInactive: true }),
       getBrands(true),
       getCategories(true),
       listAllOrders(),
+      listContactMessages(),
       listUsers(),
       listEmailLogs(),
       listMediaAssets(),
@@ -82,6 +83,7 @@ export default async function AdminPage() {
       initialBrands={brands}
       initialCategories={categories}
       initialOrders={orders}
+      initialContacts={contacts}
       initialUsers={users}
       initialEmailLogs={emailLogs}
       initialMediaAssets={mediaAssets}
