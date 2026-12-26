@@ -693,7 +693,7 @@ export function StorefrontHome({
           <section
             id="offers"
             aria-label="Promotional Offer Banner"
-            className="relative isolate my-10 min-h-[330px] w-full scroll-mt-20 overflow-hidden rounded-none bg-white sm:mx-auto sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-7xl sm:rounded-2xl lg:my-14 lg:w-[calc(100%-112px)]"
+            className="relative isolate mx-auto my-8 min-h-[330px] w-[calc(100%-24px)] scroll-mt-20 overflow-hidden rounded-xl bg-white sm:my-10 sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-7xl sm:rounded-2xl lg:my-14 lg:w-[calc(100%-112px)]"
           >
             <Link href={offerHref} className="block w-full" aria-label="Shop promotional offer">
               {activeSettings.offerMobileImageUrl ? (
