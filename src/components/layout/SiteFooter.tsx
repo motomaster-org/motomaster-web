@@ -9,9 +9,10 @@ import { useStore } from '../StoreContext'
 import { SHELL } from './layoutStyles'
 
 export function SiteFooter({
+  pathname,
   navCategories,
 }: {
-  pathname?: string
+  pathname: string
   navCategories: Category[]
 }) {
   const { settings, setPanel } = useStore()
@@ -47,7 +48,11 @@ export function SiteFooter({
   }
 
   return (
-    <footer className="block border-t border-white/10 bg-black pb-20 text-white md:pb-0">
+    <footer
+      className={`${
+        pathname === '/' ? 'block' : 'hidden md:block'
+      } border-t border-white/10 bg-black pb-20 text-white md:pb-0`}
+    >
       <div
         className={`${SHELL} grid grid-cols-1 gap-x-8 gap-y-10 py-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.9fr_0.9fr_1.15fr] lg:py-16`}
       >
@@ -328,7 +333,7 @@ export function SiteFooter({
               value={newsletterEmail}
               onChange={(event) => setNewsletterEmail(event.target.value)}
               placeholder="Enter your email"
-              className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-neutral-400"
+              className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-xs placeholder:text-neutral-400"
             />
             <button
               type="submit"
@@ -354,7 +359,7 @@ export function SiteFooter({
 
       <div className="border-t border-white/15">
         <div
-          className={`${SHELL} flex flex-wrap items-center justify-between gap-3 py-5 text-xs text-neutral-400`}
+          className={`${SHELL} flex flex-col items-center justify-center gap-2 py-5 text-center text-xs text-neutral-400 sm:flex-row sm:flex-wrap sm:justify-between sm:gap-3 sm:text-left`}
         >
           <p>
             &copy; {new Date().getFullYear()} {settings.storeName}. All rights reserved.

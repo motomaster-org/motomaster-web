@@ -181,7 +181,7 @@ export function CatalogCollectionClient({
 
   return (
     <SiteShell products={allProducts} categories={categories}>
-      <div className={`${SHELL} py-6 pb-40 lg:py-11 lg:pb-16`}>
+      <div className={`${SHELL} py-6 pb-8 lg:py-11 lg:pb-16`}>
         <div className="relative z-20 mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
           <div>
           
