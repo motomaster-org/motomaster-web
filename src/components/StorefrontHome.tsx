@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { parseOfferSlides } from '@/lib/offer-slides'
 import type { Brand, Category, Product, StoreSettings } from '@/types/store'
 import { Icon } from './Icons'
 import { ProductCard } from './ProductCard'
@@ -168,7 +169,7 @@ function CategoryShelf({
             href={`/category/${item.slug}`}
             className="group flex min-w-0 snap-start flex-col items-center gap-2.5"
           >
-            <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#f1f5f9] p-4 shadow-xs transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_30px_rgba(16,27,42,0.12)] sm:p-5">
+            <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#e5e7eb] p-4 shadow-xs transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_30px_rgba(16,27,42,0.12)] sm:p-5">
               {item.imageUrl ? (
                 <Photo
                   src={item.imageUrl}
@@ -297,6 +298,39 @@ export function StorefrontHome({
   ])
 
   const [heroSlideIndex, setHeroSlideIndex] = useState(0)
+
+  const offerSlides = useMemo(
+    () => parseOfferSlides(activeSettings),
+    [
+      activeSettings.offerImageUrl,
+      activeSettings.offerMobileImageUrl,
+      activeSettings.offerProductSlug,
+    ]
+  )
+  const [offerSlideIndex, setOfferSlideIndex] = useState(0)
+  const offerTouchStartXRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (offerSlideIndex >= offerSlides.length) {
+      setOfferSlideIndex(0)
+    }
+  }, [offerSlideIndex, offerSlides.length])
+
+  useEffect(() => {
+    if (offerSlides.length <= 1) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (reducedMotion.matches) return
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      setOfferSlideIndex((idx) => (idx + 1) % offerSlides.length)
+    }, 5500)
+    return () => window.clearInterval(timer)
+  }, [offerSlides.length])
+
+  function stepOfferSlide(delta: -1 | 1) {
+    if (offerSlides.length <= 1) return
+    setOfferSlideIndex((idx) => (idx + delta + offerSlides.length) % offerSlides.length)
+  }
 
   useEffect(() => {
     if (heroSlideIndex >= heroSlides.length) {
@@ -608,6 +642,12 @@ export function StorefrontHome({
         >
           {bestSellers.map((product) => {
             const isSaved = savedIds.includes(product.id)
+            const savingsPercent =
+              product.compareAtPrice && product.compareAtPrice > product.price
+                ? Math.round(
+                    ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100
+                  )
+                : 0
             return (
               <li
                 key={product.id}
@@ -624,6 +664,11 @@ export function StorefrontHome({
                       className="aspect-square w-full md:absolute md:inset-0 md:aspect-auto md:h-full"
                     />
                   </Link>
+                  {savingsPercent > 0 && (
+                    <span className="pointer-events-none absolute top-1.5 left-1.5 z-10 rounded bg-orange-500 px-1.5 py-0.5 text-[9px] leading-tight font-bold tracking-wide text-white uppercase sm:top-2.5 sm:left-2.5 sm:px-2 sm:text-[10px]">
+                      SAVE {savingsPercent}%
+                    </span>
+                  )}
                   <div className="absolute top-1 right-1 z-10 sm:top-2 sm:right-2 md:hidden">
                     <button
                       type="button"
@@ -683,8 +728,11 @@ export function StorefrontHome({
       {/* 03 Offers */}
       <RevealOnScroll>
       {(() => {
-        const offerHref = activeSettings.offerProductSlug
-          ? `/products/${activeSettings.offerProductSlug}`
+        if (offerSlides.length === 0) return null
+        const safeOfferIdx = offerSlideIndex % offerSlides.length
+        const activeOfferSlide = offerSlides[safeOfferIdx] || offerSlides[0]
+        const offerHref = activeOfferSlide.productSlug
+          ? `/products/${activeOfferSlide.productSlug}`
           : '/shop'
         const offerAlt = activeSettings.offerTitle
           ? `${activeSettings.storeName} — ${activeSettings.offerTitle}`
@@ -693,33 +741,103 @@ export function StorefrontHome({
           <section
             id="offers"
             aria-label="Promotional Offer Banner"
+            onTouchStart={(e) => {
+              offerTouchStartXRef.current = e.touches[0]?.clientX ?? null
+            }}
+            onTouchEnd={(e) => {
+              if (offerTouchStartXRef.current === null || offerSlides.length <= 1) return
+              const endX = e.changedTouches[0]?.clientX ?? offerTouchStartXRef.current
+              const deltaX = endX - offerTouchStartXRef.current
+              offerTouchStartXRef.current = null
+              if (Math.abs(deltaX) > 40) {
+                stepOfferSlide(deltaX < 0 ? 1 : -1)
+              }
+            }}
             className="relative isolate mx-auto my-8 min-h-[330px] w-[calc(100%-24px)] scroll-mt-20 overflow-hidden rounded-xl bg-white sm:my-10 sm:min-h-[300px] sm:w-[calc(100%-64px)] sm:max-w-7xl sm:rounded-2xl lg:my-14 lg:w-[calc(100%-112px)]"
           >
-            <Link href={offerHref} className="block w-full" aria-label="Shop promotional offer">
-              {activeSettings.offerMobileImageUrl ? (
-                <>
+            <div
+              className="flex h-[330px] w-full transition-transform duration-500 ease-out sm:hidden"
+              style={{ transform: `translateX(-${safeOfferIdx * 100}%)` }}
+            >
+              {offerSlides.map((slide, idx) => (
+                <Link
+                  key={`offer-mobile-${idx}-${slide.desktopImageUrl}`}
+                  href={slide.productSlug ? `/products/${slide.productSlug}` : '/shop'}
+                  className="block h-full w-full shrink-0"
+                  aria-label="Shop promotional offer"
+                >
                   <Photo
-                    key={`offer-mobile-${activeSettings.offerMobileImageUrl}`}
-                    src={activeSettings.offerMobileImageUrl}
+                    src={slide.mobileImageUrl || slide.desktopImageUrl}
                     alt={offerAlt}
-                    className="h-[330px] w-full object-cover object-center sm:hidden"
+                    className="h-full w-full object-cover object-center"
                   />
+                </Link>
+              ))}
+            </div>
+            <div
+              className="hidden h-[300px] w-full transition-transform duration-500 ease-out sm:flex"
+              style={{ transform: `translateX(-${safeOfferIdx * 100}%)` }}
+            >
+              {offerSlides.map((slide, idx) => (
+                <Link
+                  key={`offer-desktop-${idx}-${slide.desktopImageUrl}`}
+                  href={slide.productSlug ? `/products/${slide.productSlug}` : '/shop'}
+                  className="block h-full w-full shrink-0"
+                  aria-label="Shop promotional offer"
+                >
                   <Photo
-                    key={`offer-desktop-${activeSettings.offerImageUrl}`}
-                    src={activeSettings.offerImageUrl}
+                    src={slide.desktopImageUrl}
                     alt={offerAlt}
-                    className="hidden h-[300px] w-full object-cover object-center sm:block"
+                    className="h-full w-full object-cover object-center"
                   />
-                </>
-              ) : (
-                <Photo
-                  key={activeSettings.offerImageUrl}
-                  src={activeSettings.offerImageUrl}
-                  alt={offerAlt}
-                  className="h-[330px] w-full object-cover object-center sm:h-[300px]"
-                />
-              )}
-            </Link>
+                </Link>
+              ))}
+            </div>
+            {offerSlides.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous offer banner"
+                  onClick={() => stepOfferSlide(-1)}
+                  className="absolute top-1/2 left-4 z-30 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white transition-all hover:bg-black/55 sm:inline-flex"
+                >
+                  <span className="inline-flex rotate-90">
+                    <Icon name="chevron" size={20} />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next offer banner"
+                  onClick={() => stepOfferSlide(1)}
+                  className="absolute top-1/2 right-4 z-30 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white transition-all hover:bg-black/55 sm:inline-flex"
+                >
+                  <span className="inline-flex -rotate-90">
+                    <Icon name="chevron" size={20} />
+                  </span>
+                </button>
+                <div
+                  role="tablist"
+                  aria-label="Offer banner slides"
+                  className="absolute bottom-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 sm:bottom-4"
+                >
+                  {offerSlides.map((_, idx) => (
+                    <button
+                      key={`offer-dot-${idx}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={safeOfferIdx === idx}
+                      aria-label={`Show offer banner ${idx + 1}`}
+                      onClick={() => setOfferSlideIndex(idx)}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        safeOfferIdx === idx
+                          ? 'w-5 bg-white'
+                          : 'w-1.5 bg-white/55 hover:bg-white/80'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
             <Link
               href={offerHref}
               className="absolute bottom-3 left-1/2 z-20 inline-flex h-7 w-fit -translate-x-1/2 items-center justify-center rounded-lg bg-white px-3.5 text-[11px] font-semibold text-ink shadow-md transition-all duration-200 hover:bg-neutral-200 active:translate-y-px sm:right-6 sm:bottom-6 sm:left-auto sm:h-9 sm:translate-x-0 sm:px-5 sm:text-xs"

@@ -89,17 +89,17 @@ export function ProductDetailClient({
 
   return (
     <SiteShell products={allProducts} categories={categories}>
-      <div className={`${SHELL} pt-0 pb-36 sm:py-6 md:pb-12 lg:py-10`}>
+      <div className={`${SHELL} py-4 pb-36 sm:py-6 md:pb-12 lg:py-10`}>
         <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12">
           {/* Left: Product Gallery (thumbnails left on desktop, bottom on mobile) */}
           <div className="animate-fade-up min-w-0">
             <div className="flex flex-col gap-3 md:flex-row md:items-start">
-              {/* Main Image (full width on mobile, swipeable with smooth slide animation) */}
+              {/* Main Image (swipeable with smooth slide animation) */}
               <div
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
-                className="relative -mx-4 aspect-square w-[calc(100%+32px)] flex-1 touch-pan-y overflow-hidden border-y border-slate-200 sm:mx-0 sm:w-full sm:rounded-xl sm:border"
+                className="relative aspect-square w-full flex-1 touch-pan-y overflow-hidden rounded-xl border border-slate-200"
               >
                 {product.packCount && product.packCount > 1 ? (
                   <div className="size-full p-4 sm:p-6">
@@ -133,7 +133,7 @@ export function ProductDetailClient({
                     </span>
                   )}
                   {savingsPercent > 0 && (
-                    <span className="bg-brand px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
+                    <span className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase">
                       SAVE {savingsPercent}%
                     </span>
                   )}
@@ -184,13 +184,12 @@ export function ProductDetailClient({
             className="animate-fade-up flex min-w-0 flex-col"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold tracking-[.17em] text-brand uppercase">
+              <p className="text-xs font-medium tracking-[.17em] text-brand uppercase">
                 {product.brandName} · {product.categoryName}
               </p>
-              <span className="font-mono text-xs text-neutral-500">SKU: {activeSku}</span>
             </div>
 
-            <h1 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
+            <h1 className="mt-2 font-sans text-2xl font-normal tracking-tight sm:text-3xl lg:text-4xl">
               {product.name}
             </h1>
             <p className="mt-1 text-sm text-neutral-600">{product.subtitle}</p>
@@ -243,7 +242,7 @@ export function ProductDetailClient({
                           setSelectedVariantId(sv.id)
                           setQty(1)
                         }}
-                        className={`min-w-[104px] border px-3.5 py-2 text-left transition-colors ${
+                        className={`min-w-[104px] border px-3.5 py-2 text-center transition-colors ${
                           isSelected
                             ? 'border-brand bg-brand text-white'
                             : 'border-slate-300 bg-white text-ink hover:border-brand'
@@ -280,7 +279,7 @@ export function ProductDetailClient({
                       <Link
                         key={variant.id}
                         href={`/products/${variant.slug}`}
-                        className={`border p-2.5 text-left transition-colors ${
+                        className={`border p-2.5 text-center transition-colors ${
                           isCurrent
                             ? 'border-ink bg-ink text-white'
                             : 'border-slate-300 bg-white text-ink hover:border-brand'
@@ -301,51 +300,29 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* Shipping Qualification Indicator */}
-            <div className="mt-5 flex items-center gap-2.5 rounded-lg bg-[#f4f6f9] px-3.5 py-2.5 text-xs text-neutral-700">
-              <span className="text-brand">
-                <Icon name="box" size={16} />
-              </span>
-              <span>
-                {product.shippingType === 'weight_based' ? (
-                  <span>Shipping calculated by order weight at checkout. Dispatches in 24–48 hrs.</span>
-                ) : qualifiesFreeShipping ? (
-                  <strong className="text-ink">Qualifies for FREE standard shipping.</strong>
-                ) : (
-                  <>
-                    Add{' '}
-                    <strong className="text-ink">
-                      {money(Math.max(0, settings.nonWeightFreeShippingThreshold - lineTotal))}
-                    </strong>{' '}
-                    more for FREE standard shipping.
-                  </>
-                )}
-              </span>
-            </div>
+            {/* Quantity + Add to Cart on same line, Buy Now full width */}
+            <div className="mt-5 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="inline-flex shrink-0 items-center rounded-lg bg-[#f4f6f9]">
+                  <button
+                    type="button"
+                    aria-label="Decrease quantity"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className={ICON_BTN}
+                  >
+                    <Icon name="minus" size={16} />
+                  </button>
+                  <span className="min-w-9 text-center text-sm font-bold">{qty}</span>
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    onClick={() => setQty((q) => Math.min(Math.max(1, activeStockQty), q + 1))}
+                    className={ICON_BTN}
+                  >
+                    <Icon name="plus" size={16} />
+                  </button>
+                </div>
 
-            {/* Quantity & Action Buttons (same line) */}
-            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="inline-flex w-fit items-center rounded-lg bg-[#f4f6f9]">
-                <button
-                  type="button"
-                  aria-label="Decrease quantity"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className={ICON_BTN}
-                >
-                  <Icon name="minus" size={16} />
-                </button>
-                <span className="min-w-9 text-center text-sm font-bold">{qty}</span>
-                <button
-                  type="button"
-                  aria-label="Increase quantity"
-                  onClick={() => setQty((q) => Math.min(Math.max(1, activeStockQty), q + 1))}
-                  className={ICON_BTN}
-                >
-                  <Icon name="plus" size={16} />
-                </button>
-              </div>
-
-              <div className="grid flex-1 grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={activeStockQty <= 0}
@@ -353,25 +330,25 @@ export function ProductDetailClient({
                     updateBag(product, qty, activeVariant)
                     setPanel('bag')
                   }}
-                  className={`${DARK_BTN} w-full bg-brand px-3 hover:bg-navy`}
+                  className={`${DARK_BTN} flex-1 px-3`}
                 >
                   {activeStockQty > 0 ? 'Add to Cart' : 'Out of stock'}
                 </button>
-
-                {activeStockQty > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleBuyNow}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 border border-brand bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-navy"
-                  >
-                    <Icon name="shield" size={16} /> Buy Now
-                  </button>
-                )}
               </div>
+
+              {activeStockQty > 0 && (
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-brand bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-navy"
+                >
+                  <Icon name="shield" size={16} /> Buy Now
+                </button>
+              )}
             </div>
 
             {/* Technical Tabs (Desktop) & Accordion (Mobile) */}
-            <div className="mt-7 pt-2">
+            <div className="mt-7 hidden pt-2">
               {/* Mobile Accordion */}
               <div className="divide-y divide-slate-200 border-y border-slate-200 sm:hidden">
                 {(

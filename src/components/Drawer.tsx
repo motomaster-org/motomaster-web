@@ -73,7 +73,9 @@ export function Drawer({
       className={`fixed inset-y-0 m-0 h-dvh max-h-none w-[84vw] max-w-[340px] bg-[#f8fafc] text-ink shadow-2xl backdrop:bg-black/50 sm:w-full sm:max-w-[440px] ${
         closing ? 'backdrop:animate-fade-out' : 'backdrop:animate-fade-in'
       } ${
-        lockOuterScroll ? 'overflow-hidden' : 'drawer-scroll-y overflow-y-auto'
+        lockOuterScroll
+          ? 'overflow-hidden'
+          : 'drawer-scroll-y overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
       } ${
         side === 'left'
           ? `right-auto left-0 ${closing ? 'animate-drawer-left-out' : 'animate-drawer-left'}`
