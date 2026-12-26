@@ -181,7 +181,7 @@ export function CatalogCollectionClient({
 
   return (
     <SiteShell products={allProducts} categories={categories}>
-      <div className={`${SHELL} py-6 pb-8 lg:py-11 lg:pb-16`}>
+      <div className={`${SHELL} py-6 pb-36 lg:py-11 lg:pb-16`}>
         <div className="relative z-20 mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
           <div>
           
@@ -585,7 +585,7 @@ export function CatalogCollectionClient({
             type="button"
             onClick={openMobileFilters}
             aria-expanded={mobileFiltersOpen}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-3 text-xs font-bold tracking-wider text-ink uppercase shadow-xs transition-colors hover:border-brand"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-ink bg-ink px-3 text-xs font-bold tracking-wider text-white uppercase shadow-xs transition-colors hover:bg-neutral-900"
           >
             <Icon name="filter" size={15} />
             Filters
@@ -597,10 +597,10 @@ export function CatalogCollectionClient({
             type="button"
             onClick={openMobileSort}
             aria-expanded={mobileSortOpen}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-ink shadow-xs transition-colors hover:border-brand"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-brand bg-brand px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-navy"
           >
             <Icon name="filter" size={15} />
-            <span className="text-neutral-500">Sort:</span>
+            <span className="text-white/80">Sort:</span>
             <span className="truncate font-bold">{activeSortLabel}</span>
             <Icon name="chevron" size={13} />
           </button>
