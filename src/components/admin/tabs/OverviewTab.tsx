@@ -23,6 +23,9 @@ export function OverviewTab() {
     categories,
     orders,
     setTab,
+    setOrderQuery,
+    setOrderStatusFilter,
+    setOrderPage,
     money,
     analyticsRange,
     setAnalyticsRange,
@@ -283,38 +286,58 @@ export function OverviewTab() {
                     </p>
                   ) : (
                     <ul className="divide-y divide-slate-200 text-sm">
-                      {orders.slice(0, 5).map((o) => (
-                        <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold">{o.orderNumber}</span>
-                              <span className="bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase">
-                                {o.checkoutType}
-                              </span>
-                            </div>
-                            <p className="text-xs text-neutral-600">
-                              {o.customerName} · {o.items.length}{' '}
-                              {o.items.length === 1 ? 'item' : 'items'}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-bold">
-                              {formatMoney(
-                                o.totalAmount,
-                                o.currencyCode,
-                                o.currencyCode === 'USD' ? '$' : '₹'
-                              )}
-                            </p>
-                            <span
-                              className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                ORDER_STATUS_STYLE[o.orderStatus]
-                              }`}
+                      {orders.slice(0, 5).map((o) => {
+                        const totalQty = o.items.reduce((sum, item) => sum + item.quantity, 0)
+                        return (
+                          <li key={o.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOrderQuery(o.orderNumber)
+                                setOrderStatusFilter('all')
+                                setOrderPage(1)
+                                setTab('orders')
+                              }}
+                              className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center justify-between gap-2 rounded px-2 py-3 text-left transition-colors hover:bg-slate-50"
                             >
-                              {o.orderStatus.replace('_', ' ')}
-                            </span>
-                          </div>
-                        </li>
-                      ))}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-ink">{o.orderNumber}</span>
+                                  <span className="bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                                    {o.checkoutType}
+                                  </span>
+                                </div>
+                                {o.items.length > 0 && (
+                                  <p className="mt-0.5 truncate text-xs font-medium text-ink">
+                                    {o.items
+                                      .map((item) => `${item.productName} × ${item.quantity}`)
+                                      .join(', ')}
+                                  </p>
+                                )}
+                                <p className="text-xs text-neutral-600">
+                                  {o.customerName} · Qty: {totalQty}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <p className="font-bold">
+                                  {formatMoney(
+                                    o.totalAmount,
+                                    o.currencyCode,
+                                    o.currencyCode === 'USD' ? '$' : '₹'
+                                  )}
+                                </p>
+                                <span
+                                  className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    ORDER_STATUS_STYLE[o.orderStatus]
+                                  }`}
+                                >
+                                  {o.orderStatus.replace('_', ' ')}
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        )
+                      })}
                     </ul>
                   )}
                 </section>

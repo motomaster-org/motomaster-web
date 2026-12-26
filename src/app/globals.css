@@ -45,6 +45,16 @@
 }
 
 @layer base {
+  html {
+    font-size: 14px;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 16px;
+    }
+  }
+
   .admin-font :where(input:not([type='checkbox']):not([type='radio']), select, textarea, button) {
     border-radius: 0.5rem;
   }
