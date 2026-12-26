@@ -34,7 +34,7 @@ export function ProductDetailClient({
   const [dragOffsetX, setDragOffsetX] = useState(0)
   const [touchStartX, setTouchStartX] = useState<number | null>(null)
   const [activeTab, setActiveTab] = useState<DetailTab>('specs')
-  const [mobileAccordion, setMobileAccordion] = useState<DetailTab | null>('specs')
+  const [mobileAccordion, setMobileAccordion] = useState<DetailTab | null>(null)
   const sizeVariants = product.sizeVariants ?? []
   const [selectedVariantId, setSelectedVariantId] = useState<string>(sizeVariants[0]?.id ?? '')
   const activeVariant: ProductSizeVariant | null =
@@ -348,7 +348,7 @@ export function ProductDetailClient({
             </div>
 
             {/* Technical Tabs (Desktop) & Accordion (Mobile) */}
-            <div className="mt-7 hidden pt-2">
+            <div className="mt-7 pt-2">
               {/* Mobile Accordion */}
               <div className="divide-y divide-slate-200 border-y border-slate-200 sm:hidden">
                 {(
