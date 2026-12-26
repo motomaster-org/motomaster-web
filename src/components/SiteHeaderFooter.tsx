@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { Category, Product } from '@/types/store'
 import { ConfirmModal } from './ConfirmModal'
 import { Drawer } from './Drawer'
+import { Icon } from './Icons'
 import { LoginModal } from './LoginModal'
 import { useStore } from './StoreContext'
 import { TrackOrderDrawer } from './TrackOrderDrawer'
@@ -132,35 +133,41 @@ export function SiteShell({
           {panel === 'menu' && (
             <nav
               aria-label="Store navigation"
-              className="flex flex-1 flex-col items-start justify-start px-5 py-6 text-left sm:px-7"
+              className="flex flex-1 flex-col items-start justify-start px-5 py-3 text-left sm:px-7 sm:py-4"
             >
-              <div className="w-full space-y-2">
+              <div className="w-full space-y-1">
                 <Link href="/shop" onClick={() => setPanel(null)} className={MENU_LINK}>
-                  Shop All
+                  <Icon name="box" size={20} />
+                  <span>Shop All</span>
                 </Link>
                 <Link href="/new-arrivals" onClick={() => setPanel(null)} className={MENU_LINK}>
-                  New Arrivals
+                  <Icon name="plus" size={20} />
+                  <span>New Arrivals</span>
                 </Link>
                 <Link href="/best-sellers" onClick={() => setPanel(null)} className={MENU_LINK}>
-                  Best Sellers
+                  <Icon name="heart" size={20} />
+                  <span>Best Sellers</span>
                 </Link>
                 <button
                   type="button"
                   className={MENU_LINK}
                   onClick={() => handleJump('offers')}
                 >
-                  Offers
+                  <Icon name="shield" size={20} />
+                  <span>Offers</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPanel('track')}
                   className={MENU_LINK}
                 >
-                  Track Order
+                  <Icon name="search" size={20} />
+                  <span>Track Order</span>
                 </button>
                 {user ? (
                   <Link href="/account" onClick={() => setPanel(null)} className={MENU_LINK}>
-                    My Account
+                    <Icon name="user" size={20} />
+                    <span>My Account</span>
                   </Link>
                 ) : (
                   <button
@@ -171,7 +178,8 @@ export function SiteShell({
                     }}
                     className={MENU_LINK}
                   >
-                    Customer Login / Register
+                    <Icon name="user" size={20} />
+                    <span>Customer Login / Register</span>
                   </button>
                 )}
                 {user && (
@@ -183,11 +191,17 @@ export function SiteShell({
                     }}
                     className={`${MENU_LINK} text-red-700`}
                   >
-                    Sign Out
+                    <Icon name="arrowLeft" size={20} />
+                    <span>Sign Out</span>
                   </button>
                 )}
                 <Link href="/about" className={MENU_LINK} onClick={() => setPanel(null)}>
-                  About Moto Master
+                  <Icon name="home" size={20} />
+                  <span>About Moto Master</span>
+                </Link>
+                <Link href="/contact" className={MENU_LINK} onClick={() => setPanel(null)}>
+                  <Icon name="phone" size={20} />
+                  <span>Contact Us</span>
                 </Link>
               </div>
             </nav>

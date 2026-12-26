@@ -11,5 +11,5 @@ export const LIGHT_BTN =
   'inline-flex min-h-12 w-fit items-center gap-5 rounded-lg bg-white px-5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-neutral-200 active:translate-y-px'
 
 export const MENU_LINK =
-  'flex min-h-12 w-full items-center justify-start py-2.5 text-left font-display text-xl font-medium tracking-tight hover:text-brand sm:min-h-14 sm:py-3 sm:text-[26px]'
+  'flex min-h-11 w-full items-center justify-start gap-3.5 py-2.5 text-left font-display text-lg font-medium tracking-tight hover:text-brand sm:min-h-11 sm:py-2.5 sm:text-xl'
 
