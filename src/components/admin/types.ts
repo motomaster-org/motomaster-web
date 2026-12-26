@@ -9,6 +9,7 @@ export type AdminTab =
   | 'orders'
   | 'payments'
   | 'customers'
+  | 'contacts'
   | 'shipping'
   | 'settings'
 

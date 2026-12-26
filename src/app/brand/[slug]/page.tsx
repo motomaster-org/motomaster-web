@@ -1,12 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { CatalogCollectionClient } from '@/components/CatalogCollectionClient'
+import { JsonLd } from '@/components/JsonLd'
 import { getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
-import {
-  absoluteUrl,
-  buildBreadcrumbJsonLd,
-  buildCollectionJsonLd,
-} from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,38 +15,34 @@ export async function generateMetadata({
   const brands = await getBrands()
   const brand = brands.find((b) => b.slug === slug)
   if (!brand) {
-    return {
-      title: 'Brand Not Found | Moto Master Car Care',
-      robots: { index: false, follow: false },
-    }
+    return { title: 'Brand Not Found' }
   }
-  const title = `${brand.name} | Moto Master Car Care`
-  const description = brand.description
-    ? `${brand.description} Shop ${brand.name} in Angamaly, Ernakulam, Kerala.`
-    : `Shop authentic ${brand.name} car detailing and car care products in Angamaly, Ernakulam, Kerala.`
-  const canonicalPath = `/brand/${brand.slug}`
+
+  const description =
+    brand.description ||
+    `Shop genuine ${brand.name} car care and detailing products in Kerala (Idukki & Angamaly) at Moto Master Car Care.`
+  const canonicalUrl = `/brand/${brand.slug}`
 
   return {
-    title,
+    title: brand.name,
     description,
-    keywords: [`${brand.name} products in Angamaly`, `${brand.name} car care Kerala`, 'Car Detailing Products in Angamaly'],
     alternates: {
-      canonical: canonicalPath,
+      canonical: canonicalUrl,
     },
     openGraph: {
-      type: 'website',
-      url: absoluteUrl(canonicalPath),
-      title,
+      title: `${brand.name} | Moto Master Car Care`,
       description,
-      ...(brand.logoUrl
-        ? { images: [{ url: absoluteUrl(brand.logoUrl), alt: brand.name }] }
-        : {}),
+      url: canonicalUrl,
+      type: 'website',
+      images: brand.logoUrl
+        ? [{ url: brand.logoUrl, alt: brand.name }]
+        : undefined,
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: `${brand.name} | Moto Master Car Care`,
       description,
-      ...(brand.logoUrl ? { images: [absoluteUrl(brand.logoUrl)] } : {}),
+      images: brand.logoUrl ? [brand.logoUrl] : undefined,
     },
   }
 }
@@ -80,26 +72,39 @@ export default async function BrandPage({
     brand.description ||
     `Browse our curated ${brand.name} range available at Moto Master Car Care.`
 
-  const collectionJsonLd = buildCollectionJsonLd({
-    name: brand.name,
-    description,
-    path: `/brand/${brand.slug}`,
-  })
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: 'Home', path: '/' },
-    { name: brand.name, path: `/brand/${brand.slug}` },
-  ])
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://motomastercarcare.in').replace(
+    /\/$/,
+    ''
+  )
+
+  const breadcrumbSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: `${siteUrl}/`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Shop',
+        item: `${siteUrl}/shop`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: brand.name,
+        item: `${siteUrl}/brand/${brand.slug}`,
+      },
+    ],
+  }
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
+      <JsonLd data={breadcrumbSchema} />
       <CatalogCollectionClient
         eyebrow="Shop by Brand"
         title={brand.name}

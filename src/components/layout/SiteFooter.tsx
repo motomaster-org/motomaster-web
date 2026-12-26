@@ -9,10 +9,9 @@ import { useStore } from '../StoreContext'
 import { SHELL } from './layoutStyles'
 
 export function SiteFooter({
-  pathname,
   navCategories,
 }: {
-  pathname: string
+  pathname?: string
   navCategories: Category[]
 }) {
   const { settings, setPanel } = useStore()
@@ -48,11 +47,7 @@ export function SiteFooter({
   }
 
   return (
-    <footer
-      className={`${
-        pathname === '/' ? 'block' : 'hidden md:block'
-      } border-t border-white/10 bg-black pb-20 text-white md:pb-0`}
-    >
+    <footer className="block border-t border-white/10 bg-black pb-20 text-white md:pb-0">
       <div
         className={`${SHELL} grid grid-cols-1 gap-x-8 gap-y-10 py-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.9fr_0.9fr_1.15fr] lg:py-16`}
       >
@@ -80,6 +75,19 @@ export function SiteFooter({
               {settings.storeAddress.trim()}
             </p>
           )}
+          {settings.locationUrl?.trim() && (
+            <a
+              href={settings.locationUrl.trim()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#93c5fd] transition-colors hover:underline"
+            >
+              View Location on Maps <Icon name="arrow" size={12} />
+            </a>
+          )}
+          <p className="max-w-[36ch] text-xs leading-relaxed text-neutral-400">
+            Serving Angamaly (Ernakulam), Idukki &amp; all of Kerala.
+          </p>
 
           {(settings.socialLinks?.instagram ||
             settings.socialLinks?.facebook ||
@@ -255,6 +263,14 @@ export function SiteFooter({
                     className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
                   >
                     About Moto Master
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/contact"
+                    className="text-neutral-200 transition-colors hover:text-[#93c5fd]"
+                  >
+                    Contact Us
                   </Link>
                 </li>
                 <li>

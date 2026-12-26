@@ -458,7 +458,7 @@ export function StorefrontHome({
         />
         <div
           key={`hero-copy-${activeHeroSlide.id}-${heroSlideIndex}`}
-          className="relative z-20 hidden w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]"
+          className="sr-only sm:not-sr-only relative z-20 w-full px-6 pt-20 pb-8 sm:block sm:px-10 sm:py-12 lg:px-[52px]"
         >
           <p
             style={{ animationDelay: '0ms' }}
@@ -686,6 +686,9 @@ export function StorefrontHome({
         const offerHref = activeSettings.offerProductSlug
           ? `/products/${activeSettings.offerProductSlug}`
           : '/shop'
+        const offerAlt = activeSettings.offerTitle
+          ? `${activeSettings.storeName} — ${activeSettings.offerTitle}`
+          : `${activeSettings.storeName} promotional offer`
         return (
           <section
             id="offers"
@@ -698,13 +701,13 @@ export function StorefrontHome({
                   <Photo
                     key={`offer-mobile-${activeSettings.offerMobileImageUrl}`}
                     src={activeSettings.offerMobileImageUrl}
-                    alt="Promotional offer"
+                    alt={offerAlt}
                     className="h-[330px] w-full object-cover object-center sm:hidden"
                   />
                   <Photo
                     key={`offer-desktop-${activeSettings.offerImageUrl}`}
                     src={activeSettings.offerImageUrl}
-                    alt="Promotional offer"
+                    alt={offerAlt}
                     className="hidden h-[300px] w-full object-cover object-center sm:block"
                   />
                 </>
@@ -712,7 +715,7 @@ export function StorefrontHome({
                 <Photo
                   key={activeSettings.offerImageUrl}
                   src={activeSettings.offerImageUrl}
-                  alt="Promotional offer"
+                  alt={offerAlt}
                   className="h-[330px] w-full object-cover object-center sm:h-[300px]"
                 />
               )}

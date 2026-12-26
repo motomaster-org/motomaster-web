@@ -258,6 +258,17 @@ export function SettingsTab() {
                     />
                   </label>
 
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Location Link (Google Maps URL)</span>
+                    <input
+                      type="url"
+                      value={settings.locationUrl ?? ''}
+                      onChange={(e) => setSettings({ ...settings, locationUrl: e.target.value })}
+                      placeholder="https://maps.google.com/?q=..."
+                      className="min-h-10 w-full border border-slate-300 px-3"
+                    />
+                  </label>
+
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="block text-sm">
                       <span className="mb-1 block font-semibold">Instagram URL</span>

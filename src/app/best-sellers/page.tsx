@@ -1,30 +1,28 @@
 import type { Metadata } from 'next'
 import { CatalogCollectionClient } from '@/components/CatalogCollectionClient'
 import { getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
-import { absoluteUrl } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
-const bestTitle = 'Best Sellers | Moto Master Car Care'
-const bestDescription =
-  'Explore Moto Master Car Care top-rated car care and detailing essentials in Angamaly, Ernakulam, Kerala.'
+const bestSellersDescription =
+  'Explore Moto Master Car Care top-rated car wash machines, polishing compounds, and detailing essentials trusted by studios in Angamaly (Ernakulam), Idukki, and across Kerala.'
 
 export const metadata: Metadata = {
-  title: bestTitle,
-  description: bestDescription,
+  title: 'Best Sellers',
+  description: bestSellersDescription,
   alternates: {
     canonical: '/best-sellers',
   },
   openGraph: {
+    title: 'Best Sellers | Moto Master Car Care',
+    description: bestSellersDescription,
+    url: '/best-sellers',
     type: 'website',
-    url: absoluteUrl('/best-sellers'),
-    title: bestTitle,
-    description: bestDescription,
   },
   twitter: {
     card: 'summary_large_image',
-    title: bestTitle,
-    description: bestDescription,
+    title: 'Best Sellers | Moto Master Car Care',
+    description: bestSellersDescription,
   },
 }
 

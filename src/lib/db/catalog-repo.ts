@@ -27,6 +27,20 @@ import { dbExecute, dbQuery } from './pool'
 
 let ensuredSizeVariantsCol = false
 let ensuredCategoryHierarchyCols = false
+let ensuredStoreLocationUrlCol = false
+
+async function ensureStoreLocationUrlColumn(): Promise<void> {
+  if (ensuredStoreLocationUrlCol) return
+  try {
+    const cols = await dbQuery<RowDataPacket[]>("SHOW COLUMNS FROM store_settings LIKE 'location_url'")
+    if (cols.length === 0) {
+      await dbExecute('ALTER TABLE store_settings ADD COLUMN location_url TEXT NULL AFTER store_address')
+    }
+    ensuredStoreLocationUrlCol = true
+  } catch (err) {
+    console.warn('[ensureStoreLocationUrlColumn warning]', err)
+  }
+}
 
 async function ensureCategoryHierarchyColumns(): Promise<void> {
   if (ensuredCategoryHierarchyCols) return
@@ -250,6 +264,7 @@ function mapProductRow(row: RowDataPacket): Product {
 }
 
 export const getStoreSettings = cache(async (): Promise<StoreSettings> => {
+  await ensureStoreLocationUrlColumn()
   const rows = await dbQuery<RowDataPacket[]>('SELECT * FROM store_settings WHERE id = 1 LIMIT 1')
   const row = rows[0]
   if (!row) {
@@ -308,6 +323,7 @@ export const getStoreSettings = cache(async (): Promise<StoreSettings> => {
     aboutText: String(row.about_text || ''),
     aboutImageUrl: row.about_image_url ? String(row.about_image_url) : null,
     storeAddress: String(row.store_address || ''),
+    locationUrl: String(row.location_url || ''),
     socialLinks: parseSocialLinks(row.social_links),
   }
 })
@@ -356,7 +372,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       announcement_text = ?,
       header_badge_text = ?, hero_eyebrow = ?, hero_title = ?, hero_subtitle = ?, hero_image_url = ?, hero_mobile_image_url = ?, hero_banners = ?,
       offer_eyebrow = ?, offer_title = ?, offer_subtitle = ?, offer_image_url = ?, offer_mobile_image_url = ?, offer_product_slug = ?,
-      logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?, store_address = ?, social_links = ?
+      logo_url = ?, support_email = ?, dispatch_hours = ?, footer_badge_text = ?, about_text = ?, about_image_url = ?, store_address = ?, location_url = ?, social_links = ?
      WHERE id = 1`,
     [
       next.storeName,
@@ -394,6 +410,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
       next.aboutText,
       next.aboutImageUrl?.trim() || null,
       next.storeAddress?.trim() || '',
+      next.locationUrl?.trim() || '',
       JSON.stringify(next.socialLinks ?? { instagram: '', facebook: '', youtube: '', whatsapp: '' }),
     ]
   )

@@ -1,12 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { JsonLd } from '@/components/JsonLd'
 import { ProductDetailClient } from '@/components/ProductDetailClient'
-import { getCategories, getProductBySlug, getProducts, getStoreSettings } from '@/lib/db/catalog-repo'
-import {
-  absoluteUrl,
-  buildBreadcrumbJsonLd,
-  buildProductJsonLd,
-} from '@/lib/seo'
+import { getCategories, getProductBySlug, getProducts } from '@/lib/db/catalog-repo'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,32 +12,46 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
-  const [product, settings] = await Promise.all([getProductBySlug(slug), getStoreSettings()])
+  const product = await getProductBySlug(slug)
   if (!product) {
-    return { title: 'Product Not Found', robots: { index: false, follow: false } }
+    return { title: 'Product Not Found' }
   }
-  const description = `${product.subtitle} — ${product.description.slice(0, 145)}`
-  const imageUrl = absoluteUrl(product.primaryImageUrl)
-  const canonicalPath = `/products/${product.slug}`
+
+  const title = `${product.brandName} ${product.name}`
+  const description = product.subtitle
+    ? `${product.subtitle} Available at Moto Master Car Care in Kerala (Idukki & Angamaly) with pan-India delivery.`
+    : `Buy ${product.brandName} ${product.name} at Moto Master Car Care in Kerala (Idukki & Angamaly) with fast dispatch across India.`
+  const canonicalUrl = `/products/${product.slug}`
 
   return {
-    title: `${product.brandName} ${product.name}`,
+    title,
     description,
+    keywords: [
+      product.name,
+      product.brandName,
+      product.categoryName,
+      'car care products Kerala',
+      'car detailing Idukki',
+      'car wash Angamaly',
+      'Moto Master Car Care',
+    ].filter(Boolean),
     alternates: {
-      canonical: canonicalPath,
+      canonical: canonicalUrl,
     },
     openGraph: {
+      title: `${title} | Moto Master Car Care`,
+      description,
+      url: canonicalUrl,
       type: 'website',
-      url: absoluteUrl(canonicalPath),
-      title: `${product.brandName} ${product.name} | ${settings.storeName}`,
-      description: product.subtitle,
-      images: [{ url: imageUrl, alt: `${product.brandName} ${product.name}` }],
+      images: product.primaryImageUrl
+        ? [{ url: product.primaryImageUrl, alt: title }]
+        : undefined,
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${product.brandName} ${product.name} | ${settings.storeName}`,
-      description: product.subtitle,
-      images: [imageUrl],
+      title: `${title} | Moto Master Car Care`,
+      description,
+      images: product.primaryImageUrl ? [product.primaryImageUrl] : undefined,
     },
   }
 }
@@ -56,11 +66,10 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const [product, allProducts, categories, settings] = await Promise.all([
+  const [product, allProducts, categories] = await Promise.all([
     getProductBySlug(slug),
     getProducts(),
     getCategories(),
-    getStoreSettings(),
   ])
 
   if (!product || !product.isActive) {
@@ -80,23 +89,78 @@ export default async function ProductPage({
     .filter((p) => p.id !== product.id && getBaseFormulaName(p.name) !== baseName)
     .slice(0, 4)
 
-  const productJsonLd = buildProductJsonLd(product, settings)
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: 'Home', path: '/' },
-    { name: product.categoryName, path: `/category/${product.categorySlug}` },
-    { name: `${product.brandName} ${product.name}`, path: `/products/${product.slug}` },
-  ])
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://motomastercarcare.in').replace(
+    /\/$/,
+    ''
+  )
+  const productUrl = `${siteUrl}/products/${product.slug}`
+  const productImages = [product.primaryImageUrl, ...(product.galleryUrls || [])].filter(Boolean)
+
+  const productSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description || product.subtitle,
+    ...(productImages.length > 0 ? { image: productImages } : {}),
+    sku: product.sku || product.slug || String(product.id),
+    brand: {
+      '@type': 'Brand',
+      name: product.brandName,
+    },
+    offers: {
+      '@type': 'Offer',
+      url: productUrl,
+      priceCurrency: 'INR',
+      price: product.price,
+      availability:
+        product.stockQty > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+    },
+  }
+
+  const breadcrumbItems: Array<Record<string, unknown>> = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'Home',
+      item: `${siteUrl}/`,
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Shop',
+      item: `${siteUrl}/shop`,
+    },
+  ]
+
+  if (product.categoryName && product.categorySlug) {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: 3,
+      name: product.categoryName,
+      item: `${siteUrl}/category/${product.categorySlug}`,
+    })
+  }
+
+  breadcrumbItems.push({
+    '@type': 'ListItem',
+    position: breadcrumbItems.length + 1,
+    name: product.name,
+    item: productUrl,
+  })
+
+  const breadcrumbSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumbItems,
+  }
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
+      <JsonLd data={productSchema} />
+      <JsonLd data={breadcrumbSchema} />
       <ProductDetailClient
         product={product}
         variants={variants}

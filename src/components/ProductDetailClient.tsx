@@ -168,7 +168,7 @@ export function ProductDetailClient({
                     >
                       <Photo
                         src={toOptimizedProductWebpUrl(url, 400)}
-                        alt=""
+                        alt={`${product.brandName} ${product.name} view ${idx + 1}`}
                         className="aspect-square w-full object-contain"
                       />
                     </button>
