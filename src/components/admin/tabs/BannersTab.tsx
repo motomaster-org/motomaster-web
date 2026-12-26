@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import type {
   HeroBannerSlide,
@@ -33,6 +34,21 @@ export function BannersTab() {
     handleCloudinaryUpload,
     persistBannerPatch,
   } = useAdminTab()
+
+  const [uploadingTarget, setUploadingTarget] = useState<
+    'hero-desktop' | 'hero-mobile' | 'offer-desktop' | 'offer-mobile' | null
+  >(null)
+
+  const runBannerUpload = (
+    target: 'hero-desktop' | 'hero-mobile' | 'offer-desktop' | 'offer-mobile',
+    file: File,
+    onSuccess: (url: string) => void
+  ) => {
+    setUploadingTarget(target)
+    void handleCloudinaryUpload(file, 'motomaster/banners', onSuccess).finally(() => {
+      setUploadingTarget((cur) => (cur === target ? null : cur))
+    })
+  }
 
 
   const heroBanners: HeroBannerSlide[] =
@@ -163,19 +179,49 @@ export function BannersTab() {
                             Banner {idx + 1}
                           </button>
                           {heroBanners.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removeHeroBanner(idx)}
-                              aria-label={`Delete Banner ${idx + 1}`}
-                              title={`Delete Banner ${idx + 1}`}
-                              className={`border-l px-2 py-2 text-[11px] transition-colors ${
-                                isSelected
-                                  ? 'border-white/25 text-white/90 hover:bg-red-600 hover:text-white'
-                                  : 'border-slate-300 text-neutral-500 hover:bg-red-50 hover:text-red-600'
-                              }`}
-                            >
-                              ✕
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveHeroBanner(idx, -1)}
+                                aria-label={`Move Banner ${idx + 1} left`}
+                                title={`Move Banner ${idx + 1} left`}
+                                className={`border-l px-2 py-2 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                                  isSelected
+                                    ? 'border-white/25 text-white/90 hover:bg-white/15'
+                                    : 'border-slate-300 text-neutral-600 hover:bg-slate-200/70 hover:text-ink'
+                                }`}
+                              >
+                                ←
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === heroBanners.length - 1}
+                                onClick={() => moveHeroBanner(idx, 1)}
+                                aria-label={`Move Banner ${idx + 1} right`}
+                                title={`Move Banner ${idx + 1} right`}
+                                className={`border-l px-2 py-2 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                                  isSelected
+                                    ? 'border-white/25 text-white/90 hover:bg-white/15'
+                                    : 'border-slate-300 text-neutral-600 hover:bg-slate-200/70 hover:text-ink'
+                                }`}
+                              >
+                                →
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeHeroBanner(idx)}
+                                aria-label={`Delete Banner ${idx + 1}`}
+                                title={`Delete Banner ${idx + 1}`}
+                                className={`border-l px-2 py-2 text-[11px] transition-colors ${
+                                  isSelected
+                                    ? 'border-white/25 text-white/90 hover:bg-red-600 hover:text-white'
+                                    : 'border-slate-300 text-neutral-500 hover:bg-red-50 hover:text-red-600'
+                                }`}
+                              >
+                                ✕
+                              </button>
+                            </>
                           )}
                         </div>
                       )
@@ -294,10 +340,10 @@ export function BannersTab() {
                           <ImageDropzone
                             label="Upload a different Desktop image"
                             hint="Max 5 MB · Replaces the current Desktop image."
-                            disabled={uploadingImage || savingHeroBanners}
+                            disabled={uploadingTarget === 'hero-desktop'}
                             onFiles={(files) => {
                               if (files[0]) {
-                                void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                                runBannerUpload('hero-desktop', files[0], (url) => {
                                   const next = heroBanners.map((b, i) =>
                                     i === activeSlideIdx ? { ...b, desktopImageUrl: url } : b
                                   )
@@ -316,10 +362,10 @@ export function BannersTab() {
                         <ImageDropzone
                           label="Drag & drop Desktop Banner image"
                           hint="Max 5 MB · Original quality. Uploads and shows here."
-                          disabled={uploadingImage || savingHeroBanners}
+                          disabled={uploadingTarget === 'hero-desktop'}
                           onFiles={(files) => {
                             if (files[0]) {
-                              void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                              runBannerUpload('hero-desktop', files[0], (url) => {
                                 const next = heroBanners.map((b, i) =>
                                   i === activeSlideIdx ? { ...b, desktopImageUrl: url } : b
                                 )
@@ -393,10 +439,10 @@ export function BannersTab() {
                           <ImageDropzone
                             label="Upload a different Mobile image"
                             hint="Max 5 MB · Replaces the current Mobile image."
-                            disabled={uploadingImage || savingHeroBanners}
+                            disabled={uploadingTarget === 'hero-mobile'}
                             onFiles={(files) => {
                               if (files[0]) {
-                                void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                                runBannerUpload('hero-mobile', files[0], (url) => {
                                   const next = heroBanners.map((b, i) =>
                                     i === activeSlideIdx ? { ...b, mobileImageUrl: url } : b
                                   )
@@ -415,10 +461,10 @@ export function BannersTab() {
                         <ImageDropzone
                           label="Drag & drop Mobile Banner image"
                           hint="Max 5 MB · 4:3 or 3:4 recommended for mobile."
-                          disabled={uploadingImage || savingHeroBanners}
+                          disabled={uploadingTarget === 'hero-mobile'}
                           onFiles={(files) => {
                             if (files[0]) {
-                              void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                              runBannerUpload('hero-mobile', files[0], (url) => {
                                 const next = heroBanners.map((b, i) =>
                                   i === activeSlideIdx ? { ...b, mobileImageUrl: url } : b
                                 )
@@ -535,10 +581,10 @@ export function BannersTab() {
                       <ImageDropzone
                         label="Drag & drop Desktop Offer Banner image"
                         hint="Max 5 MB · Original quality. Uploads and saves immediately."
-                        disabled={uploadingImage || savingOfferBanner}
+                        disabled={uploadingTarget === 'offer-desktop'}
                         onFiles={(files) => {
                           if (files[0]) {
-                            void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                            runBannerUpload('offer-desktop', files[0], (url) => {
                               setSettings((prev) => ({ ...prev, offerImageUrl: url }))
                               void persistBannerPatch(
                                 { offerImageUrl: url },
@@ -609,10 +655,10 @@ export function BannersTab() {
                       <ImageDropzone
                         label="Drag & drop Mobile Offer Banner image"
                         hint="Max 5 MB · Original quality. Uploads and updates mobile banner immediately."
-                        disabled={uploadingImage || savingOfferBanner}
+                        disabled={uploadingTarget === 'offer-mobile'}
                         onFiles={(files) => {
                           if (files[0]) {
-                            void handleCloudinaryUpload(files[0], 'motomaster/banners', (url) => {
+                            runBannerUpload('offer-mobile', files[0], (url) => {
                               setSettings((prev) => ({ ...prev, offerMobileImageUrl: url }))
                               void persistBannerPatch(
                                 { offerMobileImageUrl: url },

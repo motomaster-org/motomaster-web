@@ -168,7 +168,7 @@ function CategoryShelf({
             href={`/category/${item.slug}`}
             className="group flex min-w-0 snap-start flex-col items-center gap-2.5"
           >
-            <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#f1f5f9] p-2 shadow-xs transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_30px_rgba(16,27,42,0.12)] sm:p-3">
+            <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#f1f5f9] p-4 shadow-xs transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_30px_rgba(16,27,42,0.12)] sm:p-5">
               {item.imageUrl ? (
                 <Photo
                   src={item.imageUrl}
@@ -182,7 +182,7 @@ function CategoryShelf({
                 />
               ) : null}
             </div>
-            <h3 className="line-clamp-2 w-full px-1 text-center font-display text-[13px] leading-snug font-semibold tracking-tight text-ink uppercase transition-colors group-hover:text-brand sm:text-sm">
+            <h3 className="line-clamp-2 w-full px-1 text-center font-sans text-[13px] leading-snug font-normal tracking-tight text-ink transition-colors group-hover:text-brand sm:text-sm">
               {item.name}
             </h3>
           </Link>
