@@ -475,6 +475,7 @@ export function CatalogCollectionClient({
 
           {/* Right Product Grid */}
           <div className="min-w-0">
+            <h2 className="sr-only">{title} Products</h2>
             {visible.length === 0 ? (
               <div className="border border-slate-200 bg-[#f8fafc] p-8 text-center">
                 <p className="text-sm text-neutral-700">No products match these filters.</p>

@@ -1,28 +1,18 @@
 import type { MetadataRoute } from 'next'
-import { getSiteOrigin } from '@/lib/seo'
-
-export const dynamic = 'force-dynamic'
 
 export default function robots(): MetadataRoute.Robots {
-  const origin = getSiteOrigin()
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://motomastercarcare.in').replace(
+    /\/$/,
+    ''
+  )
+
   return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: [
-          '/admin',
-          '/account',
-          '/checkout',
-          '/orders/track',
-          '/login',
-          '/register',
-          '/api/',
-        ],
-      },
-    ],
-    sitemap: `${origin}/sitemap.xml`,
-    host: origin,
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: ['/admin', '/api', '/account', '/checkout', '/login', '/register'],
+    },
+    sitemap: `${siteUrl}/sitemap.xml`,
   }
 }
 

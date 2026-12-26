@@ -66,6 +66,7 @@ export interface StoreSettings {
   aboutText: string
   aboutImageUrl: string | null
   storeAddress: string
+  locationUrl: string
   socialLinks: SocialLinks
 }
 
@@ -254,5 +255,18 @@ export interface MediaAsset {
 export interface CartItem {
   productId: number
   quantity: number
+}
+
+export type ContactStatus = 'new' | 'read' | 'resolved'
+
+export interface ContactSubmission {
+  id: number
+  name: string
+  email: string
+  phone: string
+  subject: string
+  message: string
+  status: ContactStatus
+  createdAt: string
 }
 

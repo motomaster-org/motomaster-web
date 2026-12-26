@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type {
   Brand,
   Category,
+  ContactStatus,
+  ContactSubmission,
   EmailLog,
   HeroBannerSlide,
   MediaAsset,
@@ -40,6 +42,7 @@ import type { AdminTab, IntegrationStatus, ProductFormState } from './admin/type
 import { BannersTab } from './admin/tabs/BannersTab'
 import { BrandsTab } from './admin/tabs/BrandsTab'
 import { CategoriesTab } from './admin/tabs/CategoriesTab'
+import { ContactsTab } from './admin/tabs/ContactsTab'
 import { CustomersTab } from './admin/tabs/CustomersTab'
 import { OrdersTab } from './admin/tabs/OrdersTab'
 import { OverviewTab } from './admin/tabs/OverviewTab'
@@ -54,6 +57,7 @@ export function AdminClient({
   initialBrands,
   initialCategories,
   initialOrders,
+  initialContacts,
   initialUsers,
   initialEmailLogs,
   initialMediaAssets,
@@ -65,6 +69,7 @@ export function AdminClient({
   initialBrands: Brand[]
   initialCategories: Category[]
   initialOrders: Order[]
+  initialContacts: ContactSubmission[]
   initialUsers: Array<User & { orderCount: number; totalSpent: number }>
   initialEmailLogs: EmailLog[]
   initialMediaAssets: MediaAsset[]
@@ -93,6 +98,7 @@ export function AdminClient({
   const [brands, setBrands] = useState<Brand[]>(initialBrands)
   const [categories, setCategories] = useState<Category[]>(initialCategories)
   const [orders, setOrders] = useState<Order[]>(initialOrders)
+  const [contacts, setContacts] = useState<ContactSubmission[]>(initialContacts)
   const [usersList, setUsersList] = useState(initialUsers)
   const [emailLogs, setEmailLogs] = useState<EmailLog[]>(initialEmailLogs)
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>(initialMediaAssets)
@@ -455,15 +461,17 @@ export function AdminClient({
   async function handleRefreshAll() {
     setRefreshing(true)
     try {
-      const [prodRes, ordRes, custRes, brandRes, catRes, setRes, mediaRes] = await Promise.all([
-        fetch('/api/admin/products'),
-        fetch('/api/admin/orders'),
-        fetch('/api/admin/customers'),
-        fetch('/api/admin/brands'),
-        fetch('/api/admin/categories'),
-        fetch('/api/admin/settings'),
-        fetch('/api/admin/upload'),
-      ])
+      const [prodRes, ordRes, custRes, brandRes, catRes, setRes, mediaRes, contactRes] =
+        await Promise.all([
+          fetch('/api/admin/products'),
+          fetch('/api/admin/orders'),
+          fetch('/api/admin/customers'),
+          fetch('/api/admin/brands'),
+          fetch('/api/admin/categories'),
+          fetch('/api/admin/settings'),
+          fetch('/api/admin/upload'),
+          fetch('/api/admin/contacts'),
+        ])
       if (prodRes.ok) setProducts(((await prodRes.json()) as { products: Product[] }).products)
       if (ordRes.ok) setOrders(((await ordRes.json()) as { orders: Order[] }).orders)
       if (custRes.ok) {
@@ -478,6 +486,9 @@ export function AdminClient({
       if (catRes.ok) setCategories(((await catRes.json()) as { categories: Category[] }).categories)
       if (setRes.ok) setSettings(((await setRes.json()) as { settings: StoreSettings }).settings)
       if (mediaRes.ok) setMediaAssets(((await mediaRes.json()) as { assets: MediaAsset[] }).assets)
+      if (contactRes.ok) {
+        setContacts(((await contactRes.json()) as { contacts: ContactSubmission[] }).contacts)
+      }
       notify('Synced latest live data from MySQL/TiDB.')
     } finally {
       setRefreshing(false)
@@ -882,6 +893,7 @@ export function AdminClient({
           aboutText: settings.aboutText,
           aboutImageUrl: settings.aboutImageUrl?.trim() || null,
           storeAddress: settings.storeAddress,
+          locationUrl: settings.locationUrl ?? '',
           socialLinks: settings.socialLinks,
         }),
       })
@@ -1357,6 +1369,12 @@ export function AdminClient({
       badge: stats.pendingPaymentCount > 0 ? stats.pendingPaymentCount : undefined,
     },
     { key: 'customers', label: 'Customers', icon: 'user', badge: stats.customerCount },
+    {
+      key: 'contacts',
+      label: 'Messages',
+      icon: 'user',
+      badge: contacts.filter((c) => c.status === 'new').length || contacts.length || undefined,
+    },
     { key: 'shipping', label: 'Shipping & Weight', icon: 'box' },
     { key: 'settings', label: 'Settings', icon: 'filter' },
   ]
@@ -1644,6 +1662,7 @@ export function AdminClient({
               brands,
               categories,
               orders,
+              contacts,
               usersList,
               emailLogs,
               mediaAssets,
@@ -1748,6 +1767,43 @@ export function AdminClient({
               handleDeleteCategory,
               handlePaymentAction,
               handleUpdateUserRole,
+              handleUpdateContactStatus: async (id: number, status: ContactStatus) => {
+                try {
+                  const res = await fetch(`/api/admin/contacts/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status }),
+                  })
+                  const data = (await res.json()) as {
+                    contact?: ContactSubmission
+                    error?: string
+                  }
+                  if (!res.ok || !data.contact) {
+                    throw new Error(data.error || 'Failed to update message.')
+                  }
+                  setContacts((prev) => prev.map((c) => (c.id === id ? data.contact! : c)))
+                  notify(`Message marked as ${status}.`)
+                } catch (err) {
+                  fail(err instanceof Error ? err.message : 'Failed to update message.')
+                }
+              },
+              handleDeleteContact: (id: number) => {
+                setConfirmDialog({
+                  title: 'Delete Contact Message?',
+                  message: 'This inquiry will be permanently removed from the admin inbox.',
+                  confirmLabel: 'Delete',
+                  tone: 'danger',
+                  onConfirm: async () => {
+                    const res = await fetch(`/api/admin/contacts/${id}`, { method: 'DELETE' })
+                    if (!res.ok) {
+                      const d = (await res.json()) as { error?: string }
+                      throw new Error(d.error || 'Failed to delete message.')
+                    }
+                    setContacts((prev) => prev.filter((c) => c.id !== id))
+                    notify('Contact message deleted.')
+                  },
+                })
+              },
               handleVerifyBrevo,
               handleSendBrevoTest,
             }}
@@ -1760,6 +1816,7 @@ export function AdminClient({
             {tab === 'orders' && <OrdersTab />}
             {tab === 'payments' && <PaymentsTab />}
             {tab === 'customers' && <CustomersTab />}
+            {tab === 'contacts' && <ContactsTab />}
             {tab === 'shipping' && <ShippingTab />}
             {tab === 'settings' && <SettingsTab />}
           </AdminTabProvider>

@@ -4,6 +4,8 @@ import { createContext, useContext, type Dispatch, type FormEvent, type SetState
 import type {
   Brand,
   Category,
+  ContactStatus,
+  ContactSubmission,
   EmailLog,
   MediaAsset,
   Order,
@@ -68,6 +70,7 @@ export interface AdminTabContextValue {
   brands: Brand[]
   categories: Category[]
   orders: Order[]
+  contacts: ContactSubmission[]
   usersList: Array<User & { orderCount: number; totalSpent: number }>
   emailLogs: EmailLog[]
   mediaAssets: MediaAsset[]
@@ -183,6 +186,8 @@ export interface AdminTabContextValue {
     action: 'verify_razorpay' | 'mark_paid' | 'mark_failed'
   ) => void
   handleUpdateUserRole: (userId: number, role: 'customer' | 'admin') => Promise<void>
+  handleUpdateContactStatus: (id: number, status: ContactStatus) => Promise<void>
+  handleDeleteContact: (id: number) => void
   handleVerifyBrevo: () => Promise<void>
   handleSendBrevoTest: (e: FormEvent) => Promise<void>
 }

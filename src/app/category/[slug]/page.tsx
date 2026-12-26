@@ -1,12 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { CatalogCollectionClient } from '@/components/CatalogCollectionClient'
+import { JsonLd } from '@/components/JsonLd'
 import { getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
-import {
-  absoluteUrl,
-  buildBreadcrumbJsonLd,
-  buildCollectionJsonLd,
-} from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,38 +15,34 @@ export async function generateMetadata({
   const categories = await getCategories()
   const category = categories.find((c) => c.slug === slug)
   if (!category) {
-    return {
-      title: 'Category Not Found | Moto Master Car Care',
-      robots: { index: false, follow: false },
-    }
+    return { title: 'Category Not Found' }
   }
-  const title = `${category.name} | Moto Master Car Care`
-  const description = category.description
-    ? `${category.description} Available in Angamaly, Ernakulam, Kerala.`
-    : `Shop ${category.name} at Moto Master Car Care in Angamaly, Ernakulam, Kerala.`
-  const canonicalPath = `/category/${category.slug}`
+
+  const description =
+    category.description ||
+    `Shop ${category.name} — car care products, detailing machines, and wash essentials in Kerala (Idukki & Angamaly) with pan-India delivery.`
+  const canonicalUrl = `/category/${category.slug}`
 
   return {
-    title,
+    title: category.name,
     description,
-    keywords: [`${category.name} in Angamaly`, `${category.name} in Ernakulam`, 'Automotive Care Products in Kerala'],
     alternates: {
-      canonical: canonicalPath,
+      canonical: canonicalUrl,
     },
     openGraph: {
-      type: 'website',
-      url: absoluteUrl(canonicalPath),
-      title,
+      title: `${category.name} | Moto Master Car Care`,
       description,
-      ...(category.imageUrl
-        ? { images: [{ url: absoluteUrl(category.imageUrl), alt: category.name }] }
-        : {}),
+      url: canonicalUrl,
+      type: 'website',
+      images: category.imageUrl
+        ? [{ url: category.imageUrl, alt: category.name }]
+        : undefined,
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: `${category.name} | Moto Master Car Care`,
       description,
-      ...(category.imageUrl ? { images: [absoluteUrl(category.imageUrl)] } : {}),
+      images: category.imageUrl ? [category.imageUrl] : undefined,
     },
   }
 }
@@ -92,26 +84,39 @@ export default async function CategoryPage({
     category.description ||
     `Browse our curated ${category.name.toLowerCase()} selection built for clean, fast paint correction.`
 
-  const collectionJsonLd = buildCollectionJsonLd({
-    name: category.name,
-    description,
-    path: `/category/${category.slug}`,
-  })
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: 'Home', path: '/' },
-    { name: category.name, path: `/category/${category.slug}` },
-  ])
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://motomastercarcare.in').replace(
+    /\/$/,
+    ''
+  )
+
+  const breadcrumbSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: `${siteUrl}/`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Shop',
+        item: `${siteUrl}/shop`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: category.name,
+        item: `${siteUrl}/category/${category.slug}`,
+      },
+    ],
+  }
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
+      <JsonLd data={breadcrumbSchema} />
       <CatalogCollectionClient
         eyebrow="Category collection"
         title={category.name}
