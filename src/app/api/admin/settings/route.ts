@@ -52,7 +52,7 @@ const settingsSchema = z.object({
   offerSubtitle: z.string().trim().optional(),
   offerImageUrl: z.string().trim().optional(),
   offerMobileImageUrl: z.string().trim().nullable().optional(),
-  offerProductSlug: z.string().trim().max(160).nullable().optional(),
+  offerProductSlug: z.string().trim().max(1000).nullable().optional(),
   logoUrl: z.string().trim().min(1).optional(),
   supportEmail: z.string().trim().optional(),
   dispatchHours: z.string().trim().optional(),

@@ -585,19 +585,19 @@ export function CatalogCollectionClient({
             type="button"
             onClick={openMobileFilters}
             aria-expanded={mobileFiltersOpen}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-ink bg-ink px-3 text-xs font-bold tracking-wider text-white uppercase shadow-xs transition-colors hover:bg-neutral-900"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand bg-brand px-3 text-xs font-bold tracking-wider text-white uppercase shadow-xs transition-colors hover:bg-navy"
           >
             <Icon name="filter" size={15} />
             Filters
             {(selectedCategory !== 'All products' || selectedBrand !== 'All brands') && (
-              <span className="size-1.5 rounded-full bg-brand" />
+              <span className="size-1.5 rounded-full bg-white" />
             )}
           </button>
           <button
             type="button"
             onClick={openMobileSort}
             aria-expanded={mobileSortOpen}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-brand bg-brand px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-navy"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-ink bg-ink px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-neutral-900"
           >
             <Icon name="filter" size={15} />
             <span className="text-white/80">Sort:</span>

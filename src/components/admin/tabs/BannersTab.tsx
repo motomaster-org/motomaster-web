@@ -10,6 +10,7 @@ import type {
   WeightUnit,
 } from '@/types/store'
 import { formatMoney } from '@/lib/format'
+import { parseOfferSlides, serializeOfferSlides, type OfferSlide } from '@/lib/offer-slides'
 import { calculateWeightChargeForGrams } from '@/lib/shipping'
 import { Icon } from '../../Icons'
 import { Photo } from '../../ProductVisuals'
@@ -38,6 +39,7 @@ export function BannersTab() {
   const [uploadingTarget, setUploadingTarget] = useState<
     'hero-desktop' | 'hero-mobile' | 'offer-desktop' | 'offer-mobile' | null
   >(null)
+  const [offerSlideIdx, setOfferSlideIdx] = useState(0)
 
   const runBannerUpload = (
     target: 'hero-desktop' | 'hero-mobile' | 'offer-desktop' | 'offer-mobile',
@@ -515,245 +517,414 @@ export function BannersTab() {
                 </form>
 
                 {/* 2. OFFER BANNER (Full Width, Bottom) */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    void persistBannerPatch(
-                      {
-                        offerImageUrl: settings.offerImageUrl,
-                        offerMobileImageUrl: settings.offerMobileImageUrl?.trim() || null,
-                        offerProductSlug: settings.offerProductSlug?.trim() || null,
-                      },
-                      'Offer banner saved.',
-                      'offer'
-                    )
-                  }}
-                  className="space-y-6 border border-slate-200 bg-white p-5 sm:p-6"
-                >
-                  <div className="border-b border-slate-200 pb-4">
-                    <h2 className="font-display text-xl font-bold">Offer Banner</h2>
-                    <p className="text-xs text-neutral-500">
-                      Mid-page promotional offer banner images for Desktop &amp; Mobile screens.
-                    </p>
-                  </div>
+                {(() => {
+                  const offerSlides = parseOfferSlides(settings, { keepEmpty: true })
+                  const activeOfferIdx = Math.min(offerSlideIdx, Math.max(0, offerSlides.length - 1))
+                  const activeOffer = offerSlides[activeOfferIdx] || offerSlides[0]
 
-                  {/* Separate Desktop & Mobile Previews + Uploaders */}
-                  <div className="grid gap-6 lg:grid-cols-2">
-                    {/* Desktop Offer Banner */}
-                    <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-bold tracking-wider text-ink uppercase">
-                          Desktop Offer Banner
-                        </p>
-                        {settings.offerImageUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSettings((prev) => ({ ...prev, offerImageUrl: '' }))
-                              void persistBannerPatch(
-                                { offerImageUrl: '' },
-                                'Desktop offer banner image deleted.',
-                                'offer'
-                              )
-                            }}
-                            className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
-                          >
-                            Delete Image
-                          </button>
-                        )}
-                      </div>
-                      <div className="relative aspect-[16/7] w-full overflow-hidden border border-slate-200 bg-white">
-                        {settings.offerImageUrl ? (
-                          <Photo
-                            src={settings.offerImageUrl}
-                            alt="Desktop offer banner preview"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="grid h-full w-full place-items-center text-xs text-neutral-400">
-                            No Desktop Offer image uploaded
-                          </div>
-                        )}
-                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
-                          Desktop
-                        </span>
-                      </div>
-                      <ImageDropzone
-                        label="Drag & drop Desktop Offer Banner image"
-                        hint="Max 5 MB · Original quality. Uploads and saves immediately."
-                        disabled={uploadingTarget === 'offer-desktop'}
-                        onFiles={(files) => {
-                          if (files[0]) {
-                            runBannerUpload('offer-desktop', files[0], (url) => {
-                              setSettings((prev) => ({ ...prev, offerImageUrl: url }))
-                              void persistBannerPatch(
-                                { offerImageUrl: url },
-                                'Desktop offer banner image uploaded and saved.',
-                                'offer'
-                              )
-                            })
-                          }
-                        }}
-                      />
-                      <label className="block text-xs">
-                        <span className="mb-1 block font-semibold">Desktop Offer Image URL</span>
-                        <input
-                          value={settings.offerImageUrl}
-                          onChange={(e) =>
-                            setSettings({ ...settings, offerImageUrl: e.target.value })
-                          }
-                          placeholder="Enter image URL"
-                          className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
-                        />
-                      </label>
-                    </div>
+                  const setOfferSlidesState = (nextSlides: OfferSlide[]) => {
+                    const serialized = serializeOfferSlides(nextSlides)
+                    setSettings((prev) => ({ ...prev, ...serialized }))
+                    return serialized
+                  }
 
-                    {/* Mobile Offer Banner */}
-                    <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                  const updateOfferSlide = (idx: number, patch: Partial<OfferSlide>) => {
+                    const next = offerSlides.map((s, i) => (i === idx ? { ...s, ...patch } : s))
+                    return setOfferSlidesState(next)
+                  }
+
+                  const addNewOfferSlide = () => {
+                    const next = [
+                      ...offerSlides,
+                      { desktopImageUrl: '', mobileImageUrl: null, productSlug: null },
+                    ]
+                    setOfferSlidesState(next)
+                    setOfferSlideIdx(next.length - 1)
+                  }
+
+                  const removeOfferSlide = (idx: number) => {
+                    if (offerSlides.length <= 1) return
+                    const next = offerSlides.filter((_, i) => i !== idx)
+                    const serialized = setOfferSlidesState(next)
+                    setOfferSlideIdx(Math.max(0, Math.min(activeOfferIdx, next.length - 1)))
+                    void persistBannerPatch(serialized, 'Offer banner removed.', 'offer')
+                  }
+
+                  const moveOfferSlide = (idx: number, dir: -1 | 1) => {
+                    const target = idx + dir
+                    if (target < 0 || target >= offerSlides.length) return
+                    const next = [...offerSlides]
+                    ;[next[idx], next[target]] = [next[target], next[idx]]
+                    const serialized = setOfferSlidesState(next)
+                    setOfferSlideIdx(target)
+                    void persistBannerPatch(serialized, 'Offer banner order updated.', 'offer')
+                  }
+
+                  const handleOfferDesktopFiles = async (files: File[]) => {
+                    if (files.length === 0) return
+                    setUploadingTarget('offer-desktop')
+                    try {
+                      const uploadedUrls: string[] = []
+                      for (const file of files) {
+                        await handleCloudinaryUpload(file, 'motomaster/banners', (url) => {
+                          uploadedUrls.push(url)
+                        })
+                      }
+                      if (uploadedUrls.length === 0) return
+
+                      let nextSlides = [...offerSlides]
+                      let remaining = [...uploadedUrls]
+
+                      if (remaining.length === 1) {
+                        nextSlides = nextSlides.map((s, i) =>
+                          i === activeOfferIdx ? { ...s, desktopImageUrl: remaining[0] } : s
+                        )
+                      } else {
+                        if (!nextSlides[activeOfferIdx]?.desktopImageUrl.trim()) {
+                          nextSlides[activeOfferIdx] = {
+                            ...nextSlides[activeOfferIdx],
+                            desktopImageUrl: remaining[0],
+                          }
+                          remaining = remaining.slice(1)
+                        }
+                        for (const url of remaining) {
+                          nextSlides.push({
+                            desktopImageUrl: url,
+                            mobileImageUrl: null,
+                            productSlug: activeOffer.productSlug,
+                          })
+                        }
+                      }
+
+                      const serialized = setOfferSlidesState(nextSlides)
+                      if (uploadedUrls.length > 1) {
+                        setOfferSlideIdx(nextSlides.length - 1)
+                      }
+                      void persistBannerPatch(
+                        serialized,
+                        uploadedUrls.length > 1
+                          ? `${uploadedUrls.length} offer banner images uploaded and saved.`
+                          : `Offer ${activeOfferIdx + 1} desktop image uploaded and saved.`,
+                        'offer'
+                      )
+                    } finally {
+                      setUploadingTarget((cur) => (cur === 'offer-desktop' ? null : cur))
+                    }
+                  }
+
+                  return (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        const serialized = serializeOfferSlides(offerSlides)
+                        void persistBannerPatch(serialized, 'Offer banners saved.', 'offer')
+                      }}
+                      className="space-y-6 border border-slate-200 bg-white p-5 sm:p-6"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
                         <div>
-                          <p className="text-xs font-bold tracking-wider text-ink uppercase">
-                            Mobile Offer Banner (Optional)
-                          </p>
-                          <p className="text-[11px] text-neutral-500">
-                            Shown on mobile (&lt; 640px). Leave blank to use Desktop image.
+                          <h2 className="font-display text-xl font-bold">
+                            Offer Banners ({offerSlides.length})
+                          </h2>
+                          <p className="text-xs text-neutral-500">
+                            Upload multiple mid-page offer banners for Desktop &amp; Mobile screens.
                           </p>
                         </div>
-                        {settings.offerMobileImageUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSettings((prev) => ({ ...prev, offerMobileImageUrl: null }))
-                              void persistBannerPatch(
-                                { offerMobileImageUrl: null },
-                                'Mobile offer image cleared (using desktop fallback).',
-                                'offer'
-                              )
+                        <button
+                          type="button"
+                          onClick={addNewOfferSlide}
+                          className="inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 text-xs font-bold text-white hover:bg-navy"
+                        >
+                          <Icon name="plus" size={14} /> New Offer Banner
+                        </button>
+                      </div>
+
+                      {/* Offer 1 / Offer 2 / Offer 3 Tab Bar */}
+                      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+                        {offerSlides.map((_, idx) => {
+                          const isSelected = idx === activeOfferIdx
+                          return (
+                            <div
+                              key={`offer-tab-${idx}`}
+                              className={`inline-flex items-center border text-xs font-bold transition-colors ${
+                                isSelected
+                                  ? 'border-brand bg-brand text-white'
+                                  : 'border-slate-300 bg-[#f8fafc] text-ink hover:border-brand'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setOfferSlideIdx(idx)}
+                                className="px-3.5 py-2"
+                              >
+                                Offer {idx + 1}
+                              </button>
+                              {offerSlides.length > 1 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={() => moveOfferSlide(idx, -1)}
+                                    aria-label={`Move Offer ${idx + 1} left`}
+                                    title={`Move Offer ${idx + 1} left`}
+                                    className={`border-l px-2 py-2 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                                      isSelected
+                                        ? 'border-white/25 text-white/90 hover:bg-white/15'
+                                        : 'border-slate-300 text-neutral-600 hover:bg-slate-200/70 hover:text-ink'
+                                    }`}
+                                  >
+                                    ←
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === offerSlides.length - 1}
+                                    onClick={() => moveOfferSlide(idx, 1)}
+                                    aria-label={`Move Offer ${idx + 1} right`}
+                                    title={`Move Offer ${idx + 1} right`}
+                                    className={`border-l px-2 py-2 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                                      isSelected
+                                        ? 'border-white/25 text-white/90 hover:bg-white/15'
+                                        : 'border-slate-300 text-neutral-600 hover:bg-slate-200/70 hover:text-ink'
+                                    }`}
+                                  >
+                                    →
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeOfferSlide(idx)}
+                                    aria-label={`Delete Offer ${idx + 1}`}
+                                    title={`Delete Offer ${idx + 1}`}
+                                    className={`border-l px-2 py-2 text-[11px] transition-colors ${
+                                      isSelected
+                                        ? 'border-white/25 text-white/90 hover:bg-red-600 hover:text-white'
+                                        : 'border-slate-300 text-neutral-500 hover:bg-red-50 hover:text-red-600'
+                                    }`}
+                                  >
+                                    ✕
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      {/* Separate Desktop & Mobile Previews + Uploaders */}
+                      <div className="grid gap-6 lg:grid-cols-2">
+                        {/* Desktop Offer Banner */}
+                        <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                              Offer {activeOfferIdx + 1} — Desktop Image
+                            </p>
+                            {activeOffer.desktopImageUrl && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const serialized = updateOfferSlide(activeOfferIdx, {
+                                    desktopImageUrl: '',
+                                  })
+                                  void persistBannerPatch(
+                                    serialized,
+                                    `Offer ${activeOfferIdx + 1} desktop image deleted.`,
+                                    'offer'
+                                  )
+                                }}
+                                className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                              >
+                                Delete Image
+                              </button>
+                            )}
+                          </div>
+                          <div className="relative aspect-[16/7] w-full overflow-hidden border border-slate-200 bg-white">
+                            {activeOffer.desktopImageUrl ? (
+                              <Photo
+                                src={activeOffer.desktopImageUrl}
+                                alt={`Offer ${activeOfferIdx + 1} desktop preview`}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="grid h-full w-full place-items-center text-xs text-neutral-400">
+                                No Desktop Offer image uploaded
+                              </div>
+                            )}
+                            <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+                              Desktop
+                            </span>
+                          </div>
+                          <ImageDropzone
+                            label="Drag & drop Desktop Offer image(s)"
+                            hint="Max 5 MB · Select 1 or multiple images to add slides automatically."
+                            multiple
+                            disabled={uploadingTarget === 'offer-desktop'}
+                            onFiles={(files) => {
+                              void handleOfferDesktopFiles(files)
                             }}
-                            className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
-                          >
-                            Clear Mobile Image
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="relative mx-auto aspect-[4/3] w-full max-w-[320px] overflow-hidden border border-slate-200 bg-white">
-                        {(settings.offerMobileImageUrl || settings.offerImageUrl) && (
-                          <Photo
-                            src={settings.offerMobileImageUrl || settings.offerImageUrl}
-                            alt="Mobile offer banner preview"
-                            className="h-full w-full object-cover"
                           />
-                        )}
-                        <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
-                          {settings.offerMobileImageUrl
-                            ? 'Mobile Custom'
-                            : 'Mobile (Desktop Fallback)'}
-                        </span>
+                          <label className="block text-xs">
+                            <span className="mb-1 block font-semibold">Desktop Offer Image URL</span>
+                            <input
+                              value={activeOffer.desktopImageUrl}
+                              onChange={(e) =>
+                                updateOfferSlide(activeOfferIdx, {
+                                  desktopImageUrl: e.target.value,
+                                })
+                              }
+                              placeholder="Enter image URL"
+                              className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                            />
+                          </label>
+                        </div>
+
+                        {/* Mobile Offer Banner */}
+                        <div className="space-y-3 border border-slate-200 bg-[#f8fafc] p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                                Offer {activeOfferIdx + 1} — Mobile Image (Optional)
+                              </p>
+                              <p className="text-[11px] text-neutral-500">
+                                Shown on mobile (&lt; 640px). Leave blank to use Desktop image.
+                              </p>
+                            </div>
+                            {activeOffer.mobileImageUrl && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const serialized = updateOfferSlide(activeOfferIdx, {
+                                    mobileImageUrl: null,
+                                  })
+                                  void persistBannerPatch(
+                                    serialized,
+                                    `Offer ${activeOfferIdx + 1} mobile image cleared.`,
+                                    'offer'
+                                  )
+                                }}
+                                className="border border-red-200 bg-white px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-50"
+                              >
+                                Clear Mobile Image
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="relative mx-auto aspect-[4/3] w-full max-w-[320px] overflow-hidden border border-slate-200 bg-white">
+                            {(activeOffer.mobileImageUrl || activeOffer.desktopImageUrl) && (
+                              <Photo
+                                src={activeOffer.mobileImageUrl || activeOffer.desktopImageUrl}
+                                alt={`Offer ${activeOfferIdx + 1} mobile preview`}
+                                className="h-full w-full object-cover"
+                              />
+                            )}
+                            <span className="absolute top-2.5 right-2.5 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+                              {activeOffer.mobileImageUrl
+                                ? 'Mobile Custom'
+                                : 'Mobile (Desktop Fallback)'}
+                            </span>
+                          </div>
+
+                          <ImageDropzone
+                            label="Drag & drop Mobile Offer Banner image"
+                            hint="Max 5 MB · Original quality. Uploads and updates mobile banner immediately."
+                            disabled={uploadingTarget === 'offer-mobile'}
+                            onFiles={(files) => {
+                              if (files[0]) {
+                                runBannerUpload('offer-mobile', files[0], (url) => {
+                                  const serialized = updateOfferSlide(activeOfferIdx, {
+                                    mobileImageUrl: url,
+                                  })
+                                  void persistBannerPatch(
+                                    serialized,
+                                    `Offer ${activeOfferIdx + 1} mobile image uploaded and saved.`,
+                                    'offer'
+                                  )
+                                })
+                              }
+                            }}
+                          />
+                          <label className="block text-xs">
+                            <span className="mb-1 block font-semibold">Mobile Offer Image URL</span>
+                            <input
+                              value={activeOffer.mobileImageUrl ?? ''}
+                              onChange={(e) =>
+                                updateOfferSlide(activeOfferIdx, {
+                                  mobileImageUrl: e.target.value || null,
+                                })
+                              }
+                              placeholder="Optional — leave blank to use Desktop image on mobile"
+                              className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
+                            />
+                          </label>
+                        </div>
                       </div>
 
-                      <ImageDropzone
-                        label="Drag & drop Mobile Offer Banner image"
-                        hint="Max 5 MB · Original quality. Uploads and updates mobile banner immediately."
-                        disabled={uploadingTarget === 'offer-mobile'}
-                        onFiles={(files) => {
-                          if (files[0]) {
-                            runBannerUpload('offer-mobile', files[0], (url) => {
-                              setSettings((prev) => ({ ...prev, offerMobileImageUrl: url }))
-                              void persistBannerPatch(
-                                { offerMobileImageUrl: url },
-                                'Mobile offer banner image uploaded and saved.',
-                                'offer'
-                              )
-                            })
-                          }
-                        }}
-                      />
+                      <div className="border border-slate-200 bg-[#f8fafc] p-4">
+                        <p className="text-xs font-bold tracking-wider text-ink uppercase">
+                          Offer {activeOfferIdx + 1} — Linked Product (&ldquo;Shop Now&rdquo; Button)
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-neutral-500">
+                          Filter by category and select the product that this offer slide&apos;s
+                          &ldquo;Shop Now&rdquo; button opens. Leave blank to link to all products.
+                        </p>
+                        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                          <label className="block text-xs">
+                            <span className="mb-1 block font-semibold">Category</span>
+                            <select
+                              value={offerCategoryFilter}
+                              onChange={(e) => setOfferCategoryFilter(e.target.value)}
+                              className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                            >
+                              <option value="">All Categories</option>
+                              {categories
+                                .filter((cat) => !cat.parentId)
+                                .map((cat) => (
+                                  <option key={cat.id} value={String(cat.id)}>
+                                    {cat.name}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                          <label className="block text-xs">
+                            <span className="mb-1 block font-semibold">Product</span>
+                            <select
+                              value={activeOffer.productSlug ?? ''}
+                              onChange={(e) =>
+                                updateOfferSlide(activeOfferIdx, {
+                                  productSlug: e.target.value || null,
+                                })
+                              }
+                              className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                            >
+                              <option value="">All Products (/shop)</option>
+                              {products
+                                .filter((p) => {
+                                  if (!offerCategoryFilter) return true
+                                  const selectedId = Number(offerCategoryFilter)
+                                  if (p.categoryId === selectedId) return true
+                                  const prodCat = categories.find((c) => c.id === p.categoryId)
+                                  return prodCat?.parentId === selectedId
+                                })
+                                .map((p) => (
+                                  <option key={p.id} value={p.slug}>
+                                    {p.name}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        </div>
+                      </div>
 
-                      <label className="block text-xs">
-                        <span className="mb-1 block font-semibold">Mobile Offer Image URL</span>
-                        <input
-                          value={settings.offerMobileImageUrl ?? ''}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              offerMobileImageUrl: e.target.value || null,
-                            })
-                          }
-                          placeholder="Optional — leave blank to use Desktop image on mobile"
-                          className="min-h-9 w-full border border-slate-300 bg-white px-3 font-mono text-[11px]"
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="border border-slate-200 bg-[#f8fafc] p-4">
-                    <p className="text-xs font-bold tracking-wider text-ink uppercase">
-                      Linked Product (&ldquo;Shop Now&rdquo; Button)
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neutral-500">
-                      Filter by category and select the product that the Offer Banner&apos;s
-                      &ldquo;Shop Now&rdquo; button opens. Leave blank to link to all products.
-                    </p>
-                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                      <label className="block text-xs">
-                        <span className="mb-1 block font-semibold">Category</span>
-                        <select
-                          value={offerCategoryFilter}
-                          onChange={(e) => setOfferCategoryFilter(e.target.value)}
-                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={savingOfferBanner || uploadingImage}
+                          className={`${DARK_BTN} bg-brand px-6 hover:bg-navy`}
                         >
-                          <option value="">All Categories</option>
-                          {categories
-                            .filter((cat) => !cat.parentId)
-                            .map((cat) => (
-                              <option key={cat.id} value={String(cat.id)}>
-                                {cat.name}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      <label className="block text-xs">
-                        <span className="mb-1 block font-semibold">Product</span>
-                        <select
-                          value={settings.offerProductSlug ?? ''}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              offerProductSlug: e.target.value || null,
-                            })
-                          }
-                          className="min-h-10 w-full border border-slate-300 bg-white px-3 text-xs"
-                        >
-                          <option value="">All Products (/shop)</option>
-                          {products
-                            .filter((p) => {
-                              if (!offerCategoryFilter) return true
-                              const selectedId = Number(offerCategoryFilter)
-                              if (p.categoryId === selectedId) return true
-                              const prodCat = categories.find((c) => c.id === p.categoryId)
-                              return prodCat?.parentId === selectedId
-                            })
-                            .map((p) => (
-                              <option key={p.id} value={p.slug}>
-                                {p.name}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={savingOfferBanner || uploadingImage}
-                      className={`${DARK_BTN} bg-brand px-6 hover:bg-navy`}
-                    >
-                      {savingOfferBanner ? 'Saving Offer Banner...' : 'Save Offer Banner'}
-                    </button>
-                  </div>
-                </form>
+                          {savingOfferBanner ? 'Saving Offer Banners...' : 'Save Offer Banners'}
+                        </button>
+                      </div>
+                    </form>
+                  )
+                })()}
               </div>
             )
 }

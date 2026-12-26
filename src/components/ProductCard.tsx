@@ -21,6 +21,11 @@ export function ProductCard({
 }) {
   const { updateBag, savedIds, toggleSaved, setPanel, money } = useStore()
   const isSaved = savedIds.includes(product.id)
+  const savingsPercent =
+    product.compareAtPrice && product.compareAtPrice > product.price
+      ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+      : 0
+  const displayBadge = badge || (savingsPercent > 0 ? `SAVE ${savingsPercent}%` : null)
 
   return (
     <article
@@ -35,9 +40,9 @@ export function ProductCard({
         >
           <ProductPhoto product={product} className="aspect-[5/4] w-full p-2 sm:aspect-square sm:p-4" />
         </Link>
-        {badge && (
-          <span className="pointer-events-none absolute bottom-2 left-2 bg-brand px-2 py-1 text-xs font-semibold tracking-wide text-white sm:top-3 sm:bottom-auto">
-            {badge}
+        {displayBadge && (
+          <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-orange-500 px-1.5 py-0.5 text-[9px] leading-tight font-bold tracking-wide text-white uppercase sm:top-2.5 sm:left-2.5 sm:px-2 sm:text-[10px]">
+            {displayBadge}
           </span>
         )}
         <div className="absolute top-1 right-1 sm:top-2 sm:right-2">
@@ -62,7 +67,7 @@ export function ProductCard({
             <span className="line-clamp-2 sm:line-clamp-none">{product.name}</span>
           </Link>
         </h3>
-        <p className="hidden line-clamp-2 min-h-[2.45rem] text-sm leading-snug text-neutral-600 sm:block">
+        <p className="hidden min-h-[2.45rem] text-sm leading-snug text-neutral-600 sm:line-clamp-2">
           {product.subtitle}
         </p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2 sm:pt-3">
