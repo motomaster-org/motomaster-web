@@ -45,7 +45,7 @@ interface SendBrevoParams {
 
 async function sendViaBrevo(params: SendBrevoParams): Promise<BrevoSendResult> {
   const apiKey = process.env.BREVO_API_KEY?.trim()
-  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || 'orders@motomaster.in'
+  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || 'motomastercarcare@gmail.com'
   const senderName = process.env.BREVO_SENDER_NAME?.trim() || 'Moto Master Car Care'
 
   if (!apiKey) {
@@ -132,7 +132,7 @@ async function sendViaBrevo(params: SendBrevoParams): Promise<BrevoSendResult> {
 
 export async function verifyBrevoConnection(): Promise<BrevoVerificationResult> {
   const apiKey = process.env.BREVO_API_KEY?.trim()
-  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || 'orders@motomaster.in'
+  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || 'motomastercarcare@gmail.com'
   const senderName = process.env.BREVO_SENDER_NAME?.trim() || 'Moto Master Car Care'
 
   if (!apiKey) {
@@ -232,7 +232,7 @@ function resolveAdminNotificationEmails(settings: StoreSettings): string[] {
 
   const support = settings.supportEmail?.trim()
   const validSupport =
-    support && support.includes('@') && support.toLowerCase() !== 'orders@motomaster.in'
+    support && support.includes('@') && support.toLowerCase() !== 'motomastercarcare@gmail.com'
       ? [support]
       : []
 

@@ -118,7 +118,7 @@ export function ContactPageClient({
                     rel="noopener noreferrer"
                     className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline"
                   >
-                    Open Location in Google Maps <Icon name="arrow" size={14} />
+                    Open Location in Google Maps
                   </a>
                 )}
               </div>
@@ -248,7 +248,6 @@ export function ContactPageClient({
                 className={`${DARK_BTN} w-full justify-center disabled:opacity-50 sm:w-auto`}
               >
                 {submitting ? 'Sending...' : 'Send Message'}
-                <Icon name="arrow" size={16} />
               </button>
             </form>
           </div>

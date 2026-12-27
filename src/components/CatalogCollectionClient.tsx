@@ -910,7 +910,7 @@ export function CatalogCollectionClient({
               <button
                 type="button"
                 onClick={applyMobileFilters}
-                className="flex min-h-11 w-full items-center justify-center bg-ink text-sm font-semibold text-white transition-colors hover:bg-brand"
+                className="flex min-h-11 w-full items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white transition-colors hover:bg-navy"
               >
                 Apply Filters
               </button>

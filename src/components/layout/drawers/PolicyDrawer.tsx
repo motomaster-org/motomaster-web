@@ -16,7 +16,7 @@ export function PolicyDrawer({ kind }: { kind: PolicyDrawerKind }) {
         <p className="font-display text-xl font-bold text-ink">{settings.heroTitle}</p>
         <p>{settings.aboutText}</p>
         <Link href="/shop" onClick={() => setPanel(null)} className={DARK_BTN}>
-          Explore the catalog <Icon name="arrow" size={17} />
+          Explore the catalog
         </Link>
       </div>
     )
@@ -27,16 +27,22 @@ export function PolicyDrawer({ kind }: { kind: PolicyDrawerKind }) {
       <div className="space-y-4 px-5 py-6 leading-relaxed text-neutral-700 sm:px-7">
         <Icon name="box" size={28} />
         <p>
-          Enjoy complimentary shipping on orders of{' '}
-          <strong>{money(settings.freeShippingThreshold)}</strong> or more. Standard shipping
-          is {money(settings.shippingFee)} below the threshold.
+          When a customer purchases weighted items, shipping charges are calculated per kilogram.
+          If the customer purchases only non-weighted items, they qualify for free shipping on
+          orders of <strong>{money(settings.nonWeightFreeShippingThreshold)}</strong> or more.
+          Otherwise, a <strong>{money(settings.nonWeightFixedCharge)}</strong> shipping fee
+          applies.
+        </p>
+        <p>
+          If the customer purchases both weighted and non-weighted items, only the weight-based
+          shipping charges will apply.
         </p>
         <p>
           Orders are dispatched within 24–48 business hours with tracking updates sent via
           email. Both registered customers and guest shoppers can track orders anytime.
         </p>
         <button type="button" onClick={() => setPanel('track')} className={DARK_BTN}>
-          Track an order <Icon name="arrow" size={17} />
+          Track an order
         </button>
       </div>
     )

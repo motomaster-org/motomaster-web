@@ -695,19 +695,16 @@ export function SiteHeader({
                       </Link>
                     )
                   })}
-                  <div className="flex items-center justify-start">
-                    <Link
-                      href="/shop"
-                      role="menuitem"
-                      onClick={() => setOpenNavDropdown(null)}
-                      className="group inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-xs font-bold tracking-wide text-white shadow-xs transition-all hover:bg-navy"
-                    >
-                      <span>View all brands</span>
-                      <span className="transition-transform duration-200 group-hover:translate-x-0.5">
-                        <Icon name="arrow" size={14} />
-                      </span>
-                    </Link>
-                  </div>
+                </div>
+                <div className="mt-8 flex justify-center">
+                  <Link
+                    href="/brands"
+                    role="menuitem"
+                    onClick={() => setOpenNavDropdown(null)}
+                    className="inline-flex items-center justify-center rounded-xl bg-brand px-6 py-3 text-xs font-bold tracking-wide text-white shadow-xs transition-all hover:bg-navy"
+                  >
+                    <span>View all brands</span>
+                  </Link>
                 </div>
               </div>
             </div>

@@ -119,7 +119,7 @@ function RegisterForm() {
             )}
 
             <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
-              {loading ? 'Creating account...' : 'Create Account'} <Icon name="arrow" size={16} />
+              {loading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
 

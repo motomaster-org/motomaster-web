@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS store_settings (
   offer_mobile_image_url TEXT NULL,
   offer_product_slug VARCHAR(160) NULL,
   logo_url TEXT NOT NULL,
-  support_email VARCHAR(190) NOT NULL DEFAULT 'orders@motomaster.in',
+  support_email VARCHAR(190) NOT NULL DEFAULT 'motomastercarcare@gmail.com',
   dispatch_hours VARCHAR(160) NOT NULL DEFAULT 'Mon – Sat, 9:30 AM – 6:30 PM IST',
   footer_badge_text VARCHAR(160) NOT NULL DEFAULT 'Rupes & Menzerna Paint Correction Specialists',
   about_text TEXT NOT NULL,

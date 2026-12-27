@@ -65,7 +65,7 @@ export function AboutPageClient({
                 href="/shop"
                 className="inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
               >
-                Explore Catalog <Icon name="arrow" size={17} />
+                Explore Catalog
               </Link>
             </div>
           </div>
@@ -143,7 +143,7 @@ export function AboutPageClient({
                 rel="noopener noreferrer"
                 className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-brand hover:text-brand"
               >
-                View Store Location <Icon name="arrow" size={14} />
+                View Store Location
               </a>
             )}
             <Link

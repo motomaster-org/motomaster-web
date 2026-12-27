@@ -59,6 +59,11 @@ export function ProductCard({
       </div>
 
       <div className="flex flex-1 flex-col pt-1.5 sm:pt-3">
+        {product.brandName && (
+          <p className="truncate text-[11px] font-medium text-brand sm:text-xs">
+            {product.brandName}
+          </p>
+        )}
         <h3>
           <Link
             href={`/products/${product.slug}`}
