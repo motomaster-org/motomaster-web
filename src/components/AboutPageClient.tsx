@@ -38,7 +38,7 @@ export function AboutPageClient({
   return (
     <SiteShell products={products} categories={categories}>
       {/* Main Split About Section */}
-      <section className="border-b border-slate-200/80 py-12 sm:py-16 lg:py-20">
+      <section className="border-b border-slate-200/80 bg-white py-12 sm:py-16 lg:py-20">
         <div
           className={`${SHELL} grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-14`}
         >
@@ -87,7 +87,7 @@ export function AboutPageClient({
       </section>
 
       {/* 3 Core Highlights */}
-      <section className="border-t border-slate-200/80 py-12 sm:py-16">
+      <section className="border-t border-slate-100 bg-white py-12 sm:py-16">
         <div className={`${SHELL} grid gap-4 sm:grid-cols-3 sm:gap-6`}>
           {highlights.map((item) => (
             <div
@@ -109,7 +109,7 @@ export function AboutPageClient({
       </section>
 
       {/* Clean Contact & Store Info Strip */}
-      <section className="border-t border-slate-200/80 py-10 sm:py-12">
+      <section className="border-t border-slate-200/80 bg-white py-10 sm:py-12">
         <div
           className={`${SHELL} flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center`}
         >
