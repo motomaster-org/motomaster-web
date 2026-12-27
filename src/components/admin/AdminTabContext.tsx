@@ -118,6 +118,8 @@ export interface AdminTabContextValue {
   setNewBrandName: Dispatch<SetStateAction<string>>
   newBrandLogoUrl: string
   setNewBrandLogoUrl: Dispatch<SetStateAction<string>>
+  editingBrandId: number | null
+  setEditingBrandId: Dispatch<SetStateAction<number | null>>
   addingBrand: boolean
   deletingBrandId: number | null
   deletingProductId: number | null
@@ -172,6 +174,8 @@ export interface AdminTabContextValue {
   ) => Promise<void>
   handleSaveSettings: (e: FormEvent) => Promise<void>
   handleAddBrand: (e: FormEvent) => Promise<void>
+  startEditBrand: (brand: Brand) => void
+  cancelEditBrand: () => void
   handleUpdateBrandLogo: (brand: Brand, logoUrl: string | null) => Promise<void>
   handleToggleBrand: (brand: Brand) => Promise<void>
   handleDeleteBrand: (brand: Brand) => void

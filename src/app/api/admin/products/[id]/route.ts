@@ -35,7 +35,6 @@ const patchSchema = z.object({
   isNewArrival: z.boolean().optional(),
   isBestSeller: z.boolean().optional(),
   bestSellerRank: z.number().int().min(1).max(99).nullable().optional(),
-  isFeatured: z.boolean().optional(),
   isActive: z.boolean().optional(),
   shippingType: z.enum(['weight_based', 'non_weight_based']).optional(),
   weight: z.number().positive('Product weight must be greater than 0.').max(100000).nullable().optional(),

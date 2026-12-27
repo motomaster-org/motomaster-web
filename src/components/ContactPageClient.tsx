@@ -85,7 +85,7 @@ export function ContactPageClient({
 
   return (
     <SiteShell products={products} categories={categories}>
-      <section className="border-b border-slate-200/80 bg-white py-12 sm:py-16">
+      <section className="border-b border-slate-200/80 py-12 sm:py-16">
         <div className={`${SHELL} grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14`}>
           {/* Left: Store & Location Details */}
           <div className="space-y-6">
