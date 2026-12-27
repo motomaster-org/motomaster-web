@@ -554,31 +554,24 @@ export function StorefrontHome({
             Shop by Brand
           </h2>
         </div>
-        <div
-          aria-hidden="true"
-          className="group overflow-hidden"
-        >
-          <div className="flex w-max motion-safe:animate-brand-slide group-hover:[animation-play-state:paused]">
-            {Array.from({ length: 6 }, (_, index) =>
-              brands.map((item) => (
-                <Link
-                  key={`${index}-${item.id}`}
-                  href={`/brand/${item.slug}`}
-                  className="grid min-h-20 w-40 shrink-0 place-items-center px-4 font-display text-xl font-extrabold tracking-tight text-neutral-700 transition-colors hover:text-brand sm:w-[clamp(12rem,17vw,19rem)] sm:text-2xl md:border-r md:border-slate-200"
-                >
-                  {item.logoUrl ? (
-                    <Photo
-                      src={item.logoUrl}
-                      alt={item.name}
-                      className="h-11 w-28 object-contain sm:h-12 sm:w-36"
-                    />
-                  ) : (
-                    item.name.toUpperCase()
-                  )}
-                </Link>
-              ))
-            )}
-          </div>
+        <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-0 md:grid-cols-4 lg:grid-cols-5 lg:gap-4">
+          {brands.map((item) => (
+            <Link
+              key={item.id}
+              href={`/brand/${item.slug}`}
+              className="grid min-h-20 place-items-center rounded-xl border border-slate-200/80 bg-white px-4 py-3 font-display text-lg font-extrabold tracking-tight text-neutral-700 transition-all hover:border-brand hover:text-brand hover:shadow-xs sm:min-h-24 sm:text-xl"
+            >
+              {item.logoUrl ? (
+                <Photo
+                  src={item.logoUrl}
+                  alt={item.name}
+                  className="h-10 w-28 object-contain sm:h-12 sm:w-36"
+                />
+              ) : (
+                item.name.toUpperCase()
+              )}
+            </Link>
+          ))}
         </div>
       </section>
       </RevealOnScroll>
