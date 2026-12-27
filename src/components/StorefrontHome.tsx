@@ -238,9 +238,7 @@ export function StorefrontHome({
   }
 
   const heroFeaturedProducts = useMemo(() => {
-    const featured = products.filter((p) => p.isFeatured)
-    const rest = products.filter((p) => !p.isFeatured)
-    return [...featured, ...rest].slice(0, Math.max(6, featured.length))
+    return products.slice(0, 6)
   }, [products])
 
   const [featuredIndex, setFeaturedIndex] = useState(0)
@@ -644,7 +642,7 @@ export function StorefrontHome({
             return (
               <li
                 key={product.id}
-                className="flex min-w-0 snap-start flex-col overflow-hidden rounded-xl border border-slate-200 p-2.5 transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md md:grid md:grid-cols-[38%_minmax(0,1fr)] md:p-0"
+                className="flex min-w-0 snap-start flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-2.5 transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-md md:grid md:grid-cols-[38%_minmax(0,1fr)] md:p-0"
               >
                 <div className="relative">
                   <Link

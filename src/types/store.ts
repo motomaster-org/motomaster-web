@@ -131,7 +131,6 @@ export interface Product {
   isNewArrival: boolean
   isBestSeller: boolean
   bestSellerRank: number | null
-  isFeatured: boolean
   isActive: boolean
   shippingType: ShippingType
   weight: number | null

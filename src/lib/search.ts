@@ -126,7 +126,6 @@ export function searchProducts(products: Product[], rawQuery: string): Product[]
       // Bonus if every token matched
       if (matchedTokens === tokens.length) totalScore += 40
       if (product.isBestSeller) totalScore += 6
-      if (product.isFeatured) totalScore += 4
       scored.push({ product, score: totalScore })
     }
   }

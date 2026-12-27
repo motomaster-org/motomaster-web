@@ -106,7 +106,7 @@ export function SiteShell({
         onOpenSignOutConfirm={() => setSignOutConfirmOpen(true)}
       />
 
-      <main className="bg-white">{children}</main>
+      <main className="bg-[#f4f6f9]">{children}</main>
 
       <SiteFooter pathname={pathname} navCategories={navCategories} />
 
