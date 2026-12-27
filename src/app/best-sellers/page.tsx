@@ -5,7 +5,7 @@ import { getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
 export const dynamic = 'force-dynamic'
 
 const bestSellersDescription =
-  'Explore Moto Master Car Care top-rated car wash machines, polishing compounds, and detailing essentials trusted by studios in Angamaly (Ernakulam), Idukki, and across Kerala.'
+  'Explore Moto Master Car Care top-rated car wash machines, polishing compounds, and detailing essentials trusted by studios in Angamaly, Ernakulam, and across Kerala.'
 
 export const metadata: Metadata = {
   title: 'Best Sellers',

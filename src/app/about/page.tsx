@@ -5,7 +5,7 @@ import { getCategories, getProducts, getStoreSettings } from '@/lib/db/catalog-r
 export const dynamic = 'force-dynamic'
 
 const aboutDescription =
-  'Learn about Moto Master Car Care — your trusted supplier of car wash machines, pressure washers, and detailing products in Angamaly (Ernakulam), Idukki, and across Kerala.'
+  'Learn about Moto Master Car Care — your trusted supplier of car wash machines, pressure washers, and detailing products in Angamaly, Ernakulam, Kerala.'
 
 export const metadata: Metadata = {
   title: 'About Us',

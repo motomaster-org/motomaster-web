@@ -35,7 +35,7 @@ export function SavedDrawer({ products }: { products: Product[] }) {
           <Link
             href="/shop"
             onClick={() => setPanel(null)}
-            className={`${DARK_BTN} mt-6`}
+            className="mt-6 inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
           >
             Explore the catalog <Icon name="arrow" size={17} />
           </Link>
