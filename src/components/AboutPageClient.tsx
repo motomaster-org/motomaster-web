@@ -54,20 +54,18 @@ export function AboutPageClient({
                 'Moto Master Car Care brings together genuine car wash, paint correction, and detailing essentials for enthusiasts and detailing studios across India.'}
             </p>
             <p className="mt-4 text-sm leading-relaxed text-neutral-600 sm:text-base">
-              Serving customers from Angamaly (Ernakulam) and Idukki, Kerala, we focus on proven
-              automotive care products, car wash machines, and detailing essentials that deliver
-              consistent gloss, deep cleaning, and lasting surface protection—without guesswork.
+              Based at Angamaly Perumbavoor Road, Angamaly, Ernakulam, Kerala 683572, we focus on
+              proven automotive care products, car wash machines, and detailing essentials that
+              deliver consistent gloss, deep cleaning, and lasting surface protection—without
+              guesswork.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link href="/shop" className={DARK_BTN}>
-                Explore Catalog <Icon name="arrow" size={17} />
-              </Link>
               <Link
-                href="/best-sellers"
-                className="inline-flex min-h-12 items-center text-sm font-bold text-ink transition-colors hover:text-brand"
+                href="/shop"
+                className="inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
               >
-                View Best Sellers
+                Explore Catalog <Icon name="arrow" size={17} />
               </Link>
             </div>
           </div>
@@ -117,7 +115,7 @@ export function AboutPageClient({
         >
           <div>
             <p className="text-xs font-bold tracking-widest text-neutral-500 uppercase">
-              Angamaly (Ernakulam) · Idukki · Kerala
+              Angamaly · Ernakulam · Kerala 683572
             </p>
             <p className="mt-1 text-sm text-neutral-600">
               Need product recommendations or order assistance?
@@ -153,12 +151,6 @@ export function AboutPageClient({
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-brand hover:text-brand"
             >
               Contact Us
-            </Link>
-            <Link
-              href="/shop"
-              className="inline-flex items-center gap-2 text-sm font-bold text-brand hover:underline"
-            >
-              Shop All Products <Icon name="arrow" size={15} />
             </Link>
           </div>
         </div>

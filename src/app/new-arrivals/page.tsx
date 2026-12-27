@@ -5,7 +5,7 @@ import { getBrands, getCategories, getProducts } from '@/lib/db/catalog-repo'
 export const dynamic = 'force-dynamic'
 
 const newArrivalsDescription =
-  'Discover the latest car wash machines, detailing compounds, and automotive care products in Kerala — serving Angamaly (Ernakulam), Idukki, and all of India.'
+  'Discover the latest car wash machines, detailing compounds, and automotive care products in Kerala — serving Angamaly, Ernakulam, and all of India.'
 
 export const metadata: Metadata = {
   title: 'New Arrivals',

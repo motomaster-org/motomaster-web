@@ -177,7 +177,7 @@ export function BagDrawer({ products }: { products: Product[] }) {
             <Link
               href="/checkout"
               onClick={() => setPanel(null)}
-              className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
             >
               Proceed to checkout <Icon name="arrow" size={17} />
             </Link>
@@ -198,7 +198,7 @@ export function BagDrawer({ products }: { products: Product[] }) {
           <Link
             href="/shop"
             onClick={() => setPanel(null)}
-            className={`${DARK_BTN} mt-6`}
+            className="mt-6 inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
           >
             Explore the catalog <Icon name="arrow" size={17} />
           </Link>

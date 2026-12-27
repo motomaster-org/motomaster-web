@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getStoreSettings()
   const title = 'Moto Master Car Care | Car Wash Machines & Detailing Products in Kerala'
   const description =
-    'Shop car wash machines, pressure washers, foam cannons, and professional car detailing products in Kerala. Serving Idukki, Angamaly (Ernakulam), and all of India with fast dispatch.'
+    'Shop car wash machines, pressure washers, foam cannons, and professional car detailing products in Angamaly, Ernakulam, Kerala. Serving all of Kerala and India with fast dispatch.'
   const heroImg =
     settings.heroImageUrl?.split(',')[0]?.trim() ||
     settings.heroBanners?.[0]?.desktopImageUrl ||
@@ -72,12 +72,13 @@ export default async function HomePage({
     url: siteUrl,
     logo: logoUrl,
     ...(settings.supportEmail ? { email: settings.supportEmail } : {}),
-    areaServed: ['Idukki', 'Angamaly', 'Ernakulam', 'Kerala', 'India'],
+    areaServed: ['Angamaly', 'Ernakulam', 'Kerala', 'India'],
     address: {
       '@type': 'PostalAddress',
-      streetAddress: 'Angamaly, Ernakulam & Idukki',
+      streetAddress: 'Angamaly Perumbavoor Road, Nearby Landmark: Opp., Angamaly',
       addressLocality: 'Angamaly',
       addressRegion: 'Kerala',
+      postalCode: '683572',
       addressCountry: 'IN',
     },
     ...(settings.dispatchHours ? { openingHours: settings.dispatchHours } : {}),

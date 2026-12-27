@@ -20,7 +20,7 @@ export async function generateMetadata({
 
   const description =
     category.description ||
-    `Shop ${category.name} — car care products, detailing machines, and wash essentials in Kerala (Idukki & Angamaly) with pan-India delivery.`
+    `Shop ${category.name} — car care products, detailing machines, and wash essentials in Angamaly, Ernakulam, Kerala with pan-India delivery.`
   const canonicalUrl = `/category/${category.slug}`
 
   return {
