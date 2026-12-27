@@ -300,47 +300,45 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* Quantity + Add to Cart on same line, Buy Now full width */}
-            <div className="mt-5 space-y-2.5">
-              <div className="flex items-center gap-2.5">
-                <div className="inline-flex shrink-0 items-center rounded-lg bg-[#f4f6f9]">
-                  <button
-                    type="button"
-                    aria-label="Decrease quantity"
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className={ICON_BTN}
-                  >
-                    <Icon name="minus" size={16} />
-                  </button>
-                  <span className="min-w-9 text-center text-sm font-bold">{qty}</span>
-                  <button
-                    type="button"
-                    aria-label="Increase quantity"
-                    onClick={() => setQty((q) => Math.min(Math.max(1, activeStockQty), q + 1))}
-                    className={ICON_BTN}
-                  >
-                    <Icon name="plus" size={16} />
-                  </button>
-                </div>
-
+            {/* Mobile: Qty + Add to Cart on row 1, Buy Now full width on row 2; Desktop: Qty on top, Add to Cart + Buy Now on bottom */}
+            <div className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-2">
+              <div className="inline-flex w-fit shrink-0 items-center rounded-lg bg-[#f4f6f9] sm:col-span-2">
                 <button
                   type="button"
-                  disabled={activeStockQty <= 0}
-                  onClick={() => {
-                    updateBag(product, qty, activeVariant)
-                    setPanel('bag')
-                  }}
-                  className={`${DARK_BTN} flex-1 px-3`}
+                  aria-label="Decrease quantity"
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  className={ICON_BTN}
                 >
-                  {activeStockQty > 0 ? 'Add to Cart' : 'Out of stock'}
+                  <Icon name="minus" size={16} />
+                </button>
+                <span className="min-w-9 text-center text-sm font-bold">{qty}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  onClick={() => setQty((q) => Math.min(Math.max(1, activeStockQty), q + 1))}
+                  className={ICON_BTN}
+                >
+                  <Icon name="plus" size={16} />
                 </button>
               </div>
+
+              <button
+                type="button"
+                disabled={activeStockQty <= 0}
+                onClick={() => {
+                  updateBag(product, qty, activeVariant)
+                  setPanel('bag')
+                }}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-ink px-3 text-sm font-semibold text-white active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {activeStockQty > 0 ? 'Add to Cart' : 'Out of stock'}
+              </button>
 
               {activeStockQty > 0 && (
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-brand bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-navy"
+                  className="col-span-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-brand bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-navy sm:col-span-1"
                 >
                   <Icon name="shield" size={16} /> Buy Now
                 </button>
@@ -400,25 +398,19 @@ export function ProductDetailClient({
                             Orders are packed securely to prevent leakage and dispatched within
                             24–48 business hours.
                           </p>
-                          {product.shippingType === 'weight_based' ? (
-                            <p>
-                              Shipping for this item is calculated at checkout based on total order
-                              weight.
-                            </p>
-                          ) : (
-                            <p>
-                              {settings.nonWeightShippingEnabled ? (
-                                <>
-                                  Complimentary shipping applies automatically on orders of{' '}
-                                  <strong>{money(settings.nonWeightFreeShippingThreshold)}+</strong>
-                                  ; standard shipping is {money(settings.nonWeightFixedCharge)}{' '}
-                                  below that threshold.
-                                </>
-                              ) : (
-                                'Complimentary standard shipping applies to this product.'
-                              )}
-                            </p>
-                          )}
+                          <p>
+                            When a customer purchases weighted items, shipping charges are
+                            calculated per kilogram. If the customer purchases only non-weighted
+                            items, they qualify for free shipping on orders of{' '}
+                            <strong>{money(settings.nonWeightFreeShippingThreshold)}</strong> or
+                            more. Otherwise, a{' '}
+                            <strong>{money(settings.nonWeightFixedCharge)}</strong> shipping fee
+                            applies.
+                          </p>
+                          <p>
+                            If the customer purchases both weighted and non-weighted items, only the
+                            weight-based shipping charges will apply.
+                          </p>
                           <p>
                             Both <strong>Guest Checkout</strong> and{' '}
                             <strong>Registered Accounts</strong> receive live order tracking links
@@ -526,24 +518,18 @@ export function ProductDetailClient({
                       Orders are packed securely to prevent leakage and dispatched within 24–48
                       business hours.
                     </p>
-                    {product.shippingType === 'weight_based' ? (
-                      <p>
-                        Shipping for this item is calculated at checkout based on total order weight.
-                      </p>
-                    ) : (
-                      <p>
-                        {settings.nonWeightShippingEnabled ? (
-                          <>
-                            Complimentary shipping applies automatically on orders of{' '}
-                            <strong>{money(settings.nonWeightFreeShippingThreshold)}+</strong>;
-                            standard shipping is {money(settings.nonWeightFixedCharge)} below that
-                            threshold.
-                          </>
-                        ) : (
-                          'Complimentary standard shipping applies to this product.'
-                        )}
-                      </p>
-                    )}
+                    <p>
+                      When a customer purchases weighted items, shipping charges are calculated per
+                      kilogram. If the customer purchases only non-weighted items, they qualify for
+                      free shipping on orders of{' '}
+                      <strong>{money(settings.nonWeightFreeShippingThreshold)}</strong> or more.
+                      Otherwise, a <strong>{money(settings.nonWeightFixedCharge)}</strong>{' '}
+                      shipping fee applies.
+                    </p>
+                    <p>
+                      If the customer purchases both weighted and non-weighted items, only the
+                      weight-based shipping charges will apply.
+                    </p>
                     <p>
                       Both <strong>Guest Checkout</strong> and <strong>Registered Accounts</strong>{' '}
                       receive live order tracking links via email.
@@ -581,9 +567,9 @@ export function ProductDetailClient({
             <div className="mt-8 flex justify-center">
               <Link
                 href="/shop"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ink bg-white px-6 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:bg-ink hover:text-white"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand bg-brand px-6 text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-navy"
               >
-                View Full <Icon name="arrow" size={14} />
+                View Full
               </Link>
             </div>
           </section>
@@ -616,7 +602,7 @@ export function ProductDetailClient({
               onClick={handleBuyNow}
               className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand px-6 text-sm font-bold text-white transition-colors hover:bg-navy"
             >
-              Buy Now <Icon name="arrow" size={15} />
+              Buy Now
             </button>
           ) : (
             <button

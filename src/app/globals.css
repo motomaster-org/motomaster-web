@@ -55,6 +55,11 @@
     }
   }
 
+  input::placeholder,
+  textarea::placeholder {
+    font-size: 0.75rem;
+  }
+
   .admin-font :where(input:not([type='checkbox']):not([type='radio']), select, textarea, button) {
     border-radius: 0.5rem;
   }

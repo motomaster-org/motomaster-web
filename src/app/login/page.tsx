@@ -197,7 +197,7 @@ function LoginForm() {
               )}
 
               <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
-                {loading ? 'Signing in...' : 'Sign In'} <Icon name="arrow" size={16} />
+                {loading ? 'Signing in...' : 'Sign In'}
               </button>
             </form>
           )}
@@ -223,7 +223,7 @@ function LoginForm() {
               )}
 
               <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
-                {loading ? 'Sending code...' : 'Send 6-Digit Reset Code'} <Icon name="arrow" size={16} />
+                {loading ? 'Sending code...' : 'Send 6-Digit Reset Code'}
               </button>
 
               <button
@@ -297,8 +297,7 @@ function LoginForm() {
               )}
 
               <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
-                {loading ? 'Updating password...' : 'Reset Password & Sign In'}{' '}
-                <Icon name="arrow" size={16} />
+                {loading ? 'Updating password...' : 'Reset Password & Sign In'}
               </button>
 
               <div className="flex items-center justify-between pt-1 text-xs">

@@ -560,7 +560,7 @@ export function AccountClient({
                   href="/#catalog"
                   className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-navy"
                 >
-                  Start shopping <Icon name="arrow" size={16} />
+                  Start shopping
                 </Link>
               </div>
             ) : (

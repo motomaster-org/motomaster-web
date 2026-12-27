@@ -179,7 +179,7 @@ export function BagDrawer({ products }: { products: Product[] }) {
               onClick={() => setPanel(null)}
               className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
             >
-              Proceed to checkout <Icon name="arrow" size={17} />
+              Proceed to checkout
             </Link>
             <p className="text-center text-xs text-neutral-600">
               Guest checkout &amp; account checkout supported.
@@ -200,7 +200,7 @@ export function BagDrawer({ products }: { products: Product[] }) {
             onClick={() => setPanel(null)}
             className="mt-6 inline-flex min-h-12 items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
           >
-            Explore the catalog <Icon name="arrow" size={17} />
+            Explore the catalog
           </Link>
         </div>
       )}

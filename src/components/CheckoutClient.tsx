@@ -316,7 +316,7 @@ export function CheckoutClient({
               Add polishes or compounds to your bag before checking out.
             </p>
             <Link href="/#catalog" className={`${DARK_BTN} mt-5`}>
-              Browse products <Icon name="arrow" size={16} />
+              Browse products
             </Link>
           </div>
         ) : (
@@ -787,7 +787,7 @@ export function CheckoutClient({
               type="submit"
               form="checkout-form"
               disabled={submitting}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 bg-ink px-4 text-xs font-semibold text-white transition-colors hover:bg-brand disabled:opacity-50 sm:text-sm"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-navy disabled:opacity-50 sm:text-sm"
             >
               <Icon name="shield" size={16} />
               {submitting
@@ -892,7 +892,7 @@ export function CheckoutClient({
                 href="/shop"
                 className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-brand px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px"
               >
-                Continue Shopping <Icon name="arrow" size={16} />
+                Continue Shopping
               </Link>
               <button
                 type="button"

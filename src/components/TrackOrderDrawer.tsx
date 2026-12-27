@@ -87,7 +87,7 @@ export function TrackOrderDrawer() {
               disabled={loading}
               className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
             >
-              {loading ? 'Searching...' : 'Find Order'} <Icon name="arrow" size={16} />
+              {loading ? 'Searching...' : 'Find Order'}
             </button>
           </form>
         </div>
