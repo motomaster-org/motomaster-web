@@ -143,6 +143,7 @@ export function AdminClient({
   const [newCategoryImageUrl, setNewCategoryImageUrl] = useState('')
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null)
   const [addingCategory, setAddingCategory] = useState(false)
+  const [editingBrandId, setEditingBrandId] = useState<number | null>(null)
   const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null)
   const [categoryDeleteModal, setCategoryDeleteModal] = useState<{
     category: Category
@@ -683,7 +684,6 @@ export function AdminClient({
       bestSellerRank: editingProduct.bestSellerRank
         ? Number(editingProduct.bestSellerRank)
         : null,
-      isFeatured: editingProduct.isFeatured,
       isActive: editingProduct.isActive,
       shippingType: editingProduct.shippingType,
       weight: editingProduct.shippingType === 'weight_based' ? parsedWeight : null,
@@ -911,31 +911,57 @@ export function AdminClient({
     }
   }
 
+  function startEditBrand(brand: Brand) {
+    setEditingBrandId(brand.id)
+    setNewBrandName(brand.name)
+    setNewBrandLogoUrl(brand.logoUrl || '')
+  }
+
+  function cancelEditBrand() {
+    setEditingBrandId(null)
+    setNewBrandName('')
+    setNewBrandLogoUrl('')
+  }
+
   async function handleAddBrand(e: React.FormEvent) {
     e.preventDefault()
     if (!newBrandName.trim() || addingBrand) return
     setAddingBrand(true)
+    const isEdit = editingBrandId !== null
     try {
-      const res = await fetch('/api/admin/brands', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newBrandName.trim(),
-          logoUrl: newBrandLogoUrl.trim() || null,
-        }),
-      })
+      const res = await fetch(
+        isEdit ? `/api/admin/brands/${editingBrandId}` : '/api/admin/brands',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: newBrandName.trim(),
+            logoUrl: newBrandLogoUrl.trim() || null,
+          }),
+        }
+      )
       const data = (await res.json().catch(() => ({}))) as { brand?: Brand; error?: string }
       if (!res.ok || !data.brand) {
-        fail(data.error || 'Failed to create brand.')
+        fail(data.error || (isEdit ? 'Failed to update brand.' : 'Failed to create brand.'))
         return
       }
-      setBrands((prev) => [...prev, data.brand!])
-      setNewBrandName('')
-      setNewBrandLogoUrl('')
-      notify(`Added brand "${data.brand.name}".`)
+      if (isEdit) {
+        setBrands((prev) => prev.map((b) => (b.id === editingBrandId ? data.brand! : b)))
+        notify(`Updated brand "${data.brand.name}".`)
+      } else {
+        setBrands((prev) => [...prev, data.brand!])
+        notify(`Added brand "${data.brand.name}".`)
+      }
+      cancelEditBrand()
       router.refresh()
     } catch (err) {
-      fail(err instanceof Error ? err.message : 'Failed to create brand.')
+      fail(
+        err instanceof Error
+          ? err.message
+          : isEdit
+            ? 'Failed to update brand.'
+            : 'Failed to create brand.'
+      )
     } finally {
       setAddingBrand(false)
     }
@@ -1710,6 +1736,8 @@ export function AdminClient({
               setNewBrandName,
               newBrandLogoUrl,
               setNewBrandLogoUrl,
+              editingBrandId,
+              setEditingBrandId,
               addingBrand,
               deletingBrandId,
               deletingProductId,
@@ -1756,6 +1784,8 @@ export function AdminClient({
               persistBannerPatch,
               handleSaveSettings,
               handleAddBrand,
+              startEditBrand,
+              cancelEditBrand,
               handleUpdateBrandLogo,
               handleToggleBrand,
               handleDeleteBrand,
@@ -2770,17 +2800,6 @@ export function AdminClient({
                     className="accent-brand"
                   />
                   Best Seller
-                </label>
-                <label className="flex items-center gap-2 border border-slate-200 p-2 font-medium">
-                  <input
-                    type="checkbox"
-                    checked={editingProduct.isFeatured}
-                    onChange={(e) =>
-                      setEditingProduct({ ...editingProduct, isFeatured: e.target.checked })
-                    }
-                    className="accent-brand"
-                  />
-                  Hero Featured
                 </label>
               </div>
 

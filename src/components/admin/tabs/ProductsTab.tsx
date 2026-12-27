@@ -228,11 +228,6 @@ export function ProductsTab() {
                                 Inactive
                               </span>
                             )}
-                            {p.isFeatured && (
-                              <span className="bg-navy px-1.5 py-0.5 font-semibold text-white">
-                                Featured
-                              </span>
-                            )}
                             {p.isNewArrival && (
                               <span className="bg-blue-50 px-1.5 py-0.5 font-semibold text-brand">
                                 New

@@ -547,7 +547,7 @@ export function SiteHeader({
           ref={(el) => {
             navDropdownRef.current = el
           }}
-          className="relative z-30 hidden bg-[#f4f6f9] md:block"
+          className="relative z-30 hidden border-b border-slate-200/70 bg-white md:block"
         >
           <nav
             aria-label="Shop navigation"
@@ -668,8 +668,10 @@ export function SiteHeader({
                         href={href}
                         role="menuitem"
                         onClick={() => setOpenNavDropdown(null)}
-                        className={`group flex min-h-[124px] flex-col items-center justify-between rounded-xl p-4 text-center transition-all hover:bg-white hover:shadow-[0_6px_20px_rgba(16,27,42,0.08)] ${
-                          isActive ? 'bg-brand/5 ring-1 ring-brand' : 'bg-[#f8fafc]'
+                        className={`group flex min-h-[124px] flex-col items-center justify-between rounded-xl border p-4 text-center transition-all hover:border-brand/40 hover:bg-white hover:shadow-[0_6px_20px_rgba(16,27,42,0.08)] ${
+                          isActive
+                            ? 'border-brand bg-brand/5 ring-1 ring-brand'
+                            : 'border-slate-200/80 bg-white'
                         }`}
                       >
                         {b.logoUrl ? (
@@ -736,8 +738,10 @@ export function SiteHeader({
                               href={href}
                               role="menuitem"
                               onClick={() => setOpenNavDropdown(null)}
-                              className={`group flex items-center justify-between gap-2.5 rounded-xl bg-[#f4f6f9] px-3.5 py-3 font-display text-sm font-bold tracking-tight transition-colors hover:bg-brand/10 hover:text-brand ${
-                                isActive ? 'bg-brand/10 text-brand' : 'text-ink'
+                              className={`group flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-3 font-display text-sm font-bold tracking-tight transition-colors hover:border-brand/40 hover:bg-white hover:text-brand ${
+                                isActive
+                                  ? 'border-brand bg-brand/5 text-brand'
+                                  : 'border-slate-200/80 bg-white text-ink'
                               }`}
                             >
                               <span className="flex min-w-0 items-center gap-2.5">

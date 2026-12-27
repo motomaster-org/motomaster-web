@@ -49,7 +49,6 @@ export interface ProductFormState {
   isNewArrival: boolean
   isBestSeller: boolean
   bestSellerRank: string
-  isFeatured: boolean
   isActive: boolean
   shippingType: ShippingType
   weight: string

@@ -24,10 +24,13 @@ export function BrandsTab() {
     setNewBrandName,
     newBrandLogoUrl,
     setNewBrandLogoUrl,
+    editingBrandId,
     addingBrand,
     deletingBrandId,
     handleCloudinaryUpload,
     handleAddBrand,
+    startEditBrand,
+    cancelEditBrand,
     handleUpdateBrandLogo,
     handleToggleBrand,
     handleDeleteBrand,
@@ -76,6 +79,13 @@ export function BrandsTab() {
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEditBrand(b)}
+                            className="border border-brand/40 bg-blue-50/50 px-2.5 py-1.5 text-xs font-semibold text-brand hover:bg-blue-50"
+                          >
+                            Edit
+                          </button>
                           <label className="cursor-pointer border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold hover:border-brand">
                             {b.logoUrl ? 'Change Logo' : 'Add Logo'}
                             <input
@@ -128,7 +138,20 @@ export function BrandsTab() {
                 onSubmit={handleAddBrand}
                 className="h-fit space-y-4 border border-slate-200 bg-white p-5 lg:col-span-5"
               >
-                <h2 className="font-display text-xl font-bold">Add New Brand</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-xl font-bold">
+                    {editingBrandId ? 'Edit Brand' : 'Add New Brand'}
+                  </h2>
+                  {editingBrandId && (
+                    <button
+                      type="button"
+                      onClick={cancelEditBrand}
+                      className="text-xs font-semibold text-neutral-600 hover:text-ink hover:underline"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
                 <label className="block text-sm">
                   <span className="mb-1 block font-semibold">Brand Name *</span>
                   <input
@@ -182,7 +205,15 @@ export function BrandsTab() {
                   disabled={addingBrand || uploadingImage}
                   className={`${DARK_BTN} w-full bg-brand hover:bg-navy disabled:opacity-60`}
                 >
-                  {addingBrand ? 'Adding Brand...' : uploadingImage ? 'Uploading Logo...' : 'Add Brand'}
+                  {addingBrand
+                    ? editingBrandId
+                      ? 'Saving Changes...'
+                      : 'Adding Brand...'
+                    : uploadingImage
+                      ? 'Uploading Logo...'
+                      : editingBrandId
+                        ? 'Save Changes'
+                        : 'Add Brand'}
                 </button>
               </form>
             </div>

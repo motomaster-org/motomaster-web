@@ -253,7 +253,6 @@ function mapProductRow(row: RowDataPacket): Product {
     isNewArrival: Boolean(row.is_new_arrival),
     isBestSeller: Boolean(row.is_best_seller),
     bestSellerRank: row.best_seller_rank != null ? Number(row.best_seller_rank) : null,
-    isFeatured: Boolean(row.is_featured),
     isActive: Boolean(row.is_active),
     shippingType: (row.shipping_type === 'weight_based' ? 'weight_based' : 'non_weight_based') as ShippingType,
     weight: row.weight != null && Number(row.weight) > 0 ? Number(row.weight) : null,
@@ -629,7 +628,6 @@ export interface ProductWriteInput {
   isNewArrival: boolean
   isBestSeller: boolean
   bestSellerRank: number | null
-  isFeatured: boolean
   isActive: boolean
   shippingType: ShippingType
   weight: number | null
@@ -645,8 +643,8 @@ export async function createProduct(input: ProductWriteInput): Promise<Product> 
       slug, sku, name, subtitle, brand_id, category_id, price, compare_at_price,
       pack_count, volume_label, size_variants, cut_level, gloss_level, description, how_to_use,
       primary_image_url, gallery_urls, stock_qty, is_new_arrival, is_best_seller,
-      best_seller_rank, is_featured, is_active, shipping_type, weight, weight_unit, shipping_review_required
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      best_seller_rank, is_active, shipping_type, weight, weight_unit, shipping_review_required
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.slug,
       input.sku,
@@ -669,7 +667,6 @@ export async function createProduct(input: ProductWriteInput): Promise<Product> 
       input.isNewArrival ? 1 : 0,
       input.isBestSeller ? 1 : 0,
       input.bestSellerRank,
-      input.isFeatured ? 1 : 0,
       input.isActive ? 1 : 0,
       input.shippingType,
       isWeightBased ? input.weight : null,
@@ -715,7 +712,6 @@ export async function updateProduct(
     isBestSeller: input.isBestSeller ?? current.isBestSeller,
     bestSellerRank:
       input.bestSellerRank !== undefined ? input.bestSellerRank : current.bestSellerRank,
-    isFeatured: input.isFeatured ?? current.isFeatured,
     isActive: input.isActive ?? current.isActive,
     shippingType: nextShippingType,
     weight: isWeightBased
@@ -733,7 +729,7 @@ export async function updateProduct(
       cut_level = ?, gloss_level = ?, description = ?, how_to_use = ?,
       primary_image_url = ?, gallery_urls = ?, stock_qty = ?,
       is_new_arrival = ?, is_best_seller = ?, best_seller_rank = ?,
-      is_featured = ?, is_active = ?, shipping_type = ?, weight = ?, weight_unit = ?,
+      is_active = ?, shipping_type = ?, weight = ?, weight_unit = ?,
       shipping_review_required = ?
      WHERE id = ?`,
     [
@@ -758,7 +754,6 @@ export async function updateProduct(
       merged.isNewArrival ? 1 : 0,
       merged.isBestSeller ? 1 : 0,
       merged.bestSellerRank,
-      merged.isFeatured ? 1 : 0,
       merged.isActive ? 1 : 0,
       merged.shippingType,
       merged.weight,
