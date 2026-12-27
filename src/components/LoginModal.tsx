@@ -269,7 +269,7 @@ export function LoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
             <div className="block text-sm">
@@ -290,7 +290,7 @@ export function LoginModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11 placeholder:text-xs"
                 />
                 <button
                   type="button"
@@ -312,7 +312,7 @@ export function LoginModal({
             <button
               type="submit"
               disabled={loading}
-              className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? 'Signing in...' : 'Sign In'} <Icon name="arrow" size={16} />
             </button>
@@ -328,7 +328,7 @@ export function LoginModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Aarav Mehta"
-                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
             <label className="block text-sm">
@@ -339,7 +339,7 @@ export function LoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
             <label className="block text-sm">
@@ -349,7 +349,7 @@ export function LoginModal({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
             <label className="block text-sm">
@@ -362,7 +362,7 @@ export function LoginModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11 placeholder:text-xs"
                 />
                 <button
                   type="button"
@@ -384,7 +384,7 @@ export function LoginModal({
             <button
               type="submit"
               disabled={loading}
-              className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? 'Creating account...' : 'Create Account'} <Icon name="arrow" size={16} />
             </button>
@@ -401,7 +401,7 @@ export function LoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
 
@@ -414,7 +414,7 @@ export function LoginModal({
             <button
               type="submit"
               disabled={loading}
-              className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? 'Sending code...' : 'Send 6-Digit Reset Code'}{' '}
               <Icon name="arrow" size={16} />
@@ -465,7 +465,7 @@ export function LoginModal({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11 placeholder:text-xs"
                 />
                 <button
                   type="button"
@@ -487,7 +487,7 @@ export function LoginModal({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 pr-11 placeholder:text-xs"
                 />
                 <button
                   type="button"
@@ -509,7 +509,7 @@ export function LoginModal({
             <button
               type="submit"
               disabled={loading}
-              className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? 'Updating password...' : 'Reset Password & Sign In'}{' '}
               <Icon name="arrow" size={16} />

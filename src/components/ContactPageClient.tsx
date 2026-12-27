@@ -27,7 +27,8 @@ function buildGoogleMapsEmbedUrl(locationUrl: string, storeAddress: string): str
   }
 
   const fallbackQuery =
-    storeAddress.trim() || 'Moto Master Car Care, Angamaly, Ernakulam, Kerala'
+    storeAddress.trim() ||
+    'Angamaly Perumbavoor Road, Angamaly, Ernakulam, Kerala 683572'
   return `https://maps.google.com/maps?q=${encodeURIComponent(fallbackQuery)}&z=13&output=embed`
 }
 
@@ -107,7 +108,8 @@ export function ContactPageClient({
                   Service Locations
                 </h2>
                 <p className="mt-1 text-sm font-semibold text-ink">
-                  {settings.storeAddress?.trim() || 'Angamaly (Ernakulam) & Idukki, Kerala'}
+                  {settings.storeAddress?.trim() ||
+                    'Angamaly Perumbavoor Road, Nearby Landmark: Opp., Angamaly, Ernakulam, Kerala 683572'}
                 </p>
                 {settings.locationUrl?.trim() && (
                   <a

@@ -91,7 +91,7 @@ export function SiteFooter({
             </a>
           )}
           <p className="max-w-[36ch] text-xs leading-relaxed text-neutral-400">
-            Serving Angamaly (Ernakulam), Idukki &amp; all of Kerala.
+            Angamaly, Ernakulam, Kerala 683572 · Serving all of Kerala.
           </p>
 
           {(settings.socialLinks?.instagram ||

@@ -20,7 +20,7 @@ export async function generateMetadata({
 
   const description =
     brand.description ||
-    `Shop genuine ${brand.name} car care and detailing products in Kerala (Idukki & Angamaly) at Moto Master Car Care.`
+    `Shop genuine ${brand.name} car care and detailing products in Angamaly, Ernakulam, Kerala at Moto Master Car Care.`
   const canonicalUrl = `/brand/${brand.slug}`
 
   return {

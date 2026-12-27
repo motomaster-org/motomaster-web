@@ -46,7 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: settings.heroSubtitle,
     keywords: [
       'car care products Kerala',
-      'car care products Idukki',
+      'car care products Ernakulam',
       'car care products Angamaly',
       'car wash machines Kerala',
       'car detailing machines Ernakulam',

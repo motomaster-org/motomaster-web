@@ -75,7 +75,7 @@ function RegisterForm() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Aarav Mehta"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
             <label className="block text-sm">
@@ -86,7 +86,7 @@ function RegisterForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
             <label className="block text-sm">
@@ -96,7 +96,7 @@ function RegisterForm() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
             <label className="block text-sm">
@@ -108,7 +108,7 @@ function RegisterForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="min-h-11 w-full border border-neutral-300 px-3"
+                className="min-h-11 w-full border border-neutral-300 px-3 placeholder:text-xs"
               />
             </label>
 
@@ -118,7 +118,7 @@ function RegisterForm() {
               </p>
             )}
 
-            <button type="submit" disabled={loading} className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}>
+            <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
               {loading ? 'Creating account...' : 'Create Account'} <Icon name="arrow" size={16} />
             </button>
           </form>

@@ -19,8 +19,8 @@ export async function generateMetadata({
 
   const title = `${product.brandName} ${product.name}`
   const description = product.subtitle
-    ? `${product.subtitle} Available at Moto Master Car Care in Kerala (Idukki & Angamaly) with pan-India delivery.`
-    : `Buy ${product.brandName} ${product.name} at Moto Master Car Care in Kerala (Idukki & Angamaly) with fast dispatch across India.`
+    ? `${product.subtitle} Available at Moto Master Car Care in Angamaly, Ernakulam, Kerala with pan-India delivery.`
+    : `Buy ${product.brandName} ${product.name} at Moto Master Car Care in Angamaly, Ernakulam, Kerala with fast dispatch across India.`
   const canonicalUrl = `/products/${product.slug}`
 
   return {
@@ -31,7 +31,7 @@ export async function generateMetadata({
       product.brandName,
       product.categoryName,
       'car care products Kerala',
-      'car detailing Idukki',
+      'car detailing Ernakulam',
       'car wash Angamaly',
       'Moto Master Car Care',
     ].filter(Boolean),

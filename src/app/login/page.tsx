@@ -162,7 +162,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
                 />
               </label>
               <div className="block text-sm">
@@ -186,7 +186,7 @@ function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
                 />
               </div>
 
@@ -196,7 +196,7 @@ function LoginForm() {
                 </p>
               )}
 
-              <button type="submit" disabled={loading} className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}>
+              <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
                 {loading ? 'Signing in...' : 'Sign In'} <Icon name="arrow" size={16} />
               </button>
             </form>
@@ -212,7 +212,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
                 />
               </label>
 
@@ -222,7 +222,7 @@ function LoginForm() {
                 </p>
               )}
 
-              <button type="submit" disabled={loading} className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}>
+              <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
                 {loading ? 'Sending code...' : 'Send 6-Digit Reset Code'} <Icon name="arrow" size={16} />
               </button>
 
@@ -274,7 +274,7 @@ function LoginForm() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
                 />
               </label>
               <label className="block text-sm">
@@ -286,7 +286,7 @@ function LoginForm() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3"
+                  className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 placeholder:text-xs"
                 />
               </label>
 
@@ -296,7 +296,7 @@ function LoginForm() {
                 </p>
               )}
 
-              <button type="submit" disabled={loading} className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}>
+              <button type="submit" disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-navy active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50">
                 {loading ? 'Updating password...' : 'Reset Password & Sign In'}{' '}
                 <Icon name="arrow" size={16} />
               </button>
