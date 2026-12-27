@@ -123,7 +123,7 @@ export function TrackOrderClient({
                 </p>
               )}
               <button type="submit" disabled={loading} className={`${DARK_BTN} w-full bg-brand hover:bg-navy`}>
-                {loading ? 'Searching...' : 'Find Order'} <Icon name="arrow" size={16} />
+                {loading ? 'Searching...' : 'Find Order'}
               </button>
             </form>
           </div>
@@ -278,7 +278,7 @@ export function TrackOrderClient({
               </div>
 
               <Link href="/" className={`${DARK_BTN} w-full`}>
-                Continue shopping <Icon name="arrow" size={16} />
+                Continue shopping
               </Link>
             </aside>
           </div>

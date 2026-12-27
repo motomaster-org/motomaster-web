@@ -87,7 +87,7 @@ export function SiteFooter({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#93c5fd] transition-colors hover:underline"
             >
-              View Location on Maps <Icon name="arrow" size={12} />
+              View Location on Maps
             </a>
           )}
           <p className="max-w-[36ch] text-xs leading-relaxed text-neutral-400">
@@ -341,7 +341,6 @@ export function SiteFooter({
               className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-none bg-brand px-4 text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-navy disabled:opacity-50"
             >
               {newsletterStatus === 'loading' ? 'Saving...' : 'Subscribe'}
-              <Icon name="arrow" size={14} />
             </button>
           </form>
           {newsletterMessage && (

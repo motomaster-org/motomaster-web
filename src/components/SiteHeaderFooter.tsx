@@ -140,6 +140,10 @@ export function SiteShell({
                   <Icon name="box" size={20} />
                   <span>Shop All</span>
                 </Link>
+                <Link href="/brands" onClick={() => setPanel(null)} className={MENU_LINK}>
+                  <Icon name="filter" size={20} />
+                  <span>Brands</span>
+                </Link>
                 <Link href="/new-arrivals" onClick={() => setPanel(null)} className={MENU_LINK}>
                   <Icon name="plus" size={20} />
                   <span>New Arrivals</span>

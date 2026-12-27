@@ -112,7 +112,7 @@ function BrandShelf({ brands }: { brands: Brand[] }) {
         <ShelfHeading id="brands-heading" index="Trusted makers" title="Shop by Brand">
           <Link
             href="/brands"
-            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase transition-colors hover:underline sm:min-h-10 sm:gap-2 sm:rounded-lg sm:border sm:border-ink sm:bg-white sm:px-4 sm:text-ink sm:no-underline sm:hover:bg-ink sm:hover:text-white sm:hover:no-underline"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase transition-colors hover:underline sm:min-h-10 sm:gap-2 sm:rounded-lg sm:border sm:border-brand sm:bg-brand sm:px-4 sm:text-white sm:no-underline sm:hover:bg-navy sm:hover:no-underline"
           >
             View All Brands
           </Link>
@@ -593,7 +593,7 @@ export function StorefrontHome({
             style={{ animationDelay: '420ms' }}
             className={`${LIGHT_BTN} hero-slide-in-left mt-5`}
           >
-            Shop the collection <Icon name="arrow" size={17} />
+            Shop the collection
           </Link>
         </div>
 
@@ -632,9 +632,9 @@ export function StorefrontHome({
         <ShelfHeading id="new-arrivals-heading" index="01 / Just in" title="New Arrivals">
           <Link
             href="/new-arrivals"
-            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase transition-colors hover:underline sm:min-h-10 sm:gap-2 sm:rounded-lg sm:border sm:border-ink sm:bg-white sm:px-4 sm:text-ink sm:no-underline sm:hover:bg-ink sm:hover:text-white sm:hover:no-underline"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase transition-colors hover:underline sm:min-h-10 sm:gap-2 sm:rounded-lg sm:border sm:border-brand sm:bg-brand sm:px-4 sm:text-white sm:no-underline sm:hover:bg-navy sm:hover:no-underline"
           >
-            View More <Icon name="arrow" size={14} />
+            View More
           </Link>
         </ShelfHeading>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:gap-5">
@@ -903,9 +903,9 @@ export function StorefrontHome({
         <div className="mt-8 flex justify-center">
           <Link
             href="/shop"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-ink bg-white px-6 text-xs font-bold tracking-wider text-ink uppercase transition-colors hover:bg-ink hover:text-white"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand bg-brand px-6 text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-navy"
           >
-            View All <Icon name="arrow" size={14} />
+            View All
           </Link>
         </div>
       </section>
