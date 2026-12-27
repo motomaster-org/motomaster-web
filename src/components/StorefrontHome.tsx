@@ -73,6 +73,77 @@ function CardImage({
   )
 }
 
+function BrandShelf({ brands }: { brands: Brand[] }) {
+  const track = useRef<HTMLDivElement>(null)
+  const [paused, setPaused] = useState(false)
+
+  function slideStep(dir: -1 | 1) {
+    const el = track.current
+    if (!el) return
+    const step = Math.max(200, Math.round(el.clientWidth * 0.6))
+    const maxScroll = el.scrollWidth - el.clientWidth
+    if (dir === 1 && el.scrollLeft >= maxScroll - 8) {
+      el.scrollTo({ left: 0, behavior: 'smooth' })
+    } else if (dir === -1 && el.scrollLeft <= 8) {
+      el.scrollTo({ left: maxScroll, behavior: 'smooth' })
+    } else {
+      el.scrollBy({ left: dir * step, behavior: 'smooth' })
+    }
+  }
+
+  useEffect(() => {
+    if (paused || brands.length <= 1) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const timer = window.setInterval(() => {
+      if (reducedMotion.matches || document.hidden) return
+      slideStep(1)
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [paused, brands.length])
+
+  return (
+    <section
+      aria-labelledby="brands-heading"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      className="w-full py-7 sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-7xl lg:w-[calc(100%-112px)] lg:py-9"
+    >
+      <div className="px-5 sm:px-0">
+        <ShelfHeading id="brands-heading" index="Trusted makers" title="Shop by Brand">
+          <Link
+            href="/brands"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-wider text-brand uppercase transition-colors hover:underline sm:min-h-10 sm:gap-2 sm:rounded-lg sm:border sm:border-ink sm:bg-white sm:px-4 sm:text-ink sm:no-underline sm:hover:bg-ink sm:hover:text-white sm:hover:no-underline"
+          >
+            View All Brands
+          </Link>
+        </ShelfHeading>
+      </div>
+      <div
+        ref={track}
+        className="grid auto-cols-[43%] grid-flow-col gap-3 overflow-x-auto overscroll-x-contain px-5 pt-2 pb-3 scroll-px-5 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[28%] sm:px-0 sm:scroll-px-0 md:auto-cols-[21%] lg:auto-cols-[calc((100%-48px)/5)]"
+      >
+        {brands.map((item) => (
+          <Link
+            key={item.id}
+            href={`/brand/${item.slug}`}
+            className="grid min-h-20 min-w-0 snap-start place-items-center rounded-xl border border-slate-200/80 bg-white px-4 py-3 font-display text-lg font-extrabold tracking-tight text-neutral-700 shadow-xs transition-all hover:-translate-y-0.5 hover:border-brand hover:text-brand hover:shadow-md sm:min-h-24 sm:text-xl"
+          >
+            {item.logoUrl ? (
+              <Photo
+                src={item.logoUrl}
+                alt={item.name}
+                className="h-10 w-28 object-contain sm:h-12 sm:w-36"
+              />
+            ) : (
+              item.name.toUpperCase()
+            )}
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function CategoryShelf({
   products,
   categories,
@@ -543,35 +614,7 @@ export function StorefrontHome({
 
       {/* Shop by Brand */}
       <RevealOnScroll>
-        <section
-          aria-labelledby="brands-heading"
-          className="w-full py-7 sm:mx-auto sm:w-[calc(100%-64px)] sm:max-w-7xl lg:w-[calc(100%-112px)] lg:py-9"
-        >
-        <div className="mb-3 px-4 sm:px-0">
-          <h2 id="brands-heading" className={SECTION_TITLE}>
-            Shop by Brand
-          </h2>
-        </div>
-        <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-0 md:grid-cols-4 lg:grid-cols-5 lg:gap-4">
-          {brands.map((item) => (
-            <Link
-              key={item.id}
-              href={`/brand/${item.slug}`}
-              className="grid min-h-20 place-items-center rounded-xl border border-slate-200/80 bg-white px-4 py-3 font-display text-lg font-extrabold tracking-tight text-neutral-700 transition-all hover:border-brand hover:text-brand hover:shadow-xs sm:min-h-24 sm:text-xl"
-            >
-              {item.logoUrl ? (
-                <Photo
-                  src={item.logoUrl}
-                  alt={item.name}
-                  className="h-10 w-28 object-contain sm:h-12 sm:w-36"
-                />
-              ) : (
-                item.name.toUpperCase()
-              )}
-            </Link>
-          ))}
-        </div>
-      </section>
+        <BrandShelf brands={brands} />
       </RevealOnScroll>
 
       {/* Shop by Category */}

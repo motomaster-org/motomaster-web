@@ -96,7 +96,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${plusJakartaSans.variable} ${outfit.variable} ${inter.variable}`}>
       <body
-        className="min-h-dvh bg-[#f4f6f9] font-sans text-ink antialiased"
+        className="min-h-dvh bg-white font-sans text-ink antialiased"
         suppressHydrationWarning
       >
         <StoreProvider
